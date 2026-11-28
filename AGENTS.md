@@ -11,3 +11,9 @@ Operating guide for agents working in this repository.
 - Keep changes focused; do not rewrite shared history. Require conversation resolution before merge. Never bypass branch protection.
 - Plans that change autonomous-loop guards (iterations, strikes, leases) must change code + tests, not prompts alone.
 - Sign all PR titles/descriptions and all PR/issue comment text from this session with the local name given in the agent's environment (e.g. in its IDENTITY.md), ending with a `— <local name>` signature line; if the environment gives no local name, sign as `Terminator3000-DarkCrouton`. This applies to every PR body and every review/issue comment posted in this session, including replies to review threads.
+
+## Workflow lint gate (mandatory before any push)
+
+- Run `./scripts/actionlint.sh` locally after every change to `.github/workflows/**` and before **any** push to `origin`, whatever the branch. The script verifies the checksum of the repo-pinned `actionlint` binary and lints all workflow files; it never falls back to a tool on `PATH`.
+- Install the enforced hook once per worktree with `git config core.hooksPath scripts/githooks`. The `pre-push` hook runs the same wrapper, so a clean run is required before a push is accepted. If a worktree already has hooks, configure an include path instead of silently dropping the gate.
+- Pinned binaries, checksums and the upgrade procedure are documented in `tools/actionlint/PROVENANCE.md`. CI runs the same wrapper, so local and CI results use the same linter version.

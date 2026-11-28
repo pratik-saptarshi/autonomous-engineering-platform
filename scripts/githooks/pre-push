@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Repo-local pre-push gate: no push to any remote until workflows lint clean.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec "$root/scripts/actionlint.sh"
