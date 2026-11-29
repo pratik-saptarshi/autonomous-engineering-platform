@@ -16,7 +16,7 @@
 # prose ("secret and PII hits, junk/duplicate detection") whose word pair
 # trips the generic-api-key entropy heuristic. Not a credential.
 #
-# The vendored harness-profiler tree (pin 847bd8f6) carries two synthetic
+# The vendored harness-profiler tree (pin 14cec56) carries two synthetic
 # fixtures in its masker unit tests, documented in
 # reference/harness-profiler/PROVENANCE.md: test/capture.test.js:155 (a
 # fake "Bearer abcdefghijkl" passed to mask(), flagged curl-auth-header)

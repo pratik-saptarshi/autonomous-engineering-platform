@@ -22,7 +22,10 @@ const COPY_AGENT_TYPE = 'fork';
 const MAIN = 'main';
 const VIEW_TEMPLATE = 'view.html';
 const SHOW_SKILL = path.join('skills', 'show-profile');
+const BRANCH_TEMPLATE = 'branch.html';
 const DATA_SLOT = '/*DATA*/null';
+const TEMPLATE_SLOT = '/*TEMPLATE*/null';
+const SLOTS = /\/\*(DATA|TEMPLATE)\*\/null/g;
 const DUPLICATE_EVENT_MS = 5000;
 const TRANSCRIPT_TAIL_BYTES = 512 * 1024;
 const ANSI_COLORS = [36, 33, 35, 32, 34, 31];
@@ -53,7 +56,7 @@ const HOOK_COMMAND = hookCommand(LAUNCHER);
 const OLD_HOOK_COMMAND = hookCommand(OLD_LAUNCHER);
 const HOOK_TIMEOUT_S = 5;
 const HOOK_DIR = path.join('.claude', 'harness-profiler');
-const HOOK_FILES = [LAUNCHER, 'hp.js', VIEW_TEMPLATE];
+const HOOK_FILES = [LAUNCHER, 'hp.js', VIEW_TEMPLATE, BRANCH_TEMPLATE];
 
 // ---------- text helpers ----------
 
@@ -285,26 +288,160 @@ function fillContextTokens(records) {
 // What a context spent, summed over its model calls. Each call sends the whole
 // history again: what the prompt cache already held is `cached`, the rest
 // (plain input and cache writes) is `new`, and the reply is `out`. They cost
-// different amounts, so they stay apart. One response can span several
-// transcript lines with the same message id.
+// different amounts, so they stay apart.
 function spentTokens(text) {
-  const seen = new Set();
-  const spend = { new: 0, cached: 0, out: 0, calls: 0 };
+  return sumRequests(requestsOf(text));
+}
+
+function sumRequests(requests) {
+  if (!requests.length) return undefined;
+  return requests.reduce((spend, r) => ({ new: spend.new + r.new, cached: spend.cached + r.cached, out: spend.out + r.out, calls: spend.calls + 1 }),
+    { new: 0, cached: 0, out: 0, calls: 0 });
+}
+
+// The LLM requests in one transcript, in order: their spend, and the tool calls
+// each one asked for. One response can span several transcript lines with the
+// same message id; each line carries one content block of it.
+function requestsOf(text) {
+  const byId = new Map();
+  const requests = [];
   for (const line of text.split('\n')) {
     if (!line.includes('"usage"')) continue;
     let entry;
     try { entry = JSON.parse(line); } catch { continue; }
     const message = entry && entry.type === 'assistant' && entry.message;
     if (!message || !message.usage) continue;
-    if (message.id && seen.has(message.id)) continue;
-    if (message.id) seen.add(message.id);
-    const u = message.usage;
-    spend.new += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0);
-    spend.cached += u.cache_read_input_tokens || 0;
-    spend.out += u.output_tokens || 0;
-    spend.calls += 1;
+    let request = message.id && byId.get(message.id);
+    if (!request) {
+      const u = message.usage;
+      request = {
+        id: message.id,
+        at: Date.parse(entry.timestamp),
+        new: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0),
+        cached: u.cache_read_input_tokens || 0,
+        out: u.output_tokens || 0,
+        calls: [],
+      };
+      requests.push(request);
+      if (message.id) byId.set(message.id, request);
+    }
+    for (const c of Array.isArray(message.content) ? message.content : []) {
+      if (c && c.type === 'tool_use' && c.id) request.calls.push(c.id);
+    }
   }
-  return spend.calls ? spend : undefined;
+  return requests;
+}
+
+// Where each model call's tokens go in the tree. Every model call follows one
+// thing: a prompt, or the results of the calls made just before it. Its tokens
+// go on that row, so a context's rows sum to its totals:
+//   prompt             +6.3k new  +20.2k cached  +150 out   the context's first model call
+//   planner (skill)     +277      +26.5k         +194       the one that read the skill
+//   <- github returned  +490      +27.8k         +205       the one that read github's result
+// `new` is what the cache did not hold yet: usually the result, the whole
+// history after the cache expired. Calls made together share the model call
+// after them; the last to end carries it and the others are `shared`. A call
+// that starts a context keeps that context's totals on its own row, so its step
+// goes on a row of its own where it returned. A prompt sits at its model call's
+// timestamp. A transcript reduced to usage has none: then it sits at the first
+// call its model call made, or where the calls before it ended.
+function ledgerOf(records) {
+  const calls = uniqueCalls(records);
+  const byId = new Map(calls.filter((r) => r.tool_use_id).map((r) => [r.tool_use_id, r]));
+  const starterOf = new Map(calls.filter((r) => r.child_agent_id).map((r) => [r.child_agent_id, r]));
+  // A background call returns at once: what its caller reads next is the launch notice.
+  const endOf = (r) => (r.background ? startOf(r) + 1 : Date.parse(r.at));
+  const steps = new Map();
+  const rows = [];
+  for (const [ctx, requests] of ownRequests(records)) {
+    const own = calls.filter((r) => contextOf(r) === ctx);
+    const starter = starterOf.get(ctx);
+    const start = starter ? startOf(starter) : Math.min(...own.map(startOf), Infinity) - 1;
+    // A background child's report wakes its caller: the model call that follows
+    // no tool result, after such a child stopped, read that report.
+    const reporters = own.filter((r) => r.background && r.child_agent_id && !r.running);
+    let cursor = start;
+    let run = { new: 0, cached: 0, out: 0 };
+    requests.forEach((request, k) => {
+      const after = { new: run.new + request.new, cached: run.cached + request.cached, out: run.out + request.out };
+      const step = { new: request.new, cached: request.cached, out: request.out, before: run, after };
+      run = after;
+      const prev = requests[k - 1];
+      if (!prev || !prev.calls.length) {
+        const made = request.calls.map((id) => byId.get(id)).filter(Boolean);
+        const at = Number.isFinite(request.at) ? request.at : k === 0 ? start : made.length ? Math.min(...made.map(startOf)) : cursor;
+        const reporter = k > 0 && reporters.filter((r) => Date.parse(r.at) <= at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+        if (reporter) reporters.splice(reporters.indexOf(reporter), 1);
+        const label = reporter ? `${reporter.name || DEFAULT_AGENT} reported` : k === 0 || ctx === MAIN ? 'prompt' : 'resumed';
+        rows.push({ kind: 'step', ctx, at, first: true, back: Boolean(reporter), label, step });
+        return;
+      }
+      const group = prev.calls.map((id) => byId.get(id)).filter(Boolean);
+      if (!group.length) {
+        rows.push({ kind: 'step', ctx, at: cursor, label: `${prev.calls.length} calls not recorded`, step });
+        return;
+      }
+      const last = group.reduce((a, b) => (endOf(b) >= endOf(a) ? b : a));
+      for (const r of group) steps.set(r.tool_use_id, r === last ? step : { shared: true });
+      cursor = Math.max(...group.map(endOf));
+    });
+  }
+  for (const r of calls) {
+    if (!r.child_agent_id || !steps.has(r.tool_use_id)) continue;
+    rows.push({ kind: 'step', ctx: contextOf(r), at: endOf(r), back: true, label: `${r.name || DEFAULT_AGENT} ${r.background ? 'launched' : 'returned'}`, step: steps.get(r.tool_use_id) });
+    steps.delete(r.tool_use_id);
+  }
+  return { steps, rows };
+}
+
+// spend comes from ownRequests, which counts each message id once, so a fork's
+// copy of its parent's request is not summed twice.
+function sessionTotals(spend) {
+  return spend.size ? sumSpend([...spend.values()]) : undefined;
+}
+
+function sumSpend(spends) {
+  const total = { new: 0, cached: 0, out: 0 };
+  for (const s of spends) {
+    total.new += s.new;
+    total.cached += s.cached;
+    total.out += s.out;
+  }
+  return total;
+}
+
+function spanOf(records) {
+  const starts = records.map(startOf).filter(Number.isFinite);
+  const ends = records.map((r) => Date.parse(r.at)).filter(Number.isFinite);
+  return { first: Math.min(...starts), last: Math.max(...ends) };
+}
+
+// One row of the branch page. totals is undefined when no transcript was read.
+function sessionSummary(session) {
+  const { first, last } = spanOf(session.records);
+  return {
+    id: session.id,
+    start: first,
+    duration: last - first,
+    calls: uniqueCalls(session.records).length,
+    contexts: contextsOf(session.records).contexts.length,
+    totals: sessionTotals(contextSpend(session.records)),
+  };
+}
+
+// cachedShare is a share of tokens: 20 new, 70 cached, 10 out => 0.7.
+function branchSummary(summaries) {
+  const counted = summaries.map((s) => s.totals).filter(Boolean);
+  const totals = counted.length ? sumSpend(counted) : undefined;
+  const all = totals ? totals.new + totals.cached + totals.out : 0;
+  const starts = summaries.map((s) => s.start);
+  return {
+    sessions: summaries.length,
+    first: Math.min(...starts),
+    last: Math.max(...starts),
+    totals,
+    cachedShare: all ? totals.cached / all : undefined,
+  };
 }
 
 function spentByChild(payload, childId) {
@@ -323,12 +460,31 @@ function contextSpend(records) {
   for (const stop of subagentStops(records).values()) {
     if (stop.spend) spend.set(stop.agent_id, stop.spend);
   }
-  for (const { ctx, file } of transcriptFiles(records)) {
-    const text = readText(file);
-    const spent = text === undefined ? undefined : spentTokens(text);
+  for (const [ctx, requests] of ownRequests(records)) {
+    const spent = sumRequests(requests);
     if (spent) spend.set(ctx, spent);
   }
   return spend;
+}
+
+// context id -> its own model calls. A `fork` subagent's transcript starts with a
+// copy of the parent's model call that launched it, under the same message id:
+//   main        msg_A (calls fork)   msg_B
+//   fork        msg_A (the copy)     msg_C  msg_D   => the fork's own are C and D
+// Contexts are read parents first, and each message id counts once.
+function ownRequests(records) {
+  const files = new Map(transcriptFiles(records).map(({ ctx, file }) => [ctx, file]));
+  const order = new Set([...contextsOf(records).contexts.map((c) => c.id), ...files.keys()]);
+  const claimed = new Set();
+  const own = new Map();
+  for (const ctx of order) {
+    const text = files.has(ctx) ? readText(files.get(ctx)) : undefined;
+    if (text === undefined) continue;
+    const requests = requestsOf(text).filter((r) => !(r.id && claimed.has(r.id)));
+    for (const r of requests) if (r.id) claimed.add(r.id);
+    own.set(ctx, requests);
+  }
+  return own;
 }
 
 // Record fields in schema order; absent values are left out.
@@ -620,8 +776,10 @@ function buildForest(records, markers = []) {
   };
   for (const node of nodes) containerOf(node.record.agent_id, node.start, node.index, node.record.agent_type).push(node);
   for (const marker of markers) {
+    // A prompt comes before the calls its model call made, which start at the same time.
+    const index = marker.first ? -1 : Infinity;
     const ctx = marker.ctx === MAIN ? undefined : marker.ctx;
-    containerOf(ctx, marker.at, Infinity).push({ marker, start: marker.at, index: Infinity, children: [] });
+    containerOf(ctx, marker.at, index).push({ marker, start: marker.at, index, children: [] });
   }
   sortTree(roots);
   return roots;
@@ -669,7 +827,7 @@ const BAR_CELLS = 8;
 const RUNNING = 'running';
 const BAR_EIGHTHS = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'];
 const BAR_STEPS = BAR_EIGHTHS.length;
-const COLUMNS = [['time', 8, 'left'], ['duration', 8, 'right'], ['', BAR_CELLS, 'left'], ['new', 6, 'right'], ['cached', 7, 'right'], ['out', 6, 'right']];
+const COLUMNS = [['time', 8, 'left'], ['duration', 8, 'right'], ['', BAR_CELLS, 'left'], ['new', 7, 'right'], ['cached', 8, 'right'], ['out', 7, 'right']];
 const COLUMN_GAP = '  ';
 
 function cell(text, [, width, align]) {
@@ -689,14 +847,39 @@ function durationBar(ms, longest) {
   return '█'.repeat(Math.floor(steps / BAR_STEPS)) + BAR_EIGHTHS[steps % BAR_STEPS];
 }
 
+function totalLine(label, spend) {
+  return columns(['', '', '', formatCount(spend.new), formatCount(spend.cached), formatCount(spend.out)]) + label;
+}
+
+// A rule under the token columns, then their sum:
+//   -------  --------  -------
+//     39.7k    549.6k     2.8k  session total
+function sumLines(label, spend) {
+  const rule = COLUMNS.map(([name, width]) => (['new', 'cached', 'out'].includes(name) ? '-'.repeat(width) : ''));
+  return [columns(rule).trimEnd(), totalLine(label, spend)];
+}
+
 function treeHeader() {
   return columns(COLUMNS.map(([name]) => name)) + 'call';
 }
 
-function formatLine(node, depth, { verbose, kinds, colors, spend, longest }) {
+// A step's three cells: `+` marks a row's own cost, apart from a context's totals.
+// SHARED_STEP stands for calls made together: their model call is on the last of them.
+const SHARED_STEP = '↓';
+function stepCells(step) {
+  if (!step) return ['', '', ''];
+  if (step.shared) return [SHARED_STEP, SHARED_STEP, SHARED_STEP];
+  return [step.new, step.cached, step.out].map((n) => `+${formatCount(n)}`);
+}
+
+function formatLine(node, depth, { verbose, kinds, colors, spend, longest, ledger }) {
   const indent = '  '.repeat(depth);
   if (node.placeholder) {
     return columns([]) + paint(`${indent}${callLabel('Agent', node.agentType || DEFAULT_AGENT)} [${shortId(node.agent)}] parent not recorded`, node.agent, colors);
+  }
+  if (node.marker && node.marker.kind === 'step') {
+    const m = node.marker;
+    return columns([Number.isFinite(m.at) ? clock(m.at) : '', '', '', ...stepCells(m.step)]) + paint(`${indent}${m.back ? '<- ' : ''}${m.label}`, m.ctx, colors);
   }
   if (node.marker) {
     const m = node.marker;
@@ -706,7 +889,8 @@ function formatLine(node, depth, { verbose, kinds, colors, spend, longest }) {
   const ctx = contextOf(r);
   const ms = r.running ? 0 : r.duration_ms || 0;
   const spent = r.child_agent_id && spend.get(r.child_agent_id);
-  const prefix = columns([clock(node.start), r.running ? RUNNING : formatDuration(ms), durationBar(ms, longest), ...(spent ? [spent.new, spent.cached, spent.out].map(formatCount) : [])]);
+  const spentCells = spent ? [spent.new, spent.cached, spent.out].map(formatCount) : stepCells(verbose && ledger.steps.get(r.tool_use_id));
+  const prefix = columns([clock(node.start), r.running ? RUNNING : formatDuration(ms), durationBar(ms, longest), ...spentCells]);
   const words = [contextWords(r, kinds), r.ok === false ? 'failed' : ''].filter(Boolean).join(' ');
   const head = `${indent}${callLabel(r.tool, r.name)}`;
   const plainHead = words ? `${head} ${words}` : head;
@@ -723,7 +907,13 @@ function ansiColors(contexts) {
 
 function renderTree(records, { verbose = false, color = false } = {}) {
   const { contexts, markers } = contextsOf(records);
-  const options = { verbose, kinds: new Map(contexts.map((c) => [c.id, c.kind])), colors: color ? ansiColors(contexts) : undefined, spend: contextSpend(records) };
+  const options = {
+    verbose,
+    kinds: new Map(contexts.map((c) => [c.id, c.kind])),
+    colors: color ? ansiColors(contexts) : undefined,
+    spend: contextSpend(records),
+    ledger: verbose ? ledgerOf(records) : { steps: new Map(), rows: [] },
+  };
   const shown = [];
   const walk = (nodes, depth) => {
     for (const node of nodes) {
@@ -732,30 +922,65 @@ function renderTree(records, { verbose = false, color = false } = {}) {
       walk(node.children, depth + 1);
     }
   };
-  walk(buildForest(records, markers.filter((m) => m.kind === 'compact')), 0);
+  walk(buildForest(records, [...markers.filter((m) => m.kind === 'compact'), ...options.ledger.rows]), 0);
   options.longest = Math.max(0, ...shown.map(([node]) => (node.record && node.record.duration_ms) || 0));
-  return [treeHeader(), ...shown.map(([node, depth]) => formatLine(node, depth, options))].join('\n');
+  const main = options.spend.get(MAIN);
+  const totals = sessionTotals(options.spend);
+  return [
+    treeHeader(),
+    ...(main ? [totalLine('main context', main)] : []),
+    ...shown.map(([node, depth]) => formatLine(node, depth, options)),
+    ...(totals ? sumLines('session total', totals) : []),
+  ].join('\n');
 }
 
-// One self-contained page: the template from libexec/ with the trace inlined.
-// `<` is escaped so tool output in the JSON can't close the script tag.
-function renderHtml(session) {
+function sessionData(session) {
   const calls = uniqueCalls(fillContextTokens(session.records));
   const { contexts, markers } = contextsOf(session.records);
   const spend = contextSpend(session.records);
-  const data = {
+  const ledger = ledgerOf(session.records);
+  return {
     session: session.id,
     branch: (calls.find((r) => r.branch) || {}).branch,
     contexts: contexts.map((c) => ({ ...c, spent: spend.get(c.id) })),
     markers,
-    calls: calls.map((r) => ({
-      ctx: contextOf(r), tool: r.tool, name: r.name, start: startOf(r), dur: r.duration_ms || 0,
-      ok: r.ok !== false, ctxTokens: r.context_tokens, args: r.args, result: r.result, child: r.child_agent_id, background: r.background, running: r.running,
-    })),
+    totals: { main: spend.get(MAIN), session: sessionTotals(spend) },
+    ledger: ledger.rows,
+    calls: calls.map((r) => {
+      return {
+        ctx: contextOf(r), tool: r.tool, name: r.name, start: startOf(r), dur: r.duration_ms || 0,
+        ok: r.ok !== false, ctxTokens: r.context_tokens, args: r.args, result: r.result, child: r.child_agent_id, background: r.background, running: r.running,
+        step: ledger.steps.get(r.tool_use_id),
+      };
+    }),
   };
-  const json = JSON.stringify(data).replace(/</g, '\\u003c');
-  const template = fs.readFileSync(path.join(__dirname, VIEW_TEMPLATE), 'utf8');
-  return template.replace(DATA_SLOT, () => json);
+}
+
+// `<` is escaped so tool output in the JSON can't close the script tag.
+function inlineJson(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+function template(name) {
+  return fs.readFileSync(path.join(__dirname, name), 'utf8');
+}
+
+// One self-contained page: the template from libexec/ with the trace inlined.
+function renderHtml(session) {
+  return template(VIEW_TEMPLATE).replace(DATA_SLOT, () => inlineJson(sessionData(session)));
+}
+
+// The branch page carries the session template once, as a string, and each
+// session's data. It builds a session's page in the browser when its row opens.
+// Both slots are filled in one pass, so slot text inside a trace or inside the
+// session template is never filled itself.
+function renderBranchHtml(sessions, branch) {
+  const summaries = sessions.map(sessionSummary);
+  const fill = {
+    [DATA_SLOT]: { branch, summary: branchSummary(summaries), sessions: sessions.map((s, i) => ({ ...summaries[i], data: sessionData(s) })) },
+    [TEMPLATE_SLOT]: template(VIEW_TEMPLATE),
+  };
+  return template(BRANCH_TEMPLATE).replace(SLOTS, (slot) => inlineJson(fill[slot]));
 }
 
 function listSessions(dir) {
@@ -765,8 +990,7 @@ function listSessions(dir) {
     .filter((f) => f.endsWith('.jsonl'))
     .map((f) => {
       const records = readTrace(path.join(traces, f));
-      const starts = records.map(startOf).filter(Number.isFinite);
-      return { id: f.replace(/\.jsonl$/, ''), records, first: Math.min(...starts), last: Math.max(...records.map((r) => Date.parse(r.at)).filter(Number.isFinite)) };
+      return { id: f.replace(/\.jsonl$/, ''), records, ...spanOf(records) };
     })
     .filter((s) => s.records.length);
 }
@@ -786,8 +1010,40 @@ function parseTreeArgs(argv) {
   return options;
 }
 
-function stamp(session) {
-  return `${new Date(session.first).toISOString().slice(0, 19).replace('T', ' ')} UTC`;
+function stamp(ms) {
+  return `${new Date(ms).toISOString().slice(0, 19).replace('T', ' ')} UTC`;
+}
+
+function percent(share) {
+  return `${Math.round(share * 100)}%`;
+}
+
+// Every session of a branch, oldest first, then the branch total:
+//   1.2M    8.4M   31.0k  branch total, feature/x: 2 sessions, 87% of tokens cached
+function renderBranchTree(sessions, branch, options) {
+  const summaries = sessions.map(sessionSummary);
+  const { totals, cachedShare } = branchSummary(summaries);
+  const label = `branch total, ${branch}: ${plural(sessions.length, 'session')}`;
+  return [
+    ...sessions.map((s, i) => `# session ${s.id} (${sessionWords(summaries[i])})\n${renderTree(s.records, options)}\n`),
+    ...(totals ? sumLines(`${label}, ${percent(cachedShare)} of tokens cached`, totals) : [columns([]) + label]),
+  ].join('\n');
+}
+
+function sessionWords(summary) {
+  return [stamp(summary.start), formatSpan(summary.duration), plural(summary.calls, 'call'), plural(summary.contexts, 'context')].join(', ');
+}
+
+//   42000 => 42 s    750000 => 13 min    7500000 => 2 h 05 min
+function formatSpan(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+}
+
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
 function tree(argv, dir, { color = false } = {}) {
@@ -795,27 +1051,20 @@ function tree(argv, dir, { color = false } = {}) {
   const sessions = listSessions(dir);
   if (!sessions.length) throw new UsageError(`No traces in ${path.join(dir, TRACE_DIR)}. Run a session with the hook installed first.`);
 
-  let chosen;
   if (branch) {
-    chosen = sessions.filter((s) => s.records.some((r) => r.branch === branch)).sort((a, b) => a.first - b.first);
+    const chosen = sessions.filter((s) => s.records.some((r) => r.branch === branch)).sort((a, b) => a.first - b.first);
     if (!chosen.length) throw new UsageError(`No session recorded on branch ${branch}.`);
-  } else if (prefix) {
-    chosen = sessions.filter((s) => s.id.startsWith(prefix));
-    if (chosen.length !== 1) throw new UsageError(chosen.length ? `Session prefix ${prefix} is ambiguous.` : `No session starts with ${prefix}.`);
+    return format === 'html' ? renderBranchHtml(chosen, branch) : renderBranchTree(chosen, branch, { verbose, color });
+  }
+  let session;
+  if (prefix) {
+    const matches = sessions.filter((s) => s.id.startsWith(prefix));
+    if (matches.length !== 1) throw new UsageError(matches.length ? `Session prefix ${prefix} is ambiguous.` : `No session starts with ${prefix}.`);
+    [session] = matches;
   } else {
-    chosen = [sessions.reduce((a, b) => (b.last > a.last ? b : a))];
+    session = sessions.reduce((a, b) => (b.last > a.last ? b : a));
   }
-  if (format === 'html') {
-    if (chosen.length > 1) {
-      const list = chosen.map((s) => `  ${s.id.slice(0, SESSION_WIDTH)}  ${stamp(s)}`).join('\n');
-      throw new UsageError(`The html page shows one session. Pick one by id prefix:\n${list}`);
-    }
-    return renderHtml(chosen[0]);
-  }
-  if (!branch) return renderTree(chosen[0].records, { verbose, color });
-  return chosen
-    .map((s) => `# session ${s.id} (${stamp(s)})\n${renderTree(s.records, { verbose, color })}`)
-    .join('\n\n');
+  return format === 'html' ? renderHtml(session) : renderTree(session.records, { verbose, color });
 }
 
 // ---------- init ----------
@@ -957,4 +1206,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { fillContextTokens, contextSpend, spentTokens, buildRecord, buildEventRecord, capture, serialize, contextsOf, renderTree, renderHtml, buildForest, tree, mergeHooks, init, doctor, mask, HOOK_COMMAND, OLD_HOOK_COMMAND };
+module.exports = { fillContextTokens, contextSpend, sessionSummary, branchSummary, spentTokens, buildRecord, buildEventRecord, capture, serialize, contextsOf, renderTree, renderHtml, renderBranchTree, renderBranchHtml, buildForest, tree, mergeHooks, init, doctor, mask, HOOK_COMMAND, OLD_HOOK_COMMAND };
