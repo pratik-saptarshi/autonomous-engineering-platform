@@ -76,17 +76,16 @@ def bridge_home() -> Path:
 # Enforced here, not by convention. IDs verified live in `opencode models`.
 # The 2026-11-29 expansion pruned opencode-go/longcat-2.5-free (delisted
 # from the catalog after its route died) and added the then-current free
-# models across both providers.
+# models across both providers. Later the same day Pratik banned the
+# `opencode` free-provider pool (quota-blocked, shared account-level limit)
+# — see BLOCKED_MODELS below; its sole exception, opencode/big-pickle,
+# stays allowlisted.
 MODEL_FAMILIES = {
     "deepseek-v4.1-flash": "deepseek", "glm-5.3-flash": "glm",
     "minimax-m3.1-flash": "minimax", "muse-spark-1.3-contributor": "muse-spark",
     "hy4-flash-free": "hy", "iceman-contributor-free": "iceman",
-    "beam-free": "beam", "tidepool-alpha-free": "tidepool",
-    "deepseek-v4.1-flash-free": "deepseek", "iceman-free": "iceman",
-    "hungerg-free": "hungerg", "mimo-v2.6-flash-free": "mimo",
-    "nemotron-3.5-lightning-free": "nemotron",
-    "nemotron-3.5-super-vl-free": "nemotron",
-    "seaglass-alpha-free": "seaglass",
+    "beam-free": "beam", "hungerg-free": "hungerg",
+    "big-pickle": "big-pickle",
 }
 
 ALLOWED_MODELS = {
@@ -98,18 +97,27 @@ ALLOWED_MODELS = {
     "opencode-go/iceman-contributor-free",   # Iceman (contributor, free)
     "opencode-go/beam-free",                 # Beam Free
     "opencode-go/hungerg-free",              # Hungerg Free (added 2026-11-29)
-    "opencode/tidepool-alpha-free",          # Tidepool Alpha Free — NOTE: listed
-    # only under the `opencode` provider; no opencode-go variant exists.
-    # Free-provider (`opencode`) routes added 2026-11-29 — twins of the
-    # allowlisted Go families plus the free-only models:
-    "opencode/deepseek-v4.1-flash-free",     # DeepSeek V4.1 Flash, free route
-    "opencode/beam-free",                    # Beam Free, free route
-    "opencode/hy4-flash-free",               # Hy4 Flash Free, free route
-    "opencode/iceman-free",                  # Iceman, free route
-    "opencode/mimo-v2.6-flash-free",         # MiMo v2.6 Flash Free
-    "opencode/nemotron-3.5-lightning-free",  # Nemotron 3.5 Lightning Free
-    "opencode/nemotron-3.5-super-vl-free",   # Nemotron 3.5 Super VL Free
-    "opencode/seaglass-alpha-free",          # Seaglass Alpha Free
+    "opencode/big-pickle",                   # Big Pickle — the sole survivor of
+    # the `opencode` free provider after the 2026-11-29 ban (below).
+}
+
+# Model blocklist — Pratik's direction, 2026-11-29: the `opencode` free
+# provider's pool sits behind a shared account-level free-usage limit that
+# was exhausted when tested (429 provider.free-limit), so its models are
+# banned from bridge dispatch outright — checked BEFORE the allowlist, so
+# a future allowlist expansion cannot silently re-admit them. Sole
+# exception: opencode/big-pickle, which stays allowlisted above.
+BLOCKED_MODELS = {
+    "opencode/beam-free",
+    "opencode/deepseek-v4.1-flash-free",
+    "opencode/flint-40b-free",
+    "opencode/hy4-flash-free",
+    "opencode/iceman-free",
+    "opencode/mimo-v2.6-flash-free",
+    "opencode/nemotron-3.5-lightning-free",
+    "opencode/nemotron-3.5-super-vl-free",
+    "opencode/seaglass-alpha-free",
+    "opencode/tidepool-alpha-free",
 }
 DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash"
 
@@ -280,8 +288,8 @@ def main() -> int:
     ap.add_argument("--report", required=True, help="Expected report file path (the contract).")
     ap.add_argument("--model", default=DEFAULT_MODEL,
                     help="provider/model-id. Allowlist only (Pratik's rule, 2026-11-20, "
-                         "expanded 2026-11-21 and 2026-11-29) — see ALLOWED_MODELS in this file. "
-                         "Default: deepseek-v4.1-flash.")
+                         "expanded 2026-11-21 and 2026-11-29) — see ALLOWED_MODELS and "
+                         "BLOCKED_MODELS in this file. Default: deepseek-v4.1-flash.")
     ap.add_argument("--agent", default="build")
     ap.add_argument("--ledger", default=str(bridge_home() / "ledger.jsonl"),
                     help="JSONL ledger to append the dispatch record to "
@@ -313,6 +321,9 @@ def main() -> int:
         print("title too long (>140 chars); keep the board readable", file=sys.stderr); return 64
     if "/" not in args.model:
         print("--model must be provider/model-id", file=sys.stderr); return 64
+    if args.model in BLOCKED_MODELS:
+        print(f"model is on the bridge blocklist (Pratik's ban, 2026-11-29 — the "
+              f"`opencode` free-provider pool is quota-blocked): {args.model}", file=sys.stderr); return 64
     if args.model not in ALLOWED_MODELS:
         print(f"model not on the bridge allowlist (Pratik's rule, 2026-11-20): {args.model}\n"
               f"allowed: {', '.join(sorted(ALLOWED_MODELS))}", file=sys.stderr); return 64
