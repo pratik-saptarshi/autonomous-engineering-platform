@@ -239,6 +239,14 @@ daemon_died_unexpectedly() {
   # No client hook wrote .last-daemon-use, but daemon.log was appended to
   # after the last accounted down state: a daemon started and died between
   # watchdog observations. An idle daemon writes nothing to this log.
+  # A recreated-but-empty log carries no such evidence: its mtime is new only
+  # because a prior capture rotated the old file away and something touched
+  # the path (an old-style truncating restart, or the next run's own syslog).
+  # With whole-second mtimes that fresh empty file can land one second after
+  # the accounted marker and re-capture the same death on every run. Require
+  # content as well as a newer mtime; case (s)'s appended non-empty log still
+  # classifies as unexpected.
+  [ -s "$DAEMON_LOG" ] || return 1
   log_mtime="$(stat -c %Y "$DAEMON_LOG" 2>/dev/null || stat -f %m "$DAEMON_LOG" 2>/dev/null || echo 0)"
   case "$log_mtime" in
   '' | *[!0-9]*) log_mtime=0 ;;
