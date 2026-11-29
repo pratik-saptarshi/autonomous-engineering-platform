@@ -18,3 +18,11 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
+    # codeql-action's steps (init, analyze, …) refuse to run at mixed
+    # versions, so its bumps must arrive as one combined PR — two
+    # single-step PRs (#229, #230) each failed every CodeQL job.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
+        applies-to: "version-updates"
