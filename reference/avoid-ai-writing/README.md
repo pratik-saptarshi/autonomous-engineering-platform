@@ -129,7 +129,7 @@ Optional alias. Claude Code names a command after its file, so use a different n
 
 ```markdown
 ---
-description: Audit and rewrite content to remove AI writing patterns
+description: Audit content for AI writing patterns
 ---
 
 $ARGUMENTS
