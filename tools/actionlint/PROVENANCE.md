@@ -17,6 +17,10 @@ Release tarball SHA-256 values were read from `actionlint_1.7.12_checksums.txt` 
 
 The extracted binary checksums are recorded in `.github/vendor-actionlint.sha256` and re-verified by `scripts/actionlint.sh` on every invocation. A missing or altered binary is a hard failure — the wrapper never falls back to a tool on `PATH`.
 
+## Failure posture (learning from recent AEP runs)
+
+When the wrapper cannot prove that the linter is the pinned one — unsupported platform, missing manifest entry, missing binary, or checksum mismatch — it refuses rather than guessing. This follows the same reasoning as the profile-scan remediation in PR #224: a scan that cannot prove an outcome must keep the reachable case (or fail closed), never silently declare the safe result. A green local run therefore means "the pinned binary verified and all workflows linted", not merely "some actionlint exited zero".
+
 ## Updating
 
 1. Fetch the release checksums and both tarballs; verify tarball hashes against the release file.
