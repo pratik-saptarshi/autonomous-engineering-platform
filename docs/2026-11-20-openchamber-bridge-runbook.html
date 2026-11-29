@@ -101,7 +101,7 @@
 <tr><td><code>--brief</code></td><td>Brief file; its text (plus footer) becomes the prompt.</td></tr>
 <tr><td><code>--workdir</code></td><td>Session <code>location.directory</code>. Reviews use a scratch worktree at the head commit; the main tree is never a session workdir for review work.</td></tr>
 <tr><td><code>--report</code></td><td>The contract path, inside the lane's SDD workspace. Substituted into the footer.</td></tr>
-<tr><td><code>--model</code></td><td><code>provider/model-id</code> (default <code>opencode-go/deepseek-v4.1-flash</code>). <strong>Allowlist — Pratik's standing rule, 2026-11-20, expanded 2026-11-21: ONLY these models may be dispatched on the bridge</strong> — <code>opencode-go/deepseek-v4.1-flash</code>, <code>opencode-go/glm-5.3-flash</code>, <code>opencode-go/minimax-m3.1-flash</code>, <code>opencode-go/muse-spark-1.3-contributor</code>, <code>opencode-go/hy4-flash-free</code>, <code>opencode-go/iceman-contributor-free</code>, <code>opencode-go/longcat-2.5-free</code>, <code>opencode-go/beam-free</code>, and <code>opencode/tidepool-alpha-free</code> (Tidepool is listed only under the <code>opencode</code> provider — no opencode-go variant exists). The dispatcher enforces this and refuses any other model (exit 64) before any session is created. Within the allowlist, keep the pilot rule: a different model family from the implementer under review.</td></tr>
+<tr><td><code>--model</code></td><td><code>provider/model-id</code> (default <code>opencode-go/deepseek-v4.1-flash</code>). <strong>Allowlist — Pratik's standing rule, 2026-11-20, expanded 2026-11-21 and 2026-11-29: ONLY these models may be dispatched on the bridge</strong> — <code>opencode-go/deepseek-v4.1-flash</code>, <code>opencode-go/glm-5.3-flash</code>, <code>opencode-go/minimax-m3.1-flash</code>, <code>opencode-go/muse-spark-1.3-contributor</code>, <code>opencode-go/hy4-flash-free</code>, <code>opencode-go/iceman-contributor-free</code>, <code>opencode-go/beam-free</code>, <code>opencode-go/hungerg-free</code>, and <code>opencode/big-pickle</code>. (The 2026-11-29 expansion pruned <code>opencode-go/longcat-2.5-free</code> — delisted from the catalog after its route died. Later the same day, the rest of the built-in <code>opencode</code> free provider was placed on an explicit <strong>blocklist</strong> — Pratik's ban: that pool sits behind a shared account-level free-usage limit that tested exhausted, so its ten other models are refused as blocked, checked before the allowlist; big-pickle is the sole exception.) The dispatcher enforces this and refuses any other model (exit 64) before any session is created. Within the allowlist, keep the pilot rule: a different model family from the implementer under review.</td></tr>
 <tr><td><code>--ledger</code></td><td>Optional: append the dispatch record to a specific SDD ledger instead of the bridge ledger.</td></tr>
 <tr><td><code>--timeout / --stall-seconds</code></td><td>Overall poll budget, and the no-progress window that declares a stall (see §5).</td></tr>
 </table>
@@ -223,6 +223,39 @@ seed by design. The live ledger is runtime data under the bridge home
 <li><strong>Kit currency:</strong> <code>dispatch.py</code>, <code>brief-footer.txt</code>, and
 <code>env.sh</code> in this repo were verified byte-identical to the live executing copies on
 2026-11-23.</li>
+</ul>
+
+<h2>10. Openference provider — operator setup (2026-11-29)</h2>
+<p>Alongside OpenCode Go, the live OpenCode configuration carries a second provider,
+<strong>Openference</strong> (an OpenAI-compatible LLM gateway), added 2026-11-29 at the
+operator's direction. It is an <em>operator-interactive</em> provider: it is <strong>not</strong>
+on the bridge model allowlist, and <code>dispatch.py</code> continues to refuse every
+non-allowlisted model — nothing about sections 1–9 changes.</p>
+<ul>
+<li><strong>Configuration:</strong> a <code>provider.openference</code> entry in
+<code>~/.config/opencode/opencode.json</code> (never in this repo): npm package
+<code>@ai-sdk/openai-compatible</code>, base URL <code>https://api.openference.com/v1</code>,
+models registered from the key's live scope.</li>
+<li><strong>Credential handling:</strong> the real API key never appears in the config or this
+repo. It is held in the operator's Muse vault as the registered connection
+<code>custom.openference</code>; the config's apiKey is the connection's <code>hsurr:</code>
+surrogate, which the sandbox egress layer swaps for the real key on requests to
+<code>api.openference.com</code>. Rotating the key = re-entering it through the vault's secure
+flow, refreshing the surrogate in the config, and restarting the OpenCode service.</li>
+<li><strong>Current key scope (verified live 2026-11-29 via <code>GET /v1/models</code>):</strong>
+<code>DeepSeek-V4.1-Flash-1017-Free</code>, <code>GLM-5.3-Flash-Free</code>,
+<code>DeepSeek-V4.1-Flash-1017</code>, <code>ERNIE-5.5-Flash-Preview</code>. The service
+catalog lists all four under provider <code>openference</code> (46 models total).</li>
+<li><strong>OpenCode 2.4.2 API note:</strong> the service's <code>/prompt</code> endpoint no
+longer accepts a model field — a prompt sent with one silently runs the session's default
+model. Set the model at session creation (<code>POST /api/session</code> with
+<code>{"model":{"id":...,"providerID":"openference"}}</code>), then post the prompt text.</li>
+<li><strong>Billing gate (standing caveat):</strong> the Openference account has no plan; free
+models require a credit balance above $1 (provider rule effective 2026-11-25). Until the
+operator tops up, chat calls return HTTP 402 <code>free_model_requires_credits</code> —
+verified end to end through OpenCode on 2026-11-29, which is the evidence the wiring
+(config → service → egress swap → provider auth) is correct.
+<code>DeepSeek-V4.1-Flash-1017-Free</code> is listed free until 2026-12-31 UTC.</li>
 </ul>
 
 <p class="meta" style="margin-top:28px">Prepared 2026-11-20 by the OpenCode–OpenChamber lane. The dispatcher, brief footer, and brief template live in this repo under <code>tools/openchamber-bridge/</code>; smoke-test artifacts and pilot staging remain in the AEP goal workspace.</p>
