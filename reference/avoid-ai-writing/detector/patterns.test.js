@@ -464,6 +464,10 @@ test('adversarial Markdown scans stay within a bounded time', () => {
     ['U+2028 line separator run', (n) => `${'w '.repeat(10)}${'\u2028'.repeat(n)}`, 4000],
     ['U+2029 paragraph separator run', (n) => `${'w '.repeat(10)}${'\u2029'.repeat(n)}`, 4000],
     ['mixed U+2028 and space run', (n) => `${ordinary}${'\u2028 \u2029\t'.repeat(n / 4)}`, 4000],
+    // Each <li> starts its own line before the HTML separator count, so an
+    // unclosed tag or parenthetical can't be rescanned from every item.
+    ['unclosed same-line <li> run', (n) => `${ordinary} ${'<li '.repeat(n)}`, 4000],
+    ['same-line <li> parenthetical run', (n) => `${ordinary} ${'<li><b>x</b> ('.repeat(n)}`, 2000],
   ];
   for (const [name, build, base] of attacks) {
     const { small, large } = timeScaling(build, base);
@@ -540,6 +544,45 @@ test('#351: HTML em dashes outside the lead-term separator position still count'
   }
 });
 
+test('#351: HTML <li> separators on one line (minified HTML) are skipped too', () => {
+  const items = [
+    ['Postgres', 'primary store for orders and invoices'],
+    ['Redis', 'cache for session tokens'],
+    ['Kafka', 'event bus between services'],
+    ['S3', 'long-term storage for exports'],
+    ['Nginx', 'reverse proxy in front of the API'],
+  ];
+  const intro = '<p>The cutover took one evening and two people, and the stack did not change.</p>';
+  const strong = intro + '<ul>' + items.map(([t, d]) => `<li><strong>${t}</strong> — ${d}</li>`).join('') + '</ul>';
+  const link = intro + '<ul>' + items.map(([t, d]) => `<LI><a href="/docs/${t}">${t}</a> — ${d}</LI>`).join(' ') + '</ul>';
+  for (const [name, text] of [['strong', strong], ['uppercase link', link]]) {
+    assert.ok(!text.includes('\n'), `${name}: fixture must be a single line`);
+    for (const sourceMode of ['plain', 'rendered-markdown']) {
+      const hits = AIDetector.analyzeText(text, { sourceMode }).issues.filter((i) => i.type === 'em-dash');
+      assert.equal(hits.length, 0, `${name} (${sourceMode}): same-line HTML separator dashes should not count`);
+    }
+  }
+});
+
+test('#351: on a single HTML line, dashes outside the lead-term position still count', () => {
+  const intro = '<p>The cutover took one evening and two people, and the stack did not change.</p>';
+  const plainLead = intro + '<ul><li>Postgres — primary store</li><li>Redis — cache</li>'
+    + '<li>Kafka — event bus</li><li>S3 — exports</li></ul>';
+  const laterDash = intro + '<ul><li><strong>Postgres</strong> — the store — and the oldest box</li>'
+    + '<li><strong>Redis</strong> — the cache — and the newest box</li></ul>';
+  const clause = intro + '<ul>'
+    + '<li><strong>The committee reviewed the proposal and rejected it</strong> — the chair recorded the dissent.</li>'.repeat(4)
+    + '</ul>';
+  const proseThenList = '<p>We moved — slowly — to the new host — twice.</p><ul><li><strong>Postgres</strong> — store</li></ul>';
+  // An <li> quoted mid-sentence (inline code about markup) is not a list item.
+  const quotedMarkup = 'Write each item as `<li><strong>Term</strong> — gloss</li>` and keep it short — we did — twice.';
+  for (const [name, text, expected] of [['plain-text lead', plainLead, 4], ['later dash', laterDash, 2], ['bold clause', clause, 4], ['prose before list', proseThenList, 3], ['quoted markup', quotedMarkup, 2]]) {
+    const hits = AIDetector.analyzeText(text).issues.filter((i) => i.type === 'em-dash');
+    assert.equal(hits.length, 1, `${name}: prose dashes must still fire`);
+    assert.match(hits[0].text, new RegExp(`^${expected} em dash`), name);
+  }
+});
+
 test('#351: a bold clause in an HTML <li> is not a lead term; its dash still counts', () => {
   const intro = '<p>The cutover took one evening and two people, and the stack did not change.</p>';
   const text = [intro, '<ul>',
@@ -548,6 +591,109 @@ test('#351: a bold clause in an HTML <li> is not a lead term; its dash still cou
   const hits = AIDetector.analyzeText(text).issues.filter((i) => i.type === 'em-dash');
   assert.equal(hits.length, 1);
   assert.match(hits[0].text, /^4 em dashes/);
+});
+
+test('em-dash rate skips dashes inside inline code and fenced code', () => {
+  const intro = 'Run the command below from the repo root to check the account.';
+  const cases = [
+    ['inline --', `${intro} Use \`kubectl exec -n a b -- aws sts get-caller-identity\` here.`],
+    ['inline em dash', `${intro} The parser accepts \`a — b\` as one token.`],
+    ['backtick fence', `${intro}\n\n\`\`\`sh\nkubectl exec -n a b -- aws sts get-caller-identity\necho "a — b"\n\`\`\``],
+    ['tilde fence', `${intro}\n\n~~~\ngit checkout -- README.md\n~~~`],
+  ];
+  for (const [name, text] of cases) {
+    for (const sourceMode of ['plain', 'rendered-markdown']) {
+      const hits = AIDetector.analyzeText(text, { sourceMode }).issues.filter((i) => i.type === 'em-dash');
+      assert.equal(hits.length, 0, `${name} (${sourceMode}): dashes in code must not count`);
+    }
+  }
+});
+
+test('em-dash rate still counts prose dashes next to code', () => {
+  const text = [
+    'He paused -- then ran `git checkout -- README.md` and waited — the build passed.',
+    '',
+    '```',
+    '- **Flag** — a sample list item quoted in a fence',
+    '```',
+  ].join('\n');
+  for (const sourceMode of ['plain', 'rendered-markdown']) {
+    const hits = AIDetector.analyzeText(text, { sourceMode }).issues.filter((i) => i.type === 'em-dash');
+    assert.equal(hits.length, 1, `${sourceMode}: prose dashes must still fire`);
+    assert.match(hits[0].text, /^2 em dashes/, `${sourceMode}: a separator inside a fence must not cancel a prose dash`);
+  }
+  const separator = [
+    '- **Force** (`--force`) — overwrite the existing file.',
+    '- **Quiet** `-q` — print nothing on success.',
+    'The flags combine, and the order does not matter.',
+  ].join('\n');
+  assert.equal(AIDetector.analyzeText(separator).issues.filter((i) => i.type === 'em-dash').length, 0,
+    'separator dashes after a code span stay carved out');
+});
+
+test('em-dash rate: a backtick line with a backtick in its info string is not a fence', () => {
+  // CommonMark 4.5: the info string of a backtick fence cannot contain a
+  // backtick, so this line is inline code, not an opener that never closes.
+  const text = [
+    '```npm install``` is the first step.',
+    '',
+    'The build took an hour — the cache was cold — and the tests failed — twice.',
+  ].join('\n');
+  for (const sourceMode of ['plain', 'rendered-markdown']) {
+    const hits = AIDetector.analyzeText(text, { sourceMode }).issues.filter((i) => i.type === 'em-dash');
+    assert.equal(hits.length, 1, `${sourceMode}: prose dashes after the line must count`);
+    assert.match(hits[0].text, /^3 em dashes/, sourceMode);
+  }
+});
+
+test('a backtick line that is not a fence leaves the hashtag count after it visible', () => {
+  const text = [
+    '```npm install``` is the first step.',
+    '',
+    'We shipped the release this week.',
+    '',
+    '#AI #Crypto #Blockchain #DePIN #Mining #Web3 #Solana #Infrastructure #Innovation #Technology',
+  ].join('\n');
+  const types = new Set(AIDetector.analyzeText(text).issues.map((i) => i.type));
+  assert.ok(types.has('hashtag-stuff'), 'hashtags after the line must still count');
+});
+
+test('em-dash rate: escaped backticks do not open a code span', () => {
+  // CommonMark 6.1: \` is a literal backtick, so prose between two of them stays visible.
+  const intro = 'The build took an hour after the cache was cleared again.';
+  const escaped = `${intro} Use \\\` for a literal backtick — keep the prose visible — and another \\\` when needed.`;
+  for (const sourceMode of ['plain', 'rendered-markdown']) {
+    const hits = AIDetector.analyzeText(escaped, { sourceMode }).issues.filter((i) => i.type === 'em-dash');
+    assert.equal(hits.length, 1, `${sourceMode}: dashes between escaped backticks are prose`);
+    assert.match(hits[0].text, /^2 em dashes/, sourceMode);
+  }
+  // must still fire the mask: an escaped run's remaining backticks open a span,
+  // and a backslash inside a span does not stop it closing.
+  const stillCode = `${intro} Run \\\`\`a — b\` and \`c — d \\\` for the sample.`;
+  for (const sourceMode of ['plain', 'rendered-markdown']) {
+    const hits = AIDetector.analyzeText(stillCode, { sourceMode }).issues.filter((i) => i.type === 'em-dash');
+    assert.equal(hits.length, 0, `${sourceMode}: dashes inside real code spans must not count`);
+  }
+});
+
+test('em-dash rate checks the -- boundaries against the unmasked text', () => {
+  const count = (text) => AIDetector.analyzeText(text).issues.filter((i) => i.type === 'em-dash');
+  const intro = 'The firewall rules changed last week after the audit.';
+  assert.equal(count(`${intro} Ports \`8000\`--\`8080\` are open on the staging host.`).length, 0,
+    'a -- joined to code spans is a range, not a spaced dash');
+  const spaced = count(`${intro} Ports \`8000\` -- \`8080\` are open on the staging host.`);
+  assert.equal(spaced.length, 1, 'a spaced -- between code spans is prose');
+  assert.match(spaced[0].text, /^1 em dashes/);
+});
+
+test('em-dash rate: an unclosed fence masks to the end of the text', () => {
+  const prose = 'The build took an hour on the new runner — the cache was cold again.';
+  const text = `Run the setup step first.\n\n\`\`\`\nmake setup\n\n${prose}`;
+  for (const sourceMode of ['plain', 'rendered-markdown']) {
+    const emDash = (t) => AIDetector.analyzeText(t, { sourceMode }).issues.filter((i) => i.type === 'em-dash');
+    assert.equal(emDash(prose).length, 1, `${sourceMode}: the prose alone fires`);
+    assert.equal(emDash(text).length, 0, `${sourceMode}: an unclosed fence runs to the end of the text`);
+  }
 });
 
 test('em-dash separator carve-out holds across U+2028/U+2029 line breaks and Unicode indents', () => {
