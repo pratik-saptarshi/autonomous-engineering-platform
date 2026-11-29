@@ -41,7 +41,7 @@ p="$(platform)" || {
 }
 ROOT="$SB/root"
 mkdir -p "$ROOT/.github/workflows" "$ROOT/tools/actionlint/bin"
-cp "$HERE/.github/vendor-actionlint.sha256" "$ROOT/.github/vendor-actionlint.sha256"
+cp "$HERE/.github/actionlint-binaries.sha256" "$ROOT/.github/actionlint-binaries.sha256"
 bin="tools/actionlint/bin/actionlint-$p"
 cp "$HERE/$bin" "$ROOT/$bin"
 chmod +x "$ROOT/$bin"

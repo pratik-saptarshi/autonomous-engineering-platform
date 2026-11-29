@@ -41,7 +41,7 @@ Linux:x86_64 | Linux:amd64) platform=linux-amd64 ;;
 esac
 bin_rel="tools/actionlint/bin/actionlint-$platform"
 bin="$root/$bin_rel"
-manifest="$root/.github/vendor-actionlint.sha256"
+manifest="$root/.github/actionlint-binaries.sha256"
 
 hash_of() {
   if command -v sha256sum >/dev/null 2>&1; then

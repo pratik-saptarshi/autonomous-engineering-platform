@@ -15,7 +15,7 @@ Release tarball SHA-256 values were read from `actionlint_1.7.12_checksums.txt` 
 | `actionlint_1.7.12_darwin_arm64.tar.gz` | `aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f` | `8db11704dc296f096216db4db65d86cd7f0ebfdf4c38453a1da276b137b88388` |
 | `actionlint_1.7.12_linux_amd64.tar.gz` | `8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8` | `c872d6db8c6bf83a8eaa704fc93999f027d55dffbc63b8a6abdccb47df5f4cd4` |
 
-The extracted binary checksums are recorded in `.github/vendor-actionlint.sha256` and re-verified by `scripts/actionlint.sh` on every invocation. A missing or altered binary is a hard failure — the wrapper never falls back to a tool on `PATH`.
+The extracted binary checksums are recorded in `.github/actionlint-binaries.sha256` and re-verified by `scripts/actionlint.sh` on every invocation. A missing or altered binary is a hard failure — the wrapper never falls back to a tool on `PATH`.
 
 ## Failure posture (learning from recent AEP runs)
 
