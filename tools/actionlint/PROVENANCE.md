@@ -1,6 +1,6 @@
 # Provenance — vendored actionlint tool
 
-- **Upstream:** https://github.com/rhysd/actionlint
+- **Upstream:** <https://github.com/rhysd/actionlint>
 - **Release:** `v1.7.12` (published 2026-03-30T17:49:21Z)
 - **License:** MIT (Copyright (c) 2021 rhysd). `LICENSE` is preserved verbatim from the tag.
 - **Purpose:** local, deterministic lint of GitHub Actions workflow files. AEP uses the pinned upstream binaries rather than a floating `reviewdog/action-actionlint` tag or an `npx`-installed tool, so the local pre-push gate and CI run the exact same linter version.
@@ -11,7 +11,7 @@
 Release tarball SHA-256 values were read from `actionlint_1.7.12_checksums.txt` and the downloads verified before extraction:
 
 | Artifact | Tarball SHA-256 | Extracted binary SHA-256 |
-|---|---|---|
+| --- | --- | --- |
 | `actionlint_1.7.12_darwin_arm64.tar.gz` | `aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f` | `8db11704dc296f096216db4db65d86cd7f0ebfdf4c38453a1da276b137b88388` |
 | `actionlint_1.7.12_linux_amd64.tar.gz` | `8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8` | `c872d6db8c6bf83a8eaa704fc93999f027d55dffbc63b8a6abdccb47df5f4cd4` |
 
