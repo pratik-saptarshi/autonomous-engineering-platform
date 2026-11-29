@@ -4,7 +4,7 @@
 
 afurmanov/harness-profiler — a session profiler for Claude Code (Codex is [not supported upstream](https://github.com/afurmanov/harness-profiler#constraints)). It records what the harness itself reports through hooks — every skill, subagent, and tool call — into one JSON line per call, then renders a profiler-style call tree: each **context** (the conversation history a model reads) is a column, nesting follows subagent and forked-skill spawns, and each context carries its token spend. A call tree is the point: the flat hook log says a `validator` ran, the tree says which `implementor` call it checked, whether it ran inline or in a fresh context, and what it cost.
 
-Vendored snapshot: [PROVENANCE.md](../reference/harness-profiler/PROVENANCE.md) — upstream `https://github.com/afurmanov/harness-profiler` (default branch `main`) at `847bd8f6ab2a0348fd7b7057c1943e4c2fa861e8`, the commit `package.json` publishes as **v0.2.2** (2026-11-17, MIT).
+Vendored snapshot: [PROVENANCE.md](../reference/harness-profiler/PROVENANCE.md) — upstream `https://github.com/afurmanov/harness-profiler` (default branch `main`) at `14cec5653ed3d8f33ae72a71222ad646ac83640f`, the commit `package.json` publishes as **v0.4.0** (2026-11-28, MIT).
 
 ## Mapping to the AEP loop
 
