@@ -225,6 +225,39 @@ seed by design. The live ledger is runtime data under the bridge home
 2026-11-23.</li>
 </ul>
 
+<h2>10. Openference provider — operator setup (2026-11-29)</h2>
+<p>Alongside OpenCode Go, the live OpenCode configuration carries a second provider,
+<strong>Openference</strong> (an OpenAI-compatible LLM gateway), added 2026-11-29 at the
+operator's direction. It is an <em>operator-interactive</em> provider: it is <strong>not</strong>
+on the bridge model allowlist, and <code>dispatch.py</code> continues to refuse every
+non-allowlisted model — nothing about sections 1–9 changes.</p>
+<ul>
+<li><strong>Configuration:</strong> a <code>provider.openference</code> entry in
+<code>~/.config/opencode/opencode.json</code> (never in this repo): npm package
+<code>@ai-sdk/openai-compatible</code>, base URL <code>https://api.openference.com/v1</code>,
+models registered from the key's live scope.</li>
+<li><strong>Credential handling:</strong> the real API key never appears in the config or this
+repo. It is held in the operator's Muse vault as the registered connection
+<code>custom.openference</code>; the config's apiKey is the connection's <code>hsurr:</code>
+surrogate, which the sandbox egress layer swaps for the real key on requests to
+<code>api.openference.com</code>. Rotating the key = re-entering it through the vault's secure
+flow, refreshing the surrogate in the config, and restarting the OpenCode service.</li>
+<li><strong>Current key scope (verified live 2026-11-29 via <code>GET /v1/models</code>):</strong>
+<code>DeepSeek-V4.1-Flash-1017-Free</code>, <code>GLM-5.3-Flash-Free</code>,
+<code>DeepSeek-V4.1-Flash-1017</code>, <code>ERNIE-5.5-Flash-Preview</code>. The service
+catalog lists all four under provider <code>openference</code> (46 models total).</li>
+<li><strong>OpenCode 2.4.2 API note:</strong> the service's <code>/prompt</code> endpoint no
+longer accepts a model field — a prompt sent with one silently runs the session's default
+model. Set the model at session creation (<code>POST /api/session</code> with
+<code>{"model":{"id":...,"providerID":"openference"}}</code>), then post the prompt text.</li>
+<li><strong>Billing gate (standing caveat):</strong> the Openference account has no plan; free
+models require a credit balance above $1 (provider rule effective 2026-11-25). Until the
+operator tops up, chat calls return HTTP 402 <code>free_model_requires_credits</code> —
+verified end to end through OpenCode on 2026-11-29, which is the evidence the wiring
+(config → service → egress swap → provider auth) is correct.
+<code>DeepSeek-V4.1-Flash-1017-Free</code> is listed free until 2026-12-31 UTC.</li>
+</ul>
+
 <p class="meta" style="margin-top:28px">Prepared 2026-11-20 by the OpenCode–OpenChamber lane. The dispatcher, brief footer, and brief template live in this repo under <code>tools/openchamber-bridge/</code>; smoke-test artifacts and pilot staging remain in the AEP goal workspace.</p>
 </main>
 </body>
