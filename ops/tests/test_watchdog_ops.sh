@@ -325,6 +325,12 @@ check "(i) bundle records the binary version" grep -q "neurostrata-mcp 0.0.0-stu
 MODE_I="$(stat -c '%a' "$CRASH_I" 2>/dev/null || stat -f '%Lp' "$CRASH_I")"
 check "(i) bundle is owner-only (600)" test "$MODE_I" = "600"
 run_watchdog
+# Regression: case (h) truncates daemon.log (`: > ...`) after the first
+# capture, leaving an empty file with a fresh mtime. With whole-second
+# timestamps that mtime can land a second after the accounted marker and
+# re-capture the same death on every run — the flake seen on CI. The focused
+# unit suite scripts/tests/test_watchdog_death_classification.sh pins the
+# classification fix; this end-to-end assertion guards the same contract.
 check "(i) a second run does not capture the same death again" test "$(find "$(fixture_ns)/logs" -maxdepth 1 -name 'crash-*.log' | wc -l | tr -d ' ')" = "1"
 kill_fixture_daemons
 
