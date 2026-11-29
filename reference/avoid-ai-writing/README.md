@@ -153,6 +153,8 @@ In the Cowork desktop app, do the same from **Customize → Plugins → Add mark
 
 The same plugin install works in Claude Code if you'd rather have a versioned, updatable plugin than the file clone above.
 
+The plugin has been submitted to Anthropic's plugin directory and is waiting for review. Until it's listed there, install it from this repository's marketplace as shown above. The directory version comes from `plugins/avoid-ai-writing-directory/`. It has the same skill, catalog and examples but leaves out the bundled Node commands, because the directory accepts only Markdown, text, JSON, YAML and images. Install from the marketplace if you want the deterministic quote, house-style, and preservation checks.
+
 > Prefer not to install a plugin? Copy `dist/avoid-ai-writing.md` into a folder connected to your Cowork session and tell the agent to follow `./avoid-ai-writing.md` — works as a one-off, no auto-trigger.
 
 ### Google Antigravity
@@ -209,7 +211,7 @@ curl -o .cursor/rules/avoid-ai-writing.mdc \
   https://raw.githubusercontent.com/conorbronsdon/avoid-ai-writing/main/cursor-rules/avoid-ai-writing.mdc
 ```
 
-See [`cursor-rules/README.md`](./cursor-rules/README.md) for activation globs and trigger phrases. Functionally identical to the Claude Code skill — same tier vocabulary, same context profiles, same modes.
+See [`cursor-rules/README.md`](./cursor-rules/README.md) for activation globs and trigger phrases. The port has the same rules, tier vocabulary, context profiles, and modes as the Claude Code skill, but ships without its scripts: the detector does not run, so audits are model-only, and the preservation validator, `--style` checker, and quote normalizer become manual steps.
 
 ### Hermes
 
@@ -717,7 +719,9 @@ Vale-compatible implementations of those four, alongside ports of `proselint`,
 the guides they implement are not always (see the audit below); the linter ports
 vary, and proselint's is BSD-3-Clause. The two tools do different jobs and
 compose: Vale gates a document against a rule set, applying fixes one alert at a
-time, while this skill rewrites whole passages as you draft.
+time, while this skill rewrites whole passages as you draft. This repository also
+generates a Vale style from the detector's pattern tables;
+[`vale/README.md`](./vale/README.md) covers what it ports and how to install it.
 
 Paywalled guides (Chicago, APA, MLA, AP) have no machine-readable
 implementation here or in Vale, and won't get one here. Nothing in this repo
@@ -760,6 +764,7 @@ Community-maintained adaptations are linked here for discovery. Their authors ow
 
 - **[avoid-ai-writing-multilingual](https://github.com/jurigis/avoid-ai-writing-multilingual)** by [Jürgen Kraus](https://github.com/jurigis) — German (`SKILL-DE.md`), French (`SKILL-FR.md`), Italian (`SKILL-IT.md`), Romanian (`SKILL-RO.md`), and Swedish (`SKILL-SV.md`) adaptations, grounded in native-language research rather than translated from English.
 - **[evitar-escrita-ia](https://github.com/mariorabeloneto/evitar-escrita-ia)** by [Mário Rabelo Neto](https://github.com/mariorabeloneto) — European Portuguese adaptation with dialect and formal-register guidance. Its vocabulary tables are editorial hypotheses, not corpus measurements.
+- **[avoid-ai-writing-ru](https://github.com/mkapyrin/avoid-ai-writing-ru)** by [mkapyrin](https://github.com/mkapyrin) — Russian (ru-RU) adaptation with lexical tiers rebuilt from Russian AI output, rules for bureaucratic style and English calques, and a dash rule that keeps grammatical dashes. Its vocabulary tables come from one maintainer's editing practice, and its held-out evaluations have not yet passed their pre-registered decision rule; see its `LIMITATIONS.md`.
 
 Built an adaptation? See the [language adaptation guidance](CONTRIBUTING.md#language-adaptations), then open an issue with the language, dialect, maintainer, evidence, limitations, and link. We can link independent versions without taking over their maintenance.
 
