@@ -3,8 +3,11 @@
 Canonical watchdog source: `~/workspace/neurostrata/bin/watchdog-backup.sh`
 (live script, on-demand model, Oct 28 patch).
 
-- Live sha256: `bb0754cc8c29a5e42599c6a93ff89cee72ceaadc07aa3467517e79729bf0cf86`
-  (332 lines, verified 2026-11-04 at build start, re-verified unchanged at build end)
+- Live sha256: `a0db3573efe71acfbeb61e0de6b24a344589a7c1b9b6eb14949654a427573e3b`
+  (333 lines, verified 2026-11-30; the 2026-11-04 baseline was
+  `bb0754cc8c29a5e42599c6a93ff89cee72ceaadc07aa3467517e79729bf0cf86`,
+  332 lines — the live script gained the Delta I DB-path fix on
+  2026-11-29, which this file now backports)
 - Delta D build sha256: `f3cdd2bc533a986bee94d8718e3a096633282d394e33c26887fa99787ce03894`
   (333 lines, after fix round 2, landed in PR #95 as commit `6f93208e`).
   The prior three-delta build was
@@ -19,9 +22,12 @@ Canonical watchdog source: `~/workspace/neurostrata/bin/watchdog-backup.sh`
   phrase parity, restart-race evidence, owner-only rotated logs; plus the
   PR #236 death-classification fix: an empty recreated daemon.log no longer
   counts as a new death).
+- Current sha256 after Delta I: `dd2710b541cf04795a42a5562244d242f23d89007497c80c9f4e6bd4d1a41c64`
+  (632 lines, backport of the 2026-11-29 live fix: the DB path resolves
+  from config, with the legacy hardcoded path as the fallback).
 - Last verified deployed: not yet deployed to VM from this branch (run
   `ops/bin/deploy-watchdog.sh --check` on the host, then `--apply`).
-- Delta count: eight (A through H).
+- Delta count: nine (A through I).
 - `bash -n ops/bin/watchdog-backup.sh`: clean.
 
 ## Delta A — "Every run" header block rewritten to on-demand truth
@@ -334,6 +340,40 @@ answering-only health output, a daemon that starts during the down path
 while in use, and the same start when idle), plus the mode-600 assertion in
 case (h). The
 whole suite passes under Linux (Docker), not only on the macOS dev host.
+
+## Delta I: config-driven DB path resolution (backport of the 2026-11-29 live fix)
+
+Defect addressed:
+
+- `DB` was hardcoded to `$HOME/.config/NeuroStrata/data/db/ladybug.db`,
+  the pre-flip store. Since the Part B flip (2026-11-29), production
+  writes to the store named by `db_path` in
+  `~/.config/neurostrata/config.json` — currently `ladybug-arctic.db`
+  (16,343,040 B, actively written) — while `ladybug.db` is the dead
+  pre-flip store, untouched since the flip. The live watchdog was fixed
+  on 2026-11-29 (Part B Phase 4, verified against the arctic store);
+  ops/ previously hardcoded the path, so a deploy of ops/ as-is would
+  resume backing up the dead store.
+
+Changes in `ops/bin/watchdog-backup.sh`:
+
+- `DB` resolves from config, verbatim as live:
+  `jq -r '.db_path // empty'` on `~/.config/neurostrata/config.json`,
+  with the existing hardcoded path as the fallback when the value is
+  missing or empty. Config wins; nothing else in the assignment block
+  changes.
+- The header's runtime-requirements line now lists `jq` alongside
+  Linux `/proc`, `flock`, and GNU coreutils (the requirement Delta G
+  documented).
+
+Tests: case (w) in `ops/tests/test_watchdog_ops.sh` verifies that a
+config `db_path` is honored and that a missing or empty `db_path`
+falls back to the legacy path. The suite stays green under
+PID-namespace isolation.
+
+Divergence from the deployed script: none for this mechanism — the
+live script already carries it, and ops/ now matches. The rest of
+Deltas E–H remain undeployed until `ops/bin/deploy-watchdog.sh` runs.
 
 ## Notes (not deltas)
 

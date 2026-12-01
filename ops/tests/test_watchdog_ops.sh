@@ -148,11 +148,18 @@ FH=""
 new_fixture() {
   FX="$SB/case-$1"
   FH="$FX/home"
-  mkdir -p "$FH/workspace/neurostrata/bin" "$FH/.config/NeuroStrata/data/db"
+  mkdir -p "$FH/workspace/neurostrata/bin" "$FH/.config/NeuroStrata/data/db" \
+    "$FH/.config/neurostrata"
   cp "$SB/stub/neurostrata-mcp" "$FH/workspace/neurostrata/bin/neurostrata-mcp"
   printf 'db-content-v1' >"$FH/.config/NeuroStrata/data/db/ladybug.db"
+  # Delta I: the watchdog resolves the DB path from this config under
+  # set -e; production always has the file, so every fixture gets an
+  # empty one (no db_path → the legacy fallback path is used).
+  printf '{}' >"$FH/.config/neurostrata/config.json"
 }
 fixture_db() { echo "$FH/.config/NeuroStrata/data/db/ladybug.db"; }
+fixture_config() { echo "$FH/.config/neurostrata/config.json"; }
+set_config_db_path() { printf '{"db_path": "%s"}' "$1" >"$(fixture_config)"; }
 fixture_ns() { echo "$FH/workspace/neurostrata"; }
 set_unchanged() { file_sha "$(fixture_db)" >"$(fixture_ns)/.last-db-sha256"; }
 prestage_backup() {
@@ -520,6 +527,46 @@ run_watchdog
 [ "$RC" -eq 0 ] && ok "(v) exit 0" || fail "(v) exit 0 (got $RC)"
 check "(v) run says it stops the idle daemon before the copy" grep -q "stopping it before the copy" "$OUT"
 check "(v) the backup was taken" ls "$(fixture_ns)/backups"/db-*.db
+
+note "case (w): DB path resolves from config (Delta I); missing/empty db_path falls back"
+new_fixture w1
+CUSTOM_DB="$FH/customdb/store.db"
+mkdir -p "$FH/customdb"
+printf 'custom-db-v2' >"$CUSTOM_DB"
+printf 'custom-db-v1' | sha256sum | awk '{print $1}' >"$(fixture_ns)/.last-db-sha256"
+set_config_db_path "$CUSTOM_DB"
+run_watchdog
+[ "$RC" -eq 0 ] && ok "(w1) exit 0" || fail "(w1) exit 0 (got $RC)"
+check "(w1) run reports quiescent backup" grep -q "DB changed while daemon was down" "$OUT"
+STAGED_W1="$(ls "$(fixture_ns)/backups"/db-*.db 2>/dev/null | head -1 || true)"
+if [ -n "$STAGED_W1" ]; then
+  check "(w1) backup bytes match the config store, not the legacy path" test "$(file_sha "$STAGED_W1")" = "$(file_sha "$CUSTOM_DB")"
+else
+  fail "(w1) backup staged from the config store"
+fi
+
+new_fixture w2
+set_changed
+run_watchdog
+[ "$RC" -eq 0 ] && ok "(w2) exit 0" || fail "(w2) exit 0 (got $RC)"
+STAGED_W2="$(ls "$(fixture_ns)/backups"/db-*.db 2>/dev/null | head -1 || true)"
+if [ -n "$STAGED_W2" ]; then
+  check "(w2) no db_path in config: backup bytes match the legacy DB" test "$(file_sha "$STAGED_W2")" = "$(file_sha "$(fixture_db)")"
+else
+  fail "(w2) backup staged from the legacy path"
+fi
+
+new_fixture w3
+set_config_db_path ""
+set_changed
+run_watchdog
+[ "$RC" -eq 0 ] && ok "(w3) exit 0" || fail "(w3) exit 0 (got $RC)"
+STAGED_W3="$(ls "$(fixture_ns)/backups"/db-*.db 2>/dev/null | head -1 || true)"
+if [ -n "$STAGED_W3" ]; then
+  check "(w3) empty db_path: backup bytes match the legacy DB" test "$(file_sha "$STAGED_W3")" = "$(file_sha "$(fixture_db)")"
+else
+  fail "(w3) backup staged from the legacy path"
+fi
 
 note "case (f): regression pins over every run above — no 127, no 'command not found'"
 F_OK=1

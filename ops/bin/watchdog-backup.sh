@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # watchdog-backup.sh — NeuroStrata daemon watchdog + change-detected DB backup.
 #
-# Every run (on-demand model; requires Linux /proc, flock, and GNU coreutils):
+# Every run (on-demand model; requires Linux /proc, flock, jq, and GNU coreutils):
 #   1. Daemon-down is the expected idle state, not an error: if the daemon
 #      is down, still run change detection, and back up a changed DB as a
 #      quiescent copy (no writer, so no stop ceremony is needed). The
@@ -62,7 +62,8 @@
 set -euo pipefail
 umask 077
 
-DB="$HOME/.config/NeuroStrata/data/db/ladybug.db"
+DB="$(jq -r '.db_path // empty' "$HOME/.config/neurostrata/config.json" 2>/dev/null)"
+[ -n "$DB" ] || DB="$HOME/.config/NeuroStrata/data/db/ladybug.db"
 STAGE="$HOME/workspace/neurostrata/backups"
 SHA_FILE="$HOME/workspace/neurostrata/.last-db-sha256"
 DRIVE_SHA_FILE="$HOME/workspace/neurostrata/.last-drive-sha256"
