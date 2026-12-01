@@ -109,16 +109,18 @@ a console with no credits and must never be used for Go models. Treat
 any `opencode/`-prefixed ref as metered.
 
 **Allowlist — Go plan (CLI provider `opencode-go`):**
-deepseek-v4.1-flash, glm-5.3, glm-5.3-flash,
-kimi-k2.7-code, qwen3.8-flash, qwen4-max.
+deepseek-v4.1-flash, glm-5.3-flash, qwen3.8-flash.
 (Removed 2026-11-16, weekly catalog check: gpt-6-luna, kimi-k3
 and minimax-m3 no longer appear in the `opencode-go` catalog
 or on the Go endpoint — struck from this allowlist. qwen4-max
 is new in both and joins the allowlist; it is not family-banned.)
+(Struck 2026-11-29, owner ban: glm-5.3, kimi-k2.7-code and
+qwen4-max — see the named ban below.)
 
 **Allowlist — Go-endpoint-only (direct API transport):**
-mimo-v2.6-flash, minimax-m3.1-flash, qwen3.8-flash, qwen3.8-max,
-step-5-preview. (muse-spark-1.2/1.3-contributor and
+mimo-v2.6-flash, minimax-m3.1-flash, qwen3.8-flash.
+(Struck 2026-11-29, owner ban: qwen3.8-max and step-5-preview
+— see the named ban below.) (muse-spark-1.2/1.3-contributor and
 iceman-contributor-free are catalog-listed but policy-gated — see
 the training gate below; do not use them for code work.)
 (Removed 2026-11-16, weekly catalog check: glm-5.2, gpt-5.6-luna,
@@ -152,7 +154,11 @@ never appear in the CLI or Go catalogs. **Named exception
 here despite the Gemini family ban below. The exception covers
 ONLY that exact model ID on this System One endpoint — every
 other Gemini model, including any future Gemini decision or
-chat variant, remains banned.
+chat variant, remains banned. **Access proven 2026-11-30
+(weekly check):** the standing jev-1.13-free probe returned
+HTTP 200 with a decision payload (ready_to_merge noul 0.79 on
+the standard probe state), superseding the prior cap_blocked
+(FreeUsageLimitError) results.
 
 **Family ban (owner-directed 2026-11-15) — pattern-encoded, so
 future catalog additions in these families are banned by
@@ -165,6 +171,14 @@ default:**
   exception: gemini-decision-1 on the System One endpoint,
   owner-ruled 2026-11-15 — see the System One allowlist above)
 - id starts with `grok-` (all Grok models, incl. grok-build-0.1)
+
+**Named ban (owner-directed 2026-11-29) — these exact model
+IDs are banned on every provider and endpoint, the Go plan
+included, regardless of family:** glm-5.3, kimi-k2.7-code,
+qwen3.8-max, qwen4-max, step-5-preview. All five were struck
+from the allowlists above the same day; never call them, and
+never fall back to one. (glm-5.3-flash is a different model
+and remains allowlisted.)
 
 **Zen-metered denylist (never call):** claude-fable-5-1,
 claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-5,
@@ -194,8 +208,21 @@ the denylist above and remains banned. Also removed from the
 gated, never allowlisted): claude-haiku-5-5, gemini-4-argon and
 grok-4.7. The Go endpoint shrank from 30 to 19 models.
 
+**Catalog update 2026-11-30 (weekly check):** `console-nvidia`
+added two metered Console models — mistralai/mistral-large-4-1t-a52b
+and moonshotai/kimi-k3.1-pro (the latter also family-banned by
+the `-pro` suffix) — Console models are never allowlisted.
+`hungerg-free` was removed from both the `opencode-go` catalog
+and the Go endpoint (it was not in the allowlists above, but it
+no longer exists on either catalog). `kimi-k2.7-code` was
+removed from the Go endpoint; it was already named-banned and
+struck on 2026-11-29, so no allowlist change. Installed CLI
+remains v2.4.2; v2.4.3 is published and available — upgrading
+is the owner's call.
+
 **Defaults:** bulk/mechanical work → `glm-5.3-flash`; quality
-lanes → `glm-5.3` or `kimi-k2.7-code`; probes → a free model. Go models
+lanes → `glm-5.3-flash` (the former quality defaults glm-5.3
+and kimi-k2.7-code were owner-banned 2026-11-29); probes → a free model. Go models
 draw on per-model monthly allowances ($15–$100 of usage); be
 mindful on long lanes. The interactive CLI default
 (deepseek-v4.1-flash) is the owner's choice for his own sessions,
