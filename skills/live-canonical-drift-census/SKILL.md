@@ -1,0 +1,32 @@
+---
+name: live-canonical-drift-census
+description: Census drift between a live working copy and its canonical repo copy before copying anything — classify each delta by direction (live-ahead, repo-ahead, stale-pin), re-anchor in the ruled direction only from a backup, and verify byte-identical afterward. Use whenever a tree exists in two places (live skill/bundle/runtime vs its canonical repo) and one side was updated, or a sync is blocked on an unexpected file.
+---
+
+# Live-vs-Canonical Drift Census
+
+> Installed live 2026-12-01 from pattern-mining candidate A15, approved by Pratik in the Pattern mining lane.
+
+## Rule
+
+Wherever a live working copy and a canonical repo copy of the same tree exist, drift is assumed until a manifest/hash census proves otherwise. A repo-side update does not move the live copy; a live-side edit is a draft until it lands canonically. Never copy in either direction before the census classifies every delta by direction — the wrong-direction copy destroys the newer side.
+
+## Procedure
+
+1. Census both trees with the tree's own manifest/hash tooling (or a full hash listing where none exists). Produce the delta list: identical, live-ahead, repo-ahead, stale-pin (live copy pinned to an older canonical version).
+2. Classify each delta by direction and record the classification where the sync is tracked (e.g. an SV-numbered item), with the evidence for the direction call (commit, pin, timestamps).
+3. Direction is the owner's ruling when it is not mechanically obvious — present the classified census and take the ruling; do not infer it from which side you happen to be working on.
+4. Back up the losing side before any copy. Then copy in the ruled direction only.
+5. Verify afterward: manifest/hash check passes and the two trees are byte-identical in the copied scope. Report the verified counts, not "synced".
+6. A drift count moving against its recorded baseline is surfaced as an owner decision item — never silently re-baselined to make the count look clean.
+
+## Boundary
+
+- `fork-sync-tree-delta` verifies a *git fork's* sync against an upstream tip by tree delta. This skill covers the live-vs-canonical pair (working copy vs the repo that versions it), where there is no upstream and the hazard is copying the wrong way.
+- `census-to-standing-check` censuses *defect classes in code*. This census's objects are file-tree deltas and pins, and its output is a direction ruling, not a standing check.
+
+## Evidence
+
+- EGM bundle, 2026-11-25: the repo was re-vendored to pin 70406c4d (111 files) while the live bundle stayed at e9e1f06a (91 files) — nothing automated caught it. Refresh at the owner's tap: backup, git-archive replace, 111/111 sha256 verified.
+- wizard/template.sh, 2026-11-26/27: a skill sync blocked on one repo-ahead file; classified REPO-AHEAD (SV-012), owner ruled pull-repo→live (SV-013); executed with backup, byte-identical result, manifest 434 entries OK.
+- ghg runtime, 2026-11-29: the live runtime worktree was fast-forwarded to the canonical develop tip at the owner's direction after a drift check showed it behind — the runtime does not follow the repo on its own.
