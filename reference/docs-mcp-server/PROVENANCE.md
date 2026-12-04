@@ -2,8 +2,8 @@
 
 - **Source (fork):** https://github.com/pratik-saptarshi/docs-mcp-server
 - **Upstream:** https://github.com/arabold/docs-mcp-server
-- **Pinned commit:** `3f4cbfb` ("build(deps): bump react-router and react-router-dom from 7.18.4 to 7.18.7 (#27)")
-- **Snapshot date:** 2026-12-04 (re-pin; previous pin 2026-12-04 at `4369b95`; earlier 2026-11-29 at `014a933`, 2026-11-19 at `5e1ce52`, 2026-11-16 at `506f27b`, 2026-11-09 at `0b6bbee`, first 2026-10-31 at `4e35baa`)
+- **Pinned commit:** `18f5d99` ("build(deps): restore the 69 packages the v3.5.0 sync lockfile downgraded (#28)")
+- **Snapshot date:** 2026-12-04 (re-pin; previous pin 2026-12-04 at `3f4cbfb`; earlier 2026-12-04 at `4369b95`, 2026-11-29 at `014a933`, 2026-11-19 at `5e1ce52`, 2026-11-16 at `506f27b`, 2026-11-09 at `0b6bbee`, first 2026-10-31 at `4e35baa`)
 - **License:** MIT (copyright 2025 Andre Rabold). `LICENSE` is preserved verbatim in this tree. The license was read from the tree itself, not from the GitHub API.
 - **Excluded from the vendor:** `.git` (history — the snapshot was produced with `git archive`). The source tree contains no symlinks, so nothing else was excluded. Upstream's own `.env.example` template is part of the faithful snapshot and is kept.
 - **Purpose:** reference snapshot of Andre Rabold's docs-mcp-server ("Grounded Docs MCP Server", version 3.5.0 per its `package.json`) — a TypeScript/Node MCP server that fetches documentation from websites, GitHub repositories, npm, PyPI, and local folders, indexes it, and serves version-matched search over MCP, a CLI, and a web UI, so an assistant answers from the documentation for the library versions in use instead of from memory. Studied and built from, not executed from here: nothing in this snapshot is installed, linked, or run, and a live run would execute from a live checkout of the fork, not from `reference/`, the same treatment as the other vendored trees.
@@ -22,7 +22,9 @@ This pin (2026-12-04, `4369b95`) is one fork commit past `014a933`: fork PR #26,
 
 This pin (2026-12-04, `3f4cbfb`) is one fork commit past `4369b95`: fork PR #27, the fork-first fix for the second dependency-review failure on the AEP re-vendor — the sync's lockfile also carried react-router 7.18.4, one patch below the 7.18.5 the previous pin already had, and two high-severity advisories (GHSA-qhgm-jj2j-75wj, GHSA-2rq8-3rm6-2w8f) now sit on 7.18.4. `npm update react-router react-router-dom` took both to 7.18.7, the latest inside the existing `^7.18.4` range; lockfile-only (18 lines), and the content delta vs the previous snapshot is exactly that one file.
 
-<!-- vendor-freshness: {"branch": "develop", "decision_date": "2026-12-04", "parent": "arabold/docs-mcp-server", "parent_branch": "main", "pin": "3f4cbfbc60a489e4d7905989080d27818f0261f3", "policy": "sync-then-repin", "repo": "pratik-saptarshi/docs-mcp-server", "review_due": "2027-01-03", "tree": "docs-mcp-server"} -->
+This pin (2026-12-04, `18f5d99`) is one fork commit past `3f4cbfb`: fork PR #28, the full restore. The sync's wholesale lockfile take had left 69 packages below the versions the `5e1ce52` pin already carried, and this PR's dependency-review failed three times on fresh advisories against downgraded versions (follow-redirects, react-router, then ws — the first two fixed singly by fork PRs #26/#27, both included in this pin's ancestry). PR #28 restores all 69 in one lock-only pass, verified by numeric version comparison against the `5e1ce52` lockfile: no package in this snapshot sits below the version that pin had. Content delta vs the previous snapshot: `package-lock.json` only.
+
+<!-- vendor-freshness: {"branch": "develop", "decision_date": "2026-12-04", "parent": "arabold/docs-mcp-server", "parent_branch": "main", "pin": "18f5d991211409fdae4bd5e05082bcb8526aa5c9", "policy": "sync-then-repin", "repo": "pratik-saptarshi/docs-mcp-server", "review_due": "2027-01-03", "tree": "docs-mcp-server"} -->
 
 ## Disposition (2026-11-19 re-vendor)
 
