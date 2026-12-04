@@ -298,6 +298,7 @@ c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b  ./grill-me/age
 aace5819224458f199e632aa3674640a7389aefe5e3d8e613c2ef82d999348ce  ./humanizer/FORK.md
 4ac4810254ab36d45419141aeb8e69bf50652cfafe5b2dab947d06d44e5cbf96  ./humanizer/LICENSE
 eab4c7823c8cf40d86b2bc063a1af6b6f747ff046776cd661f068abbf3c4c2ef  ./humanizer/SKILL.md
+058422f5c94df86aac7248f0da420ffe442a2ea87cf1bd01453c4ad9fe3c2f6e  ./live-canonical-drift-census/SKILL.md
 236da2d85d4db44da53c23570f8c057892447cd5108eb6dbbc78c03f38ed805e  ./live-store-capture/SKILL.md
 0f23126b603dab77b78d06ee2098fd890d4cfddc8cb7f39c9cfa8d3c0b333513  ./lockfile-repair-by-regeneration/SKILL.md
 4f7808b62054416ad983043c4cd5dc107ece312a07a872c3b64e4113a20c80d2  ./macrothink/SKILL.md
@@ -365,6 +366,7 @@ cc88d8fe911d817fb128f128998e9e3bd5da5104b6de07885bbf73b780f740c6  ./requesting-c
 e852b653078b8e29046962589c38b65f63055ba2322588b2080b66ae01be4d12  ./retro/SKILL.md
 cb6fb9d7e6b4be5975f41f6def1dd00a1255bad5d9b02696b124c924a8b8745c  ./retro/agents/openai.yaml
 a11371a69941aa1fad931ea998fb9f72e3c967ea055c4010d38f5a5309d2767d  ./reverse_engineering/SKILL.md
+dd57d48d6e0c4c3a44bc5767aa9bcff9205ce395766b8344bea050e83815306a  ./review-comment-validation/SKILL.md
 b50eb4193c80eeca8c6f562beeac80ac914ff3ed7b7b73859277629633abfc25  ./roundtable_review/SKILL.md
 72cf5337575bb79ad960d2c0c2d553d092a87167ace04629a5543e9ea5495327  ./rust-pre-pr-gate/SKILL.md
 a789890e6629456a09de62c1227a68cc3a161ee5f9b3a94593e964eab66e892d  ./scrubbing-public-tree/LICENSE
