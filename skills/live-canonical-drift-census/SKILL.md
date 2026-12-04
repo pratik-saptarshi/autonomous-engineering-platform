@@ -13,11 +13,11 @@ Wherever a live working copy and a canonical repo copy of the same tree exist, d
 
 ## Procedure
 
-1. Census both trees with the tree's own manifest/hash tooling (or a full hash listing where none exists). Produce the delta list: identical, live-ahead, repo-ahead, stale-pin (live copy pinned to an older canonical version).
+1. Census both trees with the tree's own manifest/hash tooling (or a full hash listing where none exists). The census records, per file, content hash, file mode, and symlink target where applicable — content alone can call different trees identical. Produce the delta list: identical, live-ahead, repo-ahead, stale-pin (live copy pinned to an older canonical version).
 2. Classify each delta by direction and record the classification where the sync is tracked (e.g. an SV-numbered item), with the evidence for the direction call (commit, pin, timestamps).
 3. Direction is the owner's ruling when it is not mechanically obvious — present the classified census and take the ruling; do not infer it from which side you happen to be working on.
-4. Back up the losing side before any copy. Then copy in the ruled direction only.
-5. Verify afterward: manifest/hash check passes and the two trees are byte-identical in the copied scope. Report the verified counts, not "synced".
+4. Back up the losing side before any copy. Immediately before copying, re-verify the source tree against the census: if either tree changed since the census, stop and re-census — a copy made on a stale ruling overwrites newer edits. Then copy in the ruled direction only. A copy interrupted mid-way leaves the destination in a declared mixed state: it is not used or built on until a fresh census and the step-5 verification have run.
+5. Verify afterward: manifest/hash check passes and the two trees are identical in the copied scope — content, modes, and symlink targets. Report the verified counts, not "synced". Report the verified counts, not "synced".
 6. A drift count moving against its recorded baseline is surfaced as an owner decision item — never silently re-baselined to make the count look clean.
 
 ## Boundary
