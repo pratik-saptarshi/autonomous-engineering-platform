@@ -2,11 +2,11 @@
 
 - **Source (fork):** https://github.com/pratik-saptarshi/docs-mcp-server
 - **Upstream:** https://github.com/arabold/docs-mcp-server
-- **Pinned commit:** `5e1ce52` ("Merge upstream main into develop (vendor sync 2026-11-19)")
-- **Snapshot date:** 2026-11-19 (re-vendor; previous pin 2026-11-16 at `506f27b`; earlier 2026-11-09 at `0b6bbee`, first 2026-10-31 at `4e35baa`)
+- **Pinned commit:** `18f5d99` ("build(deps): restore the 69 packages the v3.5.0 sync lockfile downgraded (#28)")
+- **Snapshot date:** 2026-12-04 (re-pin; previous pin 2026-12-04 at `3f4cbfb`; earlier 2026-12-04 at `4369b95`, 2026-11-29 at `014a933`, 2026-11-19 at `5e1ce52`, 2026-11-16 at `506f27b`, 2026-11-09 at `0b6bbee`, first 2026-10-31 at `4e35baa`)
 - **License:** MIT (copyright 2025 Andre Rabold). `LICENSE` is preserved verbatim in this tree. The license was read from the tree itself, not from the GitHub API.
 - **Excluded from the vendor:** `.git` (history — the snapshot was produced with `git archive`). The source tree contains no symlinks, so nothing else was excluded. Upstream's own `.env.example` template is part of the faithful snapshot and is kept.
-- **Purpose:** reference snapshot of Andre Rabold's docs-mcp-server ("Grounded Docs MCP Server", version 3.4.1 per its `package.json`) — a TypeScript/Node MCP server that fetches documentation from websites, GitHub repositories, npm, PyPI, and local folders, indexes it, and serves version-matched search over MCP, a CLI, and a web UI, so an assistant answers from the documentation for the library versions in use instead of from memory. Studied and built from, not executed from here: nothing in this snapshot is installed, linked, or run, and a live run would execute from a live checkout of the fork, not from `reference/`, the same treatment as the other vendored trees.
+- **Purpose:** reference snapshot of Andre Rabold's docs-mcp-server ("Grounded Docs MCP Server", version 3.5.0 per its `package.json`) — a TypeScript/Node MCP server that fetches documentation from websites, GitHub repositories, npm, PyPI, and local folders, indexes it, and serves version-matched search over MCP, a CLI, and a web UI, so an assistant answers from the documentation for the library versions in use instead of from memory. Studied and built from, not executed from here: nothing in this snapshot is installed, linked, or run, and a live run would execute from a live checkout of the fork, not from `reference/`, the same treatment as the other vendored trees.
 
 ## Updating this snapshot
 
@@ -16,7 +16,15 @@ Branch note: the fork's default branch is `develop` (created for this vendoring,
 
 This pin (2026-11-16, `506f27b`) is four fork commits past `0b6bbee`: fork PR #7 adds direct-API and proxy endpoint support for embeddings without an API key (config, `EmbeddingFactory`, `DocumentStore`, `DocumentPipeline`, the CLI, README and the embedding/configuration guides, plus the fork-local remediation plan `docs/superpowers/plans/2026-11-09-docs-mcp-pr7-remediation.md`, kept because the snapshot stays faithful); fork PRs #11 and #12 take the Dependabot npm-production group (27 updates) and npm-development group (5 updates); fork PR #15 takes `@hono/node-server` 2.1.5 → 2.1.8, the alert the AEP side was closed over rather than merged in place. Content delta vs the previous snapshot: 18 files (17 modified, 1 added). 918 files in manifest. Still open on the fork at this pin and deferred to a later re-vendor: minimatch 11.0.6, hono 4.13.18, and the next npm-development and npm-production group updates.
 
-<!-- vendor-freshness: {"branch": "develop", "decision_date": "2026-11-19", "parent": "arabold/docs-mcp-server", "parent_branch": "main", "pin": "5e1ce5268f6dd84e2aeee1738d6ac2bac51896fb", "policy": "sync-then-repin", "repo": "pratik-saptarshi/docs-mcp-server", "review_due": "2026-12-19", "tree": "docs-mcp-server"} -->
+This pin (2026-11-29, `014a933`) is the fork's sync of upstream v3.5.0: fork `main` was identical to upstream `main` at `1c4eb115` (the v3.5.0 release), and fork PR #25 brought it forward into `develop`, squash-merged as `014a933` — the tree carries the merge result (the previous pin's 11 fork-only commits' content preserved) without upstream ancestry. Content delta vs the previous snapshot: 60 files (4 added, 56 modified, none deleted), including upstream's Dependabot remediation for the undici/glob/minimatch alerts (#612), the Docker dev-tree prune (#613), GitHub Actions pinned to SHAs (#614), the Node-API 10 database gate (#620, new `src/store/openDatabase.ts` at the previous pin, hardened here), the public job-progress redaction (#621), and the library rename command and tool. Divergence vs upstream v3.5.0 is 20 files: the fork's Dependabot config and CI-on-`develop` triggers (PR #3), the security-baseline fixes (PR #4), the embeddings direct-API/proxy support (PR #7, including its search-eval support and the fork-local remediation plan, kept for faithfulness), and the Dependabot group updates (PRs #11/#12) — of the `package.json` ranges only `@xberg-io/xberg` (`~1.3.10` vs upstream's `~1.0.14`, from PR #11) and `vitest` (`^5.1.0`, from PR #4) differ, the rest of the divergence being the lockfile. tree-sitter stays at 0.21.1 (`^0.21.1`) and `@types/psl` at 1.1.3 (`~1.1.3`) — identical to upstream v3.5.0's own pins, not fork holds. Still open on the fork at this pin and deferred to a later re-vendor: fork PR #14 (minimatch 11.0.6), PR #19 (hono 4.13.19), PR #23 (npm-development group, 8 updates) and PR #24 (npm-production group, 26 updates).
+
+This pin (2026-12-04, `4369b95`) is one fork commit past `014a933`: fork PR #26, the fork-first fix for the follow-redirects regression the v3.5.0 sync's wholesale lockfile take introduced (1.16.2 → 1.16.1, GHSA-mrwp-f3q8-3g9p — flagged by this PR's dependency-review). `npm update follow-redirects` took the lock to 1.16.3, the latest 1.x; the change is lockfile-only (3 lines in `package-lock.json`), `package.json` untouched, and the content delta vs the previous snapshot is exactly that one file. Still open on the fork at this pin and deferred to a later re-vendor: fork PR #14 (minimatch 11.0.6), PR #19 (hono 4.13.19), PR #23 (npm-development group, 8 updates) and PR #24 (npm-production group, 26 updates).
+
+This pin (2026-12-04, `3f4cbfb`) is one fork commit past `4369b95`: fork PR #27, the fork-first fix for the second dependency-review failure on the AEP re-vendor — the sync's lockfile also carried react-router 7.18.4, one patch below the 7.18.5 the previous pin already had, and two high-severity advisories (GHSA-qhgm-jj2j-75wj, GHSA-2rq8-3rm6-2w8f) now sit on 7.18.4. `npm update react-router react-router-dom` took both to 7.18.7, the latest inside the existing `^7.18.4` range; lockfile-only (18 lines), and the content delta vs the previous snapshot is exactly that one file.
+
+This pin (2026-12-04, `18f5d99`) is one fork commit past `3f4cbfb`: fork PR #28, the full restore. The sync's wholesale lockfile take had left 69 packages below the versions the `5e1ce52` pin already carried, and this PR's dependency-review failed three times on fresh advisories against downgraded versions (follow-redirects, react-router, then ws — the first two fixed singly by fork PRs #26/#27, both included in this pin's ancestry). PR #28 restores all 69 in one lock-only pass, verified by numeric version comparison against the `5e1ce52` lockfile: no package in this snapshot sits below the version that pin had. Content delta vs the previous snapshot: `package-lock.json` only.
+
+<!-- vendor-freshness: {"branch": "develop", "decision_date": "2026-12-04", "parent": "arabold/docs-mcp-server", "parent_branch": "main", "pin": "18f5d991211409fdae4bd5e05082bcb8526aa5c9", "policy": "sync-then-repin", "repo": "pratik-saptarshi/docs-mcp-server", "review_due": "2027-01-03", "tree": "docs-mcp-server"} -->
 
 ## Disposition (2026-11-19 re-vendor)
 
@@ -25,11 +33,18 @@ This pin (2026-11-16, `506f27b`) is four fork commits past `0b6bbee`: fork PR #7
 - Dependency floor check passed on `develop`: follow-redirects 1.16.2, minimatch 11.0.5, lockfile root 3.4.1, `patternMatcher.ts` ported off `makeRe`. No downgrade.
 - Secret scan: clean; no allowlist entries needed.
 
+## Disposition (2026-11-29 re-vendor)
+
+- Fork `main` was already identical to upstream `arabold/docs-mcp-server@main` (v3.5.0); the forward merge into `develop` is fork PR #25, squash-merged as `014a933` (11 fork-only commits' content preserved; upstream head is not an ancestor, by squash).
+- 923 upstream files + `PROVENANCE.md`; 4 new files (`db/migrations/020-add-page-chunk-count.sql`, `src/cli/commands/rename.ts`, `src/tools/RenameTool.ts` and its test), 56 changed files, none deleted. No new instruction surfaces (`.claude/` 15, `.agent/` 8, `.agents/` 15 — all unchanged) and no new lifecycle scripts (`package.json` script names identical).
+- Dependency floor check passed on `develop`: follow-redirects 1.16.2, minimatch 11.0.5, undici 7.30.1 (6.29.1 nested), lockfile root 3.5.0, tree-sitter 0.21.1 and `@types/psl` 1.1.3 matching upstream. No downgrade.
+- Secret scan: clean (high-signal credential patterns, grep over the tree); no allowlist entries needed.
+
 ## Freshness
 
 This file is the single source of truth for this tree's pin. The one-line `vendor-freshness` block above is machine-readable and is parsed by `scripts/vendor_graph.py` and `scripts/vendor_freshness.py`. Every re-vendor updates the block's `pin` in the same PR.
 
-- **Current state:** **sync-then-repin** — re-vendored at the current fork head on 2026-11-19; next freshness review 2026-12-19.
+- **Current state:** **sync-then-repin** — re-vendored at the current fork head on 2026-11-29; next freshness review 2026-12-29.
 - **Owner:** the AEP maintainer (repository owner).
 - **SLA:** a weekly non-gating detector opens or updates one tracking issue within 7 days of detected drift; it never auto-syncs or auto-merges.
 - **Known out-of-scope drift for this lane:** `harness2` (2 behind upstream), `neurostrata` (170 behind, 604 ahead), and `craft-anything` (decision due) are reported by the detector, not fixed by the 2026-11-19 migration.
