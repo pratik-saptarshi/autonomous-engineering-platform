@@ -115,6 +115,16 @@ resolve_config_db() {
 resolve_config_db
 DB="$CONFIG_DB"
 
+# True when the configured db_path has moved since the read at the top of
+# this run. A config switch mid-run (an operator edits db_path and the
+# daemon restarts onto the new store) otherwise leaves this run hashing
+# and copying the stale store while the active one goes unbacked-up.
+db_config_changed() {
+  local before="$CONFIG_DB"
+  resolve_config_db
+  [ "$CONFIG_DB" != "$before" ]
+}
+
 resolve_bin() {
   if [ -n "${AEP_MCP_BIN:-}" ]; then
     if [ -x "$AEP_MCP_BIN" ]; then
@@ -537,6 +547,10 @@ if ! daemon_healthy; then
     esac
     NOW_SHA="$(sha256sum -- "$DB" | awk '{print $1}')"
   fi
+  if db_config_changed; then
+    log "db_path changed during this run (now $CONFIG_DB) — deferring the backup to the next run"
+    exit 0
+  fi
   # Unclean-death caveat: if the daemon died without checkpointing, -wal/-shm
   # may hold uncheckpointed frames this copy would miss. Log it loudly; the
   # copy is still the best available state.
@@ -656,6 +670,15 @@ case "$stop_rc" in
   exit 1
   ;;
 esac
+
+# The config may have moved while this run was stopping the daemon: if
+# db_path changed since the read at the top of the run, the copy below
+# would capture the stale store. Defer to the next run, which reads the
+# new config from the start.
+if db_config_changed; then
+  log "db_path changed during this run (now $CONFIG_DB) — deferring the backup to the next run"
+  exit 0
+fi
 
 # 4. Backup + verify: hash the exact bytes being copied, taken immediately
 # before cp, and verify the copy against THAT — not against the earlier
