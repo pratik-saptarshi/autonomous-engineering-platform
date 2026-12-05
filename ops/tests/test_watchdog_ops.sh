@@ -528,7 +528,7 @@ run_watchdog
 check "(v) run says it stops the idle daemon before the copy" grep -q "stopping it before the copy" "$OUT"
 check "(v) the backup was taken" ls "$(fixture_ns)/backups"/db-*.db
 
-note "case (w): DB path resolves from config (Delta I); missing/empty db_path falls back"
+note "case (w): DB path resolves from config (Delta I); missing/empty db_path falls back, absent config falls back, directory db_path resolves to the store inside it"
 new_fixture w1
 CUSTOM_DB="$FH/customdb/store.db"
 mkdir -p "$FH/customdb"
@@ -566,6 +566,39 @@ if [ -n "$STAGED_W3" ]; then
   check "(w3) empty db_path: backup bytes match the legacy DB" test "$(file_sha "$STAGED_W3")" = "$(file_sha "$(fixture_db)")"
 else
   fail "(w3) backup staged from the legacy path"
+fi
+
+# w4 omits config.json entirely — a different input from w2's {}: jq on an
+# absent file exits nonzero, and the unguarded read this PR originally
+# shipped died under set -e before the fallback could run (Codex P2 on
+# PR #240). new_fixture always writes the file, so remove it explicitly.
+new_fixture w4
+rm -f "$(fixture_config)"
+set_changed
+run_watchdog
+[ "$RC" -eq 0 ] && ok "(w4) exit 0" || fail "(w4) exit 0 (got $RC)"
+check "(w4) missing config logs the legacy fallback warning" grep -q "falling back to the legacy DB path" "$OUT"
+STAGED_W4="$(ls "$(fixture_ns)/backups"/db-*.db 2>/dev/null | head -1 || true)"
+if [ -n "$STAGED_W4" ]; then
+  check "(w4) missing config: backup bytes match the legacy DB" test "$(file_sha "$STAGED_W4")" = "$(file_sha "$(fixture_db)")"
+else
+  fail "(w4) backup staged from the legacy path"
+fi
+
+new_fixture w5
+STORE_DIR_W5="$FH/storedir"
+mkdir -p "$STORE_DIR_W5"
+printf 'storedir-db-v2' >"$STORE_DIR_W5/ladybug.db"
+printf 'storedir-db-v1' | sha256sum | awk '{print $1}' >"$(fixture_ns)/.last-db-sha256"
+set_config_db_path "$STORE_DIR_W5"
+run_watchdog
+[ "$RC" -eq 0 ] && ok "(w5) exit 0" || fail "(w5) exit 0 (got $RC)"
+check "(w5) run reports quiescent backup" grep -q "DB changed while daemon was down" "$OUT"
+STAGED_W5="$(ls "$(fixture_ns)/backups"/db-*.db 2>/dev/null | head -1 || true)"
+if [ -n "$STAGED_W5" ]; then
+  check "(w5) directory db_path: backup bytes match the store inside the directory" test "$(file_sha "$STAGED_W5")" = "$(file_sha "$STORE_DIR_W5/ladybug.db")"
+else
+  fail "(w5) backup staged from the directory store"
 fi
 
 note "case (f): regression pins over every run above — no 127, no 'command not found'"
