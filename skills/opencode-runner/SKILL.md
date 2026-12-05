@@ -4,7 +4,7 @@ version: 1.0.0
 author: Musebot-Astro
 description: >
   Delegate bounded, verifiable execution work to the OpenCode CLI
-  (v2.3.0) as an independent runner/executor layer, using only
+  (v2.4.2) as an independent runner/executor layer, using only
   OpenCode Go-plan and free models. Transport is the local server's
   HTTP API — never `opencode run`, which hangs nondeterministically
   in v2.3.0. Use when a task suits a second engine: parallel
