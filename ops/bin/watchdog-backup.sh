@@ -99,6 +99,17 @@ resolve_config_db() {
     # -f checks below reject the directory and skip the active store.
     raw="$raw/ladybug.db"
   fi
+  case "$raw" in
+  /*) ;;
+  *)
+    # The daemon resolves a relative db_path against its own launch
+    # directory, which is recorded nowhere the watchdog can read; the
+    # watchdog can only resolve it against its own working directory.
+    # Never do that silently: name the base in the log so a wrong-target
+    # backup is visible instead of masquerading as the active store.
+    log "WARNING: db_path '$raw' is relative — resolving it against the watchdog's working directory ($PWD); the daemon resolves it against its own launch directory"
+    ;;
+  esac
   CONFIG_DB="$raw"
 }
 resolve_config_db
