@@ -465,7 +465,7 @@ if ! daemon_healthy; then
     log "no DB file yet — nothing to back up"
     exit 0
   fi
-  NOW_SHA="$(sha256sum "$DB" | awk '{print $1}')"
+  NOW_SHA="$(sha256sum -- "$DB" | awk '{print $1}')"
   LAST_SHA="$(cat "$SHA_FILE" 2>/dev/null || true)"
   if [ -n "$LAST_SHA" ] && [ "$NOW_SHA" = "$LAST_SHA" ]; then
     log "no DB changes (sha256 ${NOW_SHA:0:12}…) — skipping backup"
@@ -499,7 +499,7 @@ if ! daemon_healthy; then
       exit 1
       ;;
     esac
-    NOW_SHA="$(sha256sum "$DB" | awk '{print $1}')"
+    NOW_SHA="$(sha256sum -- "$DB" | awk '{print $1}')"
   fi
   # Unclean-death caveat: if the daemon died without checkpointing, -wal/-shm
   # may hold uncheckpointed frames this copy would miss. Log it loudly; the
@@ -509,7 +509,7 @@ if ! daemon_healthy; then
   fi
   TS="$(date +%Y%m%d-%H%M%S)"
   STAGE_FILE="$STAGE/db-$TS.db"
-  cp -p "$DB" "$STAGE_FILE"
+  cp -p -- "$DB" "$STAGE_FILE"
   CP_SHA="$(sha256sum "$STAGE_FILE" | awk '{print $1}')"
   if [ "$CP_SHA" != "$NOW_SHA" ]; then
     log "ERROR: backup checksum mismatch (copy ${CP_SHA:0:12}… vs source ${NOW_SHA:0:12}…) — bad copy deleted, source untouched"
@@ -576,7 +576,7 @@ if [ ! -f "$DB" ]; then
   exit 0
 fi
 
-NOW_SHA="$(sha256sum "$DB" | awk '{print $1}')"
+NOW_SHA="$(sha256sum -- "$DB" | awk '{print $1}')"
 LAST_SHA="$(cat "$SHA_FILE" 2>/dev/null || true)"
 
 if [ -n "$LAST_SHA" ] && [ "$NOW_SHA" = "$LAST_SHA" ]; then
@@ -625,8 +625,8 @@ esac
 # change-detection hash, which describes the DB as it was before the stop.
 TS="$(date +%Y%m%d-%H%M%S)"
 STAGE_FILE="$STAGE/db-$TS.db"
-SRC_SHA="$(sha256sum "$DB" | awk '{print $1}')"
-cp -p "$DB" "$STAGE_FILE"
+SRC_SHA="$(sha256sum -- "$DB" | awk '{print $1}')"
+cp -p -- "$DB" "$STAGE_FILE"
 CP_SHA="$(sha256sum "$STAGE_FILE" | awk '{print $1}')"
 if [ "$CP_SHA" != "$SRC_SHA" ]; then
   log "ERROR: backup checksum mismatch (copy ${CP_SHA:0:12}… vs source ${SRC_SHA:0:12}…) — bad copy deleted, source untouched"
