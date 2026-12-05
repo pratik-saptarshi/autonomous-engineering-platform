@@ -93,6 +93,11 @@ resolve_config_db() {
   fi
   if [ -z "$raw" ]; then
     raw="$HOME/.config/NeuroStrata/data/db/ladybug.db"
+  elif [ -d "$raw" ]; then
+    # Mirror Config::load_from (reference/neurostrata/src/config.rs): a
+    # directory-valued db_path means the store inside it. Without this the
+    # -f checks below reject the directory and skip the active store.
+    raw="$raw/ladybug.db"
   fi
   CONFIG_DB="$raw"
 }
