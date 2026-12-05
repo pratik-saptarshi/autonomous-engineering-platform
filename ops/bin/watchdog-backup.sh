@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # watchdog-backup.sh — NeuroStrata daemon watchdog + change-detected DB backup.
 #
-# Every run (on-demand model; requires Linux /proc, flock, and GNU coreutils):
+# Every run (on-demand model; requires Linux /proc, flock, jq, and GNU coreutils):
 #   1. Daemon-down is the expected idle state, not an error: if the daemon
 #      is down, still run change detection, and back up a changed DB as a
 #      quiescent copy (no writer, so no stop ceremony is needed). The
@@ -62,7 +62,7 @@
 set -euo pipefail
 umask 077
 
-DB="$HOME/.config/NeuroStrata/data/db/ladybug.db"
+CONFIG_FILE="$HOME/.config/neurostrata/config.json"
 STAGE="$HOME/workspace/neurostrata/backups"
 SHA_FILE="$HOME/workspace/neurostrata/.last-db-sha256"
 DRIVE_SHA_FILE="$HOME/workspace/neurostrata/.last-drive-sha256"
@@ -76,6 +76,54 @@ log() {
   printf '%s\n' "$msg" | tee -a "$LOG" 2>/dev/null || printf '%s\n' "$msg"
 }
 mkdir -p "$STAGE"
+
+# Resolve the DB path from the daemon's config. A missing, unreadable or
+# malformed config is not fatal: the jq failure is caught (an unguarded
+# assignment would exit under `set -e` before the fallback could run, with
+# jq's diagnostics suppressed — a failed run and no backup), the problem is
+# logged, and the legacy hardcoded path is used, exactly as for a config
+# whose db_path is absent or empty.
+CONFIG_DB=""
+DB=""
+resolve_config_db() {
+  local raw=""
+  if ! raw="$(jq -r '.db_path // empty' "$CONFIG_FILE" 2>/dev/null)"; then
+    log "WARNING: cannot read $CONFIG_FILE (missing, unreadable or malformed) — falling back to the legacy DB path"
+    raw=""
+  fi
+  if [ -z "$raw" ]; then
+    raw="$HOME/.config/NeuroStrata/data/db/ladybug.db"
+  elif [ -d "$raw" ]; then
+    # Mirror Config::load_from (reference/neurostrata/src/config.rs): a
+    # directory-valued db_path means the store inside it. Without this the
+    # -f checks below reject the directory and skip the active store.
+    raw="$raw/ladybug.db"
+  fi
+  case "$raw" in
+  /*) ;;
+  *)
+    # The daemon resolves a relative db_path against its own launch
+    # directory, which is recorded nowhere the watchdog can read; the
+    # watchdog can only resolve it against its own working directory.
+    # Never do that silently: name the base in the log so a wrong-target
+    # backup is visible instead of masquerading as the active store.
+    log "WARNING: db_path '$raw' is relative — resolving it against the watchdog's working directory ($PWD); the daemon resolves it against its own launch directory"
+    ;;
+  esac
+  CONFIG_DB="$raw"
+}
+resolve_config_db
+DB="$CONFIG_DB"
+
+# True when the configured db_path has moved since the read at the top of
+# this run. A config switch mid-run (an operator edits db_path and the
+# daemon restarts onto the new store) otherwise leaves this run hashing
+# and copying the stale store while the active one goes unbacked-up.
+db_config_changed() {
+  local before="$CONFIG_DB"
+  resolve_config_db
+  [ "$CONFIG_DB" != "$before" ]
+}
 
 resolve_bin() {
   if [ -n "${AEP_MCP_BIN:-}" ]; then
@@ -382,6 +430,41 @@ daemon_idle() {
   ! daemon_has_clients
 }
 
+# The daemon loads its config once at startup, so a db_path edit made while
+# it runs does not move the live store — the config the watchdog reads can
+# name a different file than the one the daemon is writing. The file the
+# daemon actually has open is the authoritative backup target. Best-effort
+# via /proc/<pid>/fd: prints the path only when the daemon processes hold
+# exactly one distinct .db file open; on any ambiguity (or no /proc) it
+# prints nothing and the configured path stands.
+running_db_path() {
+  local pid fd target found="" count=0
+  for pid in $(pgrep -f '[n]eurostrata-mcp daemon' 2>/dev/null || true); do
+    for fd in /proc/"$pid"/fd/*; do
+      target="$(readlink "$fd" 2>/dev/null || true)"
+      case "$target" in
+      *.db)
+        if [ -f "$target" ] && [ "$target" != "$found" ]; then
+          found="$target"
+          count=$((count + 1))
+        fi
+        ;;
+      esac
+    done
+  done
+  [ "$count" -eq 1 ] && printf '%s\n' "$found"
+  return 0
+}
+
+prefer_running_db() {
+  local actual
+  actual="$(running_db_path)"
+  if [ -n "$actual" ] && [ "$actual" != "$DB" ]; then
+    log "running daemon has $actual open but config db_path resolves to $DB — backing up the running store"
+    DB="$actual"
+  fi
+}
+
 stop_daemon() {
   local PIDS PID
   PIDS="$(pgrep -f '[n]eurostrata-mcp daemon' || true)"
@@ -427,7 +510,7 @@ if ! daemon_healthy; then
     log "no DB file yet — nothing to back up"
     exit 0
   fi
-  NOW_SHA="$(sha256sum "$DB" | awk '{print $1}')"
+  NOW_SHA="$(sha256sum -- "$DB" | awk '{print $1}')"
   LAST_SHA="$(cat "$SHA_FILE" 2>/dev/null || true)"
   if [ -n "$LAST_SHA" ] && [ "$NOW_SHA" = "$LAST_SHA" ]; then
     log "no DB changes (sha256 ${NOW_SHA:0:12}…) — skipping backup"
@@ -450,6 +533,7 @@ if ! daemon_healthy; then
       log "daemon came up after the down check and is in use — deferring the backup"
       exit 0
     fi
+    prefer_running_db
     log "daemon came up after the down check — stopping it before the copy"
     stop_rc=0
     stop_daemon || stop_rc=$?
@@ -461,7 +545,11 @@ if ! daemon_healthy; then
       exit 1
       ;;
     esac
-    NOW_SHA="$(sha256sum "$DB" | awk '{print $1}')"
+    NOW_SHA="$(sha256sum -- "$DB" | awk '{print $1}')"
+  fi
+  if db_config_changed; then
+    log "db_path changed during this run (now $CONFIG_DB) — deferring the backup to the next run"
+    exit 0
   fi
   # Unclean-death caveat: if the daemon died without checkpointing, -wal/-shm
   # may hold uncheckpointed frames this copy would miss. Log it loudly; the
@@ -471,7 +559,7 @@ if ! daemon_healthy; then
   fi
   TS="$(date +%Y%m%d-%H%M%S)"
   STAGE_FILE="$STAGE/db-$TS.db"
-  cp -p "$DB" "$STAGE_FILE"
+  cp -p -- "$DB" "$STAGE_FILE"
   CP_SHA="$(sha256sum "$STAGE_FILE" | awk '{print $1}')"
   if [ "$CP_SHA" != "$NOW_SHA" ]; then
     log "ERROR: backup checksum mismatch (copy ${CP_SHA:0:12}… vs source ${NOW_SHA:0:12}…) — bad copy deleted, source untouched"
@@ -499,6 +587,7 @@ if ! daemon_healthy; then
   exit 0
 fi
 log "daemon healthy"
+prefer_running_db
 if ! date +%s >"$SEEN_UP_FILE" 2>/dev/null; then
   log "WARNING: cannot write $SEEN_UP_FILE — crash detection degraded"
 fi
@@ -538,7 +627,7 @@ if [ ! -f "$DB" ]; then
   exit 0
 fi
 
-NOW_SHA="$(sha256sum "$DB" | awk '{print $1}')"
+NOW_SHA="$(sha256sum -- "$DB" | awk '{print $1}')"
 LAST_SHA="$(cat "$SHA_FILE" 2>/dev/null || true)"
 
 if [ -n "$LAST_SHA" ] && [ "$NOW_SHA" = "$LAST_SHA" ]; then
@@ -582,13 +671,22 @@ case "$stop_rc" in
   ;;
 esac
 
+# The config may have moved while this run was stopping the daemon: if
+# db_path changed since the read at the top of the run, the copy below
+# would capture the stale store. Defer to the next run, which reads the
+# new config from the start.
+if db_config_changed; then
+  log "db_path changed during this run (now $CONFIG_DB) — deferring the backup to the next run"
+  exit 0
+fi
+
 # 4. Backup + verify: hash the exact bytes being copied, taken immediately
 # before cp, and verify the copy against THAT — not against the earlier
 # change-detection hash, which describes the DB as it was before the stop.
 TS="$(date +%Y%m%d-%H%M%S)"
 STAGE_FILE="$STAGE/db-$TS.db"
-SRC_SHA="$(sha256sum "$DB" | awk '{print $1}')"
-cp -p "$DB" "$STAGE_FILE"
+SRC_SHA="$(sha256sum -- "$DB" | awk '{print $1}')"
+cp -p -- "$DB" "$STAGE_FILE"
 CP_SHA="$(sha256sum "$STAGE_FILE" | awk '{print $1}')"
 if [ "$CP_SHA" != "$SRC_SHA" ]; then
   log "ERROR: backup checksum mismatch (copy ${CP_SHA:0:12}… vs source ${SRC_SHA:0:12}…) — bad copy deleted, source untouched"
