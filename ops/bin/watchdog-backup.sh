@@ -420,6 +420,41 @@ daemon_idle() {
   ! daemon_has_clients
 }
 
+# The daemon loads its config once at startup, so a db_path edit made while
+# it runs does not move the live store — the config the watchdog reads can
+# name a different file than the one the daemon is writing. The file the
+# daemon actually has open is the authoritative backup target. Best-effort
+# via /proc/<pid>/fd: prints the path only when the daemon processes hold
+# exactly one distinct .db file open; on any ambiguity (or no /proc) it
+# prints nothing and the configured path stands.
+running_db_path() {
+  local pid fd target found="" count=0
+  for pid in $(pgrep -f '[n]eurostrata-mcp daemon' 2>/dev/null || true); do
+    for fd in /proc/"$pid"/fd/*; do
+      target="$(readlink "$fd" 2>/dev/null || true)"
+      case "$target" in
+      *.db)
+        if [ -f "$target" ] && [ "$target" != "$found" ]; then
+          found="$target"
+          count=$((count + 1))
+        fi
+        ;;
+      esac
+    done
+  done
+  [ "$count" -eq 1 ] && printf '%s\n' "$found"
+  return 0
+}
+
+prefer_running_db() {
+  local actual
+  actual="$(running_db_path)"
+  if [ -n "$actual" ] && [ "$actual" != "$DB" ]; then
+    log "running daemon has $actual open but config db_path resolves to $DB — backing up the running store"
+    DB="$actual"
+  fi
+}
+
 stop_daemon() {
   local PIDS PID
   PIDS="$(pgrep -f '[n]eurostrata-mcp daemon' || true)"
@@ -488,6 +523,7 @@ if ! daemon_healthy; then
       log "daemon came up after the down check and is in use — deferring the backup"
       exit 0
     fi
+    prefer_running_db
     log "daemon came up after the down check — stopping it before the copy"
     stop_rc=0
     stop_daemon || stop_rc=$?
@@ -537,6 +573,7 @@ if ! daemon_healthy; then
   exit 0
 fi
 log "daemon healthy"
+prefer_running_db
 if ! date +%s >"$SEEN_UP_FILE" 2>/dev/null; then
   log "WARNING: cannot write $SEEN_UP_FILE — crash detection degraded"
 fi
