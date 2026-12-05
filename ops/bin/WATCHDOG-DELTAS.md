@@ -22,9 +22,13 @@ Canonical watchdog source: `~/workspace/neurostrata/bin/watchdog-backup.sh`
   phrase parity, restart-race evidence, owner-only rotated logs; plus the
   PR #236 death-classification fix: an empty recreated daemon.log no longer
   counts as a new death).
-- Current sha256 after Delta I: `dd2710b541cf04795a42a5562244d242f23d89007497c80c9f4e6bd4d1a41c64`
-  (632 lines, backport of the 2026-11-29 live fix: the DB path resolves
-  from config, with the legacy hardcoded path as the fallback).
+- Current sha256 after Delta I: `26d30d5fa960a7e6015191e2d1e928a9b1fffac1c717990aacef320979540b5b`
+  (729 lines, backport of the 2026-11-29 live fix: the DB path resolves
+  from config, with the legacy hardcoded path as the fallback; hardened
+  in the PR #240 review round: guarded config read, directory-valued
+  db_path resolved like the daemon, relative db_path warned on,
+  dash-safe checksumming, running-store targeting, and post-stop
+  db_path revalidation).
 - Last verified deployed: not yet deployed to VM from this branch (run
   `ops/bin/deploy-watchdog.sh --check` on the host, then `--apply`).
 - Delta count: nine (A through I).
