@@ -62,8 +62,7 @@
 set -euo pipefail
 umask 077
 
-DB="$(jq -r '.db_path // empty' "$HOME/.config/neurostrata/config.json" 2>/dev/null)"
-[ -n "$DB" ] || DB="$HOME/.config/NeuroStrata/data/db/ladybug.db"
+CONFIG_FILE="$HOME/.config/neurostrata/config.json"
 STAGE="$HOME/workspace/neurostrata/backups"
 SHA_FILE="$HOME/workspace/neurostrata/.last-db-sha256"
 DRIVE_SHA_FILE="$HOME/workspace/neurostrata/.last-drive-sha256"
@@ -77,6 +76,28 @@ log() {
   printf '%s\n' "$msg" | tee -a "$LOG" 2>/dev/null || printf '%s\n' "$msg"
 }
 mkdir -p "$STAGE"
+
+# Resolve the DB path from the daemon's config. A missing, unreadable or
+# malformed config is not fatal: the jq failure is caught (an unguarded
+# assignment would exit under `set -e` before the fallback could run, with
+# jq's diagnostics suppressed — a failed run and no backup), the problem is
+# logged, and the legacy hardcoded path is used, exactly as for a config
+# whose db_path is absent or empty.
+CONFIG_DB=""
+DB=""
+resolve_config_db() {
+  local raw=""
+  if ! raw="$(jq -r '.db_path // empty' "$CONFIG_FILE" 2>/dev/null)"; then
+    log "WARNING: cannot read $CONFIG_FILE (missing, unreadable or malformed) — falling back to the legacy DB path"
+    raw=""
+  fi
+  if [ -z "$raw" ]; then
+    raw="$HOME/.config/NeuroStrata/data/db/ladybug.db"
+  fi
+  CONFIG_DB="$raw"
+}
+resolve_config_db
+DB="$CONFIG_DB"
 
 resolve_bin() {
   if [ -n "${AEP_MCP_BIN:-}" ]; then
