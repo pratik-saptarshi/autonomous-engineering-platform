@@ -21,7 +21,7 @@ with the date). Nothing here is inferred from documentation alone.
 | Home filesystem accounting is distorted (overlay + compression) | `du` overstates physical disk use ~3× | Trust `df` for capacity; use `du` only to rank consumers (§5) |
 | Three domains are blocked by standing policy | Any tool that phones them fails by design | None — the block is intentional; telemetry kill switches are set instead (§7) |
 | Only `~/` survives a VM replacement | System state (packages, firewall rules) resets without warning | Keep everything durable under `~/`; re-apply system state from scripts (§9) |
-| The strongest sandbox lane (nsjail) is down | Reduced resource-control coverage for untrusted evaluation runs | Composite sandbox (wall-clock bound only) or gVisor (no memory cap) (§8) |
+| The strongest sandbox lane (nsjail) is down | Reduced resource-control coverage for untrusted evaluation runs | Composite sandbox or gVisor (both with limited resource controls, §8) |
 
 ## 1. Egress proxy
 
@@ -194,6 +194,8 @@ telemetry block with it requires `AEP_BLOCK_DOMAINS` to include
 `mobile.events.data.microsoft.com`. Independently, any process that loads
 the dynamic ONNX Runtime library runs with `ORT_DISABLE_TELEMETRY=1` — the
 library's own kill switch — set in its environment.
+
+**Remediation (2026-12-05).** The two-script divergence described above was closed the same day: PR #252 made the tracked script the canonical copy, with all three domains in its default list, and the deployed copy was replaced locally with a byte-identical copy of it. The next privileged re-application now restores all three blocks by default.
 
 ## 8. Sandbox lanes for untrusted evaluation
 
