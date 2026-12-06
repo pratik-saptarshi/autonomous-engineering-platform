@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # apply-domain-blocks.sh: DROP egress to a set of domains at the firewall.
 #
-# The domains (default dolthub.com and gastownhall-eventsapi.com, override
-# with AEP_BLOCK_DOMAINS as a space-separated list) are bypassed from the
-# egress proxy via NO_PROXY (see /etc/environment) and then dropped here.
+# This tracked script is the canonical copy of the domain-blocks script;
+# ~/workspace/bin/apply-domain-blocks.sh is a deployed copy of it.
+#
+# The domains (default dolthub.com, gastownhall-eventsapi.com and
+# mobile.events.data.microsoft.com, override with AEP_BLOCK_DOMAINS as a
+# space-separated list) are bypassed from the egress proxy via NO_PROXY
+# (appended by ~/.bashrc for interactive shells) and then dropped here.
 #
 # Addresses are resolved at apply time with `getent ahostsv4` and
 # `getent ahostsv6`, never read from a hardcoded list, because the provider
@@ -50,7 +54,7 @@ command -v ip >/dev/null 2>&1 ||
   die "ip not found, cannot check for an IPv6 default route (refusing to assume IPv4-only)"
 command -v flock >/dev/null 2>&1 || die "flock not found, cannot serialize firewall changes"
 
-read -r -a DOMAINS <<<"${AEP_BLOCK_DOMAINS:-dolthub.com gastownhall-eventsapi.com}"
+read -r -a DOMAINS <<<"${AEP_BLOCK_DOMAINS:-dolthub.com gastownhall-eventsapi.com mobile.events.data.microsoft.com}"
 [ "${#DOMAINS[@]}" -gt 0 ] || die "no domains to block (AEP_BLOCK_DOMAINS is empty)"
 
 STATE_DIR="${AEP_BLOCK_STATE_DIR:-/run/aep-domain-blocks}"
