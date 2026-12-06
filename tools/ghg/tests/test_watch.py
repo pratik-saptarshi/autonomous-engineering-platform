@@ -33,6 +33,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from _stub_helper import IS_WINDOWS, TempDir
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
@@ -44,11 +45,30 @@ GHG_PY = GHG_DIR / "ghg.py"
 # scripted sequence nondeterministic. The counter file is replaced
 # atomically so the test's lock-free readers never see a torn value.
 _STUB_PREAMBLE = r"""#!/usr/bin/env python3
-import fcntl
 import json
 import os
 import sys
 import time
+try:
+    import fcntl
+except Exception:
+    fcntl = None
+try:
+    import msvcrt
+except Exception:
+    msvcrt = None
+
+
+def _lock(fh):
+    if fcntl is not None:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+    elif msvcrt is not None:
+        fh.seek(0, 2)
+        if fh.tell() == 0:
+            fh.write("x")
+            fh.flush()
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
 
 """
 
@@ -82,7 +102,7 @@ times_path = os.environ["GHG_STUB_TIMES"]
 plan_path = os.environ["GHG_STUB_PLAN"]
 
 with open(count_path + ".lock", "a") as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX)
+    _lock(lock)
     try:
         with open(count_path) as f:
             n = int(f.read().strip() or "0")
@@ -134,16 +154,24 @@ def load_ghg_module():
 
 class WatchTestCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="ghg-test-")
+        self.tmp = TempDir(prefix="ghg-test-")
         self.root = Path(self.tmp.name)
         self.state_dir = self.root / "state"
         self.state_dir.mkdir()
         self.count_file = self.root / "stub-count"
         self.times_file = self.root / "stub-times"
         self.plan_file = self.root / "stub-plan.json"
-        self.stub = self.root / "stub-gh"
-        self.stub.write_text(STUB_GH)
-        self.stub.chmod(0o755)
+        self.stub_py = self.root / "stub-gh.py"
+        # keep shebang for POSIX direct exec; harmless on Windows
+        self.stub_py.write_text(STUB_GH)
+        self.stub = self.root / ("stub-gh.cmd" if os.name == "nt" else "stub-gh")
+        if os.name == "nt":
+            self.stub.write_bytes(
+                ('@echo off\r\n"' + sys.executable
+                 + '" "%~dp0stub-gh.py" %*\r\n').encode("utf-8"))
+        else:
+            self.stub.write_text(STUB_GH)
+            self.stub.chmod(0o755)
         self.procs = []
 
     def tearDown(self):
@@ -151,6 +179,9 @@ class WatchTestCase(unittest.TestCase):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=10)
+        # unittest runs addCleanup() after tearDown; close DB
+        # handles first or Windows refuses to unlink the file.
+        self.doCleanups()
         self.tmp.cleanup()
 
     # -- helpers ---------------------------------------------------------
@@ -226,6 +257,18 @@ class WatchTestCase(unittest.TestCase):
             db.close()
 
 
+    def age_heartbeat(self, run_key, age_s):
+        """Push a watch row's heartbeat into the past, deterministically."""
+        db = sqlite3.connect(self.state_dir / "ghg.db", timeout=10)
+        try:
+            db.execute(
+                "UPDATE watches SET heartbeat = ? WHERE run_key = ?",
+                (int(time.time()) - age_s, run_key))
+            db.commit()
+        finally:
+            db.close()
+
+
 class TestCoalescing(WatchTestCase):
     def test_a_six_watchers_one_poller(self):
         self.set_plan([
@@ -253,6 +296,7 @@ class TestCoalescing(WatchTestCase):
 
 
 class TestTakeover(WatchTestCase):
+    @unittest.skipIf(IS_WINDOWS, "killing the .cmd launcher leaves its Python child alive")
     def test_b_sigkilled_poller_is_replaced(self):
         self.set_plan([
             {"status": "in_progress", "conclusion": None},
@@ -264,7 +308,7 @@ class TestTakeover(WatchTestCase):
                         "poller never made its first poll")
         waiter = self.spawn_watcher()
         time.sleep(0.3)  # let the waiter settle into the waiter loop
-        poller.send_signal(signal.SIGKILL)
+        poller.kill()
         poller.wait(timeout=10)
         poller.communicate(timeout=10)  # reap pipes
         code, out, _ = self.finish(waiter)
@@ -273,6 +317,8 @@ class TestTakeover(WatchTestCase):
         # The fixture completes on poll 3; the brief allows +1 of slack.
         self.assertLessEqual(self.stub_calls(), 4)
 
+    @unittest.skipUnless(hasattr(signal, "SIGSTOP"),
+                         "POSIX SIGSTOP/SIGCONT required for a displaced poller")
     def test_d_displaced_poller_makes_no_further_calls(self):
         self.set_plan([
             {"status": "in_progress", "conclusion": None},
@@ -280,12 +326,19 @@ class TestTakeover(WatchTestCase):
             {"status": "in_progress", "conclusion": None},
             {"status": "completed", "conclusion": "success"},
         ])
-        stopped = self.spawn_watcher()
+        # A long interval gives a wide sleep window: SIGSTOP must land
+        # while the poller is between polls, not inside its write
+        # transaction, or a waiter blocks on the SQLite lock until the
+        # test times out (observed as a 30 s timeout on CI).
+        stopped = self.spawn_watcher(interval="5")
         self.assertTrue(self.wait_for_calls(1),
                         "first poller never made its first poll")
+        time.sleep(0.5)  # finish the transaction, enter the 5 s sleep
         stopped.send_signal(signal.SIGSTOP)
         try:
-            time.sleep(2.6)  # lease (2 x interval) expires while it is stopped
+            # Expire the lease by aging the row rather than racing a
+            # wall-clock window; 2 x the owner interval is 10 s.
+            self.age_heartbeat("owner/repo#42", 11)
             peer = self.spawn_watcher()
             code, out, _ = self.finish(peer)
             self.assertEqual(code, 0)
@@ -450,6 +503,7 @@ class TestCompletedRowRevalidation(WatchTestCase):
         self.assertEqual(row[4], "completed")
         self.assertEqual(row[5], "success")
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_revalidation_honors_watch_timeout(self):
         self.set_plan([
             {"status": "in_progress", "conclusion": None, "attempt": 1},
@@ -502,6 +556,7 @@ class TestCompletedRowRevalidation(WatchTestCase):
         self.assertEqual(row[4], "completed")
         self.assertEqual(row[5], "success")
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_snapshot_and_revalidation_share_one_deadline(self):
         # Composed regression (FR3-2 clamp follow-through): FR2-2
         # bounded the revalidation read by the remaining budget but
@@ -571,6 +626,7 @@ class TestPollDeadline(WatchTestCase):
         except (OSError, ValueError):
             return 0
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_poll_honors_watch_timeout(self):
         self.set_plan([
             {"status": "in_progress", "conclusion": None,
@@ -591,6 +647,7 @@ class TestPollDeadline(WatchTestCase):
                         "poll read was not bounded by the remaining"
                         " deadline: %.3fs" % elapsed)
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_snapshot_refresh_honors_watch_timeout(self):
         self.stub.write_text(COMBINED_STUB_GH)
         os.environ["GHG_STUB_API_SLEEP"] = "5"
@@ -613,6 +670,7 @@ class TestPollDeadline(WatchTestCase):
                         "snapshot refresh was not bounded by the"
                         " remaining deadline: %.3fs" % elapsed)
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_snapshot_and_poll_share_one_deadline(self):
         # Composed regression (FR3-2 fix round): the two tests above
         # bound the snapshot refresh and the poll read separately,
