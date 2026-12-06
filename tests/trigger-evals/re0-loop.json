@@ -14,7 +14,7 @@
   "should_not_trigger": [
     {
       "request": "Open the casebook folder for a new iteration before the loop starts.",
-      "better_fit": "re0-plan",
+      "better_fit": "out of scope: user-invoked only; re0-plan must be named by the user",
       "reason": "Seeding the iteration folder is the step before the loop's first turn, and it is re0-plan's."
     },
     {

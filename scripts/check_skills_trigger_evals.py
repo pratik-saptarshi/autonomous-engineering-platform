@@ -14,10 +14,19 @@ SKILL.md frontmatter declares (``disable-model-invocation: true`` means
 ``should_not_trigger`` entries, which must name a skill that exists in
 the tree or start with ``out of scope``), and no request repeats inside
 one fixture; and (c) requests do not collide across fixtures: a request
-may be a ``should_trigger`` for at most one skill, and a request listed
-as ``should_not_trigger`` for one skill may appear as another skill's
+may be a ``should_trigger`` for at most one skill, a request may not be
+both a ``should_trigger`` and a ``should_not_trigger`` for the same
+skill (contradictory labels -- naming that same skill in ``better_fit``
+does not make the contradiction a handoff), and a request listed as
+``should_not_trigger`` for one skill may appear as another skill's
 ``should_trigger`` only when the first fixture's ``better_fit`` names
-that skill (a deliberate handoff, not an ambiguity).
+that skill (a deliberate handoff, not an ambiguity); and (d) the
+model/user-invoked split holds in the requests themselves, not just the
+``invocation`` field: every ``should_trigger`` of a user-invoked skill
+names that skill (the human invokes it), and no ``better_fit`` hands a
+request to a user-invoked skill unless the request names it -- an
+unnamed request that belongs to a user-invoked skill must be marked
+``out of scope: ...`` instead, because such a skill must never self-fire.
 
 It is a tripwire against routing drift -- an edited description silently
 stealing a sibling skill's requests, or the model/user-invoked split
@@ -47,6 +56,7 @@ line naming the fixture or skill it concerns.
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -54,6 +64,19 @@ PAPERTHIN_SOURCE = "pratik-saptarshi/paperthin"
 OUT_OF_SCOPE_PREFIX = "out of scope"
 MIN_SHOULD_TRIGGER = 2
 MIN_SHOULD_NOT_TRIGGER = 1
+
+
+def names_skill(request: str, skill: str) -> bool:
+    """True iff the request names the skill as a standalone token.
+
+    The paperthin contract is that user-invoked skills fire only when
+    the human names them, so the tests of that contract have to read
+    the request text: ``hate`` matches in "hate this plan" and
+    "/hate", not in "chateau" or "hates".
+    """
+    return re.search(
+        r"(?<![A-Za-z0-9_-])" + re.escape(skill) + r"(?![A-Za-z0-9_-])",
+        request, re.IGNORECASE) is not None
 
 
 def paperthin_skills(root: Path) -> list[str]:
@@ -139,6 +162,7 @@ def validate(root: Path, fixture_dir: Path) -> list[str]:
                 "cannot derive the paperthin skill set"]
     expected_set = set(expected)
     known_skills = {p.parent.name for p in root.glob("*/SKILL.md")}
+    classes = {skill: invocation_class(root, skill) for skill in known_skills}
 
     fixtures = {}
     if fixture_dir.is_dir():
@@ -169,6 +193,11 @@ def validate(root: Path, fixture_dir: Path) -> list[str]:
                 f"match SKILL.md frontmatter class {declared!r}")
         for req in check_entries(path, data, "should_trigger",
                                  MIN_SHOULD_TRIGGER, known_skills, findings):
+            if declared == "user" and not names_skill(req, name):
+                findings.append(
+                    f"{path.name}: should_trigger for user-invoked skill "
+                    f"{name!r} does not name it; the human invokes a "
+                    f"user-invoked skill by name: {req!r}")
             if req in positives:
                 findings.append(
                     f"{path.name}: request is also a should_trigger for "
@@ -186,15 +215,30 @@ def validate(root: Path, fixture_dir: Path) -> list[str]:
                         (name, str(entry.get("better_fit", ""))))
 
     for req, owners in negatives.items():
-        if req in positives:
-            owner = positives[req]
-            for skill, better_fit in owners:
-                if better_fit != owner:
-                    findings.append(
-                        f"{skill}.json: should_not_trigger request is a "
-                        f"should_trigger for {owner!r} but better_fit names "
-                        f"{better_fit!r}, not {owner!r} (cross-skill "
-                        f"collision): {req!r}")
+        owner = positives.get(req)
+        for skill, better_fit in owners:
+            if skill == owner:
+                findings.append(
+                    f"{skill}.json: request is both a should_trigger and a "
+                    f"should_not_trigger for the same skill (contradictory "
+                    f"labels; naming it in better_fit does not make this a "
+                    f"handoff): {req!r}")
+                continue
+            if owner is not None and better_fit != owner:
+                findings.append(
+                    f"{skill}.json: should_not_trigger request is a "
+                    f"should_trigger for {owner!r} but better_fit names "
+                    f"{better_fit!r}, not {owner!r} (cross-skill "
+                    f"collision): {req!r}")
+                continue
+            if (better_fit in known_skills
+                    and classes[better_fit] == "user"
+                    and not names_skill(req, better_fit)):
+                findings.append(
+                    f"{skill}.json: better_fit hands an unnamed request to "
+                    f"user-invoked skill {better_fit!r}, which must not "
+                    f"self-fire; name it in the request or mark the entry "
+                    f"'{OUT_OF_SCOPE_PREFIX}: user-invoked only': {req!r}")
     return findings
 
 

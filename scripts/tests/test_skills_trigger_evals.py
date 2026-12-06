@@ -79,7 +79,8 @@ class TriggerEvalTests(unittest.TestCase):
         self.write_fixture("alpha", fixture(
             "alpha", "model",
             ["Do the alpha thing now.", "Alpha, please."],
-            [("Do the beta thing now.", "beta")]))
+            [("Do the beta thing now.",
+              "out of scope: user-invoked only; beta must be named")]))
         self.write_fixture("beta", fixture(
             "beta", "user",
             ["Run beta on this.", "/beta this."],
@@ -170,10 +171,57 @@ class TriggerEvalTests(unittest.TestCase):
         self.write_fixture("alpha", fixture(
             "alpha", "model",
             ["Same request.", "same request."],
-            [("No.", "beta")]))
+            [("No.", "out of scope: user-invoked only")]))
         result = self.run_checker()
         self.assertEqual(result.returncode, 1)
         self.assertIn("duplicate should_trigger request", result.stdout)
+
+    def test_same_skill_contradictory_labels_fails(self):
+        # The same request cannot be both this skill's positive and its
+        # negative. Naming the owning skill in better_fit must not launder
+        # the contradiction into a "handoff" to itself.
+        self.write_fixture("alpha", fixture(
+            "alpha", "model",
+            ["Same request.", "Alpha, please."],
+            [("Same request.", "alpha")]))
+        result = self.run_checker()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("contradictory labels", result.stdout)
+
+    def test_handoff_to_user_invoked_skill_requires_named_request(self):
+        # An unnamed request that belongs to a user-invoked skill must be
+        # marked out of scope: the skill must never self-fire, so claiming
+        # it "should fire instead" is a contradiction with its SKILL.md.
+        self.write_fixture("alpha", fixture(
+            "alpha", "model",
+            ["Do the alpha thing now.", "Alpha, please."],
+            [("Do the sibling thing now.", "beta")]))
+        result = self.run_checker()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("must not self-fire", result.stdout)
+
+    def test_named_handoff_to_user_invoked_skill_passes(self):
+        # Named by the human, the handoff is legitimate: beta is the better
+        # fit and the request satisfies its invocation class.
+        self.write_fixture("alpha", fixture(
+            "alpha", "model",
+            ["Do the alpha thing now.", "Alpha, please."],
+            [("Beta: do the beta thing now.", "beta")]))
+        result = self.run_checker()
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_user_invoked_positive_must_name_skill(self):
+        # The model/user split has to hold in the request text, not only in
+        # the invocation field: a positive for a user-invoked skill the
+        # human never names would teach the model to self-fire it.
+        self.write_fixture("beta", fixture(
+            "beta", "user",
+            ["Do the job now.", "/beta this."],
+            [("Something unrelated entirely.",
+              "out of scope: user-invoked only")]))
+        result = self.run_checker()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("does not name it", result.stdout)
 
 
 if __name__ == "__main__":

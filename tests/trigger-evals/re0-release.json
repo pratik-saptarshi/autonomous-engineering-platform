@@ -19,7 +19,7 @@
     },
     {
       "request": "Review and land this external contribution with credit.",
-      "better_fit": "re0-merge",
+      "better_fit": "out of scope: user-invoked only; re0-merge must be named by the user",
       "reason": "Landing a contribution is re0-merge; re0-release ships the repo's own pending change."
     }
   ]

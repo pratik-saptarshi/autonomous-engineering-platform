@@ -19,7 +19,7 @@
     },
     {
       "request": "Press the decision I just made until I can explain it to a skeptic.",
-      "better_fit": "feynman",
+      "better_fit": "out of scope: user-invoked only; feynman must be named by the user",
       "reason": "Pressing one decision for explainability is feynman, not a multi-read divergence pass."
     }
   ]

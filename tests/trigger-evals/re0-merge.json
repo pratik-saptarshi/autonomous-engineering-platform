@@ -19,7 +19,7 @@
     },
     {
       "request": "Walk this change through the release checklist and publish it.",
-      "better_fit": "re0-release",
+      "better_fit": "out of scope: user-invoked only; re0-release must be named by the user",
       "reason": "Shipping and tagging a decided change is re0-release, not contribution landing."
     }
   ]

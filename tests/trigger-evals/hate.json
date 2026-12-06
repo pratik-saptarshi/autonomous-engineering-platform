@@ -19,7 +19,7 @@
     },
     {
       "request": "Split this plan across independent lenses and report where they clash.",
-      "better_fit": "prism",
+      "better_fit": "out of scope: user-invoked only; prism must be named by the user",
       "reason": "Multi-lens divergence is prism; hate owns a single-objection synthesis."
     }
   ]

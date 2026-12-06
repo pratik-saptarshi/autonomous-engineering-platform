@@ -19,7 +19,7 @@
     },
     {
       "request": "This paragraph is correct but bloated with padding — tighten it.",
-      "better_fit": "debloat",
+      "better_fit": "out of scope: user-invoked only; debloat must be named by the user",
       "reason": "The complaint is verbosity, not stack nouns; compression is debloat's remit."
     }
   ]

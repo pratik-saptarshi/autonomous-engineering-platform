@@ -19,7 +19,7 @@
     },
     {
       "request": "Split this plan across independent reviewers and tell me where they disagree.",
-      "better_fit": "prism",
+      "better_fit": "out of scope: user-invoked only; prism must be named by the user",
       "reason": "Cross-lens pressure on an artifact is prism, not a leakage audit."
     }
   ]

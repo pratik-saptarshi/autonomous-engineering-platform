@@ -19,7 +19,7 @@
     },
     {
       "request": "Attack this plan — give me the one objection that could kill it.",
-      "better_fit": "hate",
+      "better_fit": "out of scope: user-invoked only; hate must be named by the user",
       "reason": "The single load-bearing objection is hate's synthesis, not an explainability press."
     }
   ]

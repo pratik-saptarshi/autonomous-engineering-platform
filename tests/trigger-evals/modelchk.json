@@ -19,7 +19,7 @@
     },
     {
       "request": "Press me on this decision until I can explain it plainly.",
-      "better_fit": "feynman",
+      "better_fit": "out of scope: user-invoked only; feynman must be named by the user",
       "reason": "Pressing a just-made decision for explainability is feynman's test."
     }
   ]

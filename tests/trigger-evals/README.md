@@ -20,7 +20,18 @@ Each fixture pins the skill's routing behavior:
   a `better_fit` (the skill that should take it, or `out of scope: …`)
   and a `reason`. A request may be one skill's `should_not_trigger` and
   another's `should_trigger` only when `better_fit` names that other
-  skill — a deliberate handoff, not an ambiguity.
+  skill — a deliberate handoff, not an ambiguity. A request may never be
+  both a `should_trigger` and a `should_not_trigger` for the *same*
+  skill: naming that skill in `better_fit` does not turn a contradiction
+  into a handoff.
+
+Handoffs and the invocation split: a user-invoked skill fires only when
+the human names it, so no `better_fit` may hand it an unnamed request.
+When an unnamed request belongs to a user-invoked skill, express that
+with `out of scope:` naming the skill in the `reason` — the same shape
+`hate.json` uses for its own unnamed negatives. Likewise every
+`should_trigger` of a user-invoked skill names that skill. Both rules
+are enforced, not just documented.
 
 The gate is `scripts/check_skills_trigger_evals.py`, run in CI by the
 `skills-routing-check` job:
@@ -29,7 +40,8 @@ The gate is `scripts/check_skills_trigger_evals.py`, run in CI by the
 
 It validates the schema, proves fixture coverage equals the paperthin
 set, checks each fixture's `invocation` against its SKILL.md
-frontmatter, and rejects cross-skill request collisions. It never runs
+frontmatter, rejects cross-skill request collisions, and holds the
+model/user split in the request text itself. It never runs
 a model: the fixtures are the contract, the gate proves the contract
 is complete, well-formed, and internally consistent.
 

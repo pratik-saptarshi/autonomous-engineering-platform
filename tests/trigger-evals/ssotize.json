@@ -19,7 +19,7 @@
     },
     {
       "request": "Realign this catalog's ordering under one principle.",
-      "better_fit": "reorder",
+      "better_fit": "out of scope: user-invoked only; reorder must be named by the user",
       "reason": "Ordering a listing is reorder; nothing here is scattered or duplicated."
     }
   ]

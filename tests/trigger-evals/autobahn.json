@@ -23,7 +23,7 @@
     },
     {
       "request": "Attack this plan and tell me the one objection that could kill it.",
-      "better_fit": "hate",
+      "better_fit": "out of scope: user-invoked only; hate must be named by the user",
       "reason": "A request for the single load-bearing objection is hate's remit, not scope-carving."
     }
   ]

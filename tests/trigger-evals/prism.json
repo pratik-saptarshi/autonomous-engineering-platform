@@ -19,7 +19,7 @@
     },
     {
       "request": "Attack this argument like you want it to fail; one objection only.",
-      "better_fit": "hate",
+      "better_fit": "out of scope: user-invoked only; hate must be named by the user",
       "reason": "A single-objection attack is hate; prism returns cross-lens convergence, not one objection."
     }
   ]
