@@ -64,7 +64,7 @@
 <tr><td>Bridge ledger (a <code>session_created</code> line when the session is created, plus the full dispatch record line at finish)</td><td><code>…/openchamber-bridge/ledger.jsonl</code> (or a lane SDD ledger passed with <code>--ledger</code>)</td></tr>
 <tr><td>Smoke test (brief, scratch tree, report, ledger evidence)</td><td><code>…/openchamber-bridge/smoke/</code></td></tr>
 <tr><td>Pilot staging (brief template, dispatch script, success criteria)</td><td><code>…/openchamber-bridge/pilot/</code></td></tr>
-<tr><td>OpenChamber trial (daemon, relaunch script)</td><td><code>~/workspace/repo-evals/openchamber-trial/</code> (<code>README.txt</code>, <code>run.sh</code>)</td></tr>
+<tr><td>OpenChamber (daemon, relaunch script)</td><td><code>~/workspace/repo-evals/openchamber-live/</code> (<code>README.txt</code>, <code>run.sh</code>)</td></tr>
 </table>
 <p>All API calls go through the <code>opencode api</code> CLI, which attaches the service credentials itself. The dispatcher never reads the service password file, and no credential appears in the ledger, the archived brief, or any report.</p>
 
@@ -129,7 +129,7 @@
 <table>
 <tr><th style="width:24%">Situation</th><th>Procedure</th></tr>
 <tr><td>Normal dispatch</td><td>Nothing to start by hand. The dispatcher's health/wake call wakes the OpenCode service if it is stopped; session history persists on disk across service restarts.</td></tr>
-<tr><td>OpenChamber board down</td><td>Bring it up from the OpenChamber Space's <em>Bring up</em> control, or <code>~/workspace/repo-evals/openchamber-trial/run.sh</code>. Check <code>GET http://127.0.0.1:3411/health</code> → <code>openCodeRunning: true</code>. The board is visibility only — a dispatch works without it, it just isn't visible until the board is back.</td></tr>
+<tr><td>OpenChamber board down</td><td>Bring it up from the OpenChamber Space's <em>Bring up</em> control, or <code>~/workspace/repo-evals/openchamber-live/run.sh</code>. Check <code>GET http://127.0.0.1:3411/health</code> → <code>openCodeRunning: true</code>. The board is visibility only — a dispatch works without it, it just isn't visible until the board is back.</td></tr>
 <tr><td>After a VM replacement</td><td>Processes do not survive; everything on disk does (trial stack, <code>~/.local/state/opencode/</code>, session history). Recovery is the two steps above: any <code>opencode api</code> call (the dispatcher does it) + Bring up. A session interrupted mid-task leaves its transcript up to the interruption and its worktree exactly as the worker left it; the SDD ledger + <code>git log</code> in the worktree are the recovery source of truth.</td></tr>
 <tr><td>Stopping</td><td>The Space's <em>Stop</em> control stops OpenChamber only and deliberately leaves the OpenCode service running. The dispatcher never stops the service either. There is no step in this runbook that stops the service.</td></tr>
 <tr><td>MCP tax</td><td>Per-service-start, not per-session: rea connects (~7.5&nbsp;s); the neurostrata MCP times out (~34&nbsp;s) while its daemon is down — the standing state. Starting that daemon is Pratik's call and is not part of this bridge. The pilot measures the tax inside its wall-clock budget.</td></tr>
