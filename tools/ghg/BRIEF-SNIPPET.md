@@ -31,12 +31,12 @@ reference behind it.
 
 Notes for the brief writer (not part of the copy-paste block):
 
-- The fleet entry point after the ghg branch merges is
-  `~/go/bin/ghg` (or `~/.local/bin/ghg` on PATH) as a symlink to the
-  AEP main checkout's `tools/ghg/bin/ghg` (created as a merge-time
-  operator step). On native Windows use the checkout's
-  `tools\ghg\bin\ghg.cmd` (or a PATH entry to that directory).
-  Until then, invoke the checkout's `tools/ghg/bin/ghg` by path.
+- The fleet entry point is a symlink on PATH to the AEP main
+  checkout's `tools/ghg/bin/ghg`, created by `tools/ghg/install.sh`
+  (or by hand: `ln -s .../tools/ghg/bin/ghg ~/.local/bin/ghg`).
+  Verify with `tools/ghg/install.sh --check`. On native Windows use
+  the checkout's `tools\ghg\bin\ghg.cmd`, or add `tools\ghg\bin`
+  to `PATH`.
 - `ghg check` executes nothing and writes no ledger rows — it is
   always safe to pre-flight.
 - `ghg status` shows current spend, headroom, bypass counts, and
