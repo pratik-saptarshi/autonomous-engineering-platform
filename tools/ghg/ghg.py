@@ -30,7 +30,6 @@ import argparse
 import json
 import os
 import random
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -170,30 +169,23 @@ def _recursion_depth(env=None):
         return 0
 
 
-def real_gh():
-    """The one seam through which every real `gh` call resolves.
+def _path_gh_candidates():
+    """Yield absolute, executable, non-self `gh` candidates from PATH.
 
-    Precedence: explicit $GHG_REAL_GH (even if unusual) > first non-self
-    `gh` on PATH > platform fallbacks > platform default name.
+    The walk is explicit rather than `shutil.which("gh", path=entry)`:
+    on Windows that call can still prepend the working directory, which
+    would let a checkout-local `gh.exe` win. Every yielded path is
+    absolute, so a relative PATH entry cannot leave the child resolving
+    against a different working directory.
     """
-    override = os.environ.get("GHG_REAL_GH")
-    if override:
-        if os.path.dirname(override) == "":
-            # A bare name resolves against the cwd, not PATH, so resolve
-            # it first; a self hit is then refused by the exec guard.
-            found = shutil.which(override)
-            if found:
-                return found
-        return override
     path_env = os.environ.get("PATH", "")
     if os.name == "nt":
-        extensions = [""]
+        names = ["gh.exe"]
         for ext in os.environ.get("PATHEXT", "").split(os.pathsep):
             ext = ext.strip()
-            if ext and ext.lower() not in ("", ".exe"):
-                extensions.append(ext)
-        # .exe first, then any other PATHEXT entry, then the bare name.
-        names = ["gh.exe"] + ["gh" + e for e in extensions if e] + ["gh"]
+            if ext and ext.lower() != ".exe":
+                names.append("gh" + ext)
+        names.append("gh")
     else:
         names = ["gh"]
     for entry in path_env.split(os.pathsep):
@@ -206,11 +198,26 @@ def real_gh():
                 continue
             if _is_self_binary(cand):
                 continue
-            # Return an absolute path: a relative PATH entry must not
-            # leave the exec resolving against a later working directory,
-            # and shutil.which() is not consulted (on Windows it can
-            # prepend the current directory).
-            return os.path.abspath(cand)
+            yield os.path.abspath(cand)
+
+
+def real_gh():
+    """The one seam through which every real `gh` call resolves.
+
+    Precedence: explicit $GHG_REAL_GH (even if unusual) > first non-self
+    `gh` on PATH > platform fallbacks > platform default name.
+    """
+    override = os.environ.get("GHG_REAL_GH")
+    if override:
+        if os.path.dirname(override) == "":
+            # A bare name resolves against the cwd, not PATH; resolve it
+            # through the same strict walk, or leave it for the exec
+            # guard to refuse.
+            for cand in _path_gh_candidates():
+                return cand
+        return override
+    for cand in _path_gh_candidates():
+        return cand
     for cand in _gh_fallback_candidates():
         if os.path.isfile(cand) and os.access(cand, os.X_OK) and not _is_self_binary(cand):
             return cand
