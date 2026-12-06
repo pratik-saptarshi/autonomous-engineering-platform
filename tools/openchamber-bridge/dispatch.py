@@ -78,14 +78,34 @@ def bridge_home() -> Path:
 # from the catalog after its route died) and added the then-current free
 # models across both providers. Later the same day Pratik banned the
 # `opencode` free-provider pool (quota-blocked, shared account-level limit)
-# — see BLOCKED_MODELS below; its sole exception, opencode/big-pickle,
-# stays allowlisted.
+# — see BLOCKED_MODELS below; its sole exception was opencode/big-pickle.
+# Pruned 2026-12-05 (Pratik's direction): the catalog dropped the entire
+# `opencode` free provider (big-pickle included) plus the Go free routes
+# beam-free, hungerg-free and hy4-flash-free — all four allowlist entries
+# removed; the blocklist stays in force in case the provider returns.
+# Later on 2026-12-05 the provider returned to the catalog and Pratik
+# lifted the ban into a SCOPED admission — see SCOPED_MODELS below.
 MODEL_FAMILIES = {
     "deepseek-v4.1-flash": "deepseek", "glm-5.3-flash": "glm",
     "minimax-m3.1-flash": "minimax", "muse-spark-1.3-contributor": "muse-spark",
-    "hy4-flash-free": "hy", "iceman-contributor-free": "iceman",
-    "beam-free": "beam", "hungerg-free": "hungerg",
-    "big-pickle": "big-pickle",
+    "iceman-contributor-free": "iceman", "beam-contributor": "beam",
+    "subq-savant-1.4-free": "subq", "hy4-flash": "hy",
+    "baidu/ernie-5.5-flash-preview:free": "ernie",
+    "google/gemma-4-26b-a4b-it:free": "gemma", "google/gemma-4-31b-it:free": "gemma",
+    "liquid/lfm-3-1.7b:free": "liquid",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": "nemotron",
+    "nvidia/nemotron-3-ultra-550b-a55b:free": "nemotron",
+    "nvidia/nemotron-3.5-lightning:free": "nemotron",
+    "nvidia/nemotron-3.5-super-vl:free": "nemotron",
+    "openrouter/free": "openrouter", "particle-ai/particle-1:free": "particle",
+    "recursive/flint-v1.1:free": "flint", "scaledown/toolcall:free": "scaledown",
+    "~recursive/flint-latest:free": "flint",
+    "big-pickle": "big-pickle", "deepseek-v4.1-flash-free": "deepseek",
+    "flint-40b-free": "flint", "hy4-flash-free": "hy",
+    "iceman-free": "iceman", "mimo-v2.6-flash-free": "mimo",
+    "nemotron-3.5-lightning-free": "nemotron",
+    "nemotron-3.5-super-vl-free": "nemotron", "seaglass-alpha-free": "seaglass",
+    "tidepool-alpha-free": "tidepool", "tinsel-alpha-free": "tinsel",
 }
 
 ALLOWED_MODELS = {
@@ -93,22 +113,35 @@ ALLOWED_MODELS = {
     "opencode-go/glm-5.3-flash",             # GLM-5.3-Flash
     "opencode-go/minimax-m3.1-flash",        # MiniMax M3.1 Flash
     "opencode-go/muse-spark-1.3-contributor",  # Muse Spark 1.3 (contributor)
-    "opencode-go/hy4-flash-free",            # Hy4 Flash Free
     "opencode-go/iceman-contributor-free",   # Iceman (contributor, free)
-    "opencode-go/beam-free",                 # Beam Free
-    "opencode-go/hungerg-free",              # Hungerg Free (added 2026-11-29)
-    "opencode/big-pickle",                   # Big Pickle — the sole survivor of
-    # the `opencode` free provider after the 2026-11-29 ban (below).
+    "opencode-go/beam-contributor",          # Beam (contributor) — successor
+    # to beam-free; smoke-eval PASS 2026-12-05, added at Pratik's direction.
+    "opencode-go/subq-savant-1.4-free",      # SubQ Savant 1.4 Free — new
+    # family; smoke-eval PASS 2026-12-05, added at Pratik's direction.
+    "opencode-go/hy4-flash",                 # Hy4 Flash (paid flash tier) —
+    # added 2026-12-05 at Pratik's direction for development build and
+    # subagent work; smoke-eval PASS 2026-12-05. Successor to the delisted
+    # hy4-flash-free; restores the hy family.
 }
 
-# Model blocklist — Pratik's direction, 2026-11-29: the `opencode` free
-# provider's pool sits behind a shared account-level free-usage limit that
-# was exhausted when tested (429 provider.free-limit), so its models are
-# banned from bridge dispatch outright — checked BEFORE the allowlist, so
-# a future allowlist expansion cannot silently re-admit them. Sole
-# exception: opencode/big-pickle, which stays allowlisted above.
-BLOCKED_MODELS = {
-    "opencode/beam-free",
+# Scoped models — Pratik's direction, 2026-12-05: the `opencode` free
+# provider's models are dispatchable ONLY for light task classes —
+# research, small subagent delegation, software verification, and test
+# validation — declared per dispatch with --task-class and recorded in
+# the ledger. Ordinary implementation/review dispatches still refuse
+# them. The task class is operator-declared: the dispatcher does not
+# inspect brief content, so the control is detective, not preventive —
+# both ledger events (session_created and dispatch_finished) carry the
+# declared class beside the model, making any out-of-scope use auditable
+# after the fact. That matches the bridge's trust model: the caller is
+# the operator's own control plane, not an adversary. This replaces the outright ban Pratik set on 2026-11-29 (the
+# pool sits behind a shared account-level free-usage limit; when that
+# limit is exhausted the routes fail at runtime with provider.free-limit
+# — verified still exhausted on all routes tested 2026-12-05 — which is
+# a quota state, not a gate state). beam-free is absent: delisted.
+SCOPED_TASK_CLASSES = {"research", "small-delegation", "verification", "test-validation"}
+SCOPED_MODELS = {
+    "opencode/big-pickle",
     "opencode/deepseek-v4.1-flash-free",
     "opencode/flint-40b-free",
     "opencode/hy4-flash-free",
@@ -117,8 +150,56 @@ BLOCKED_MODELS = {
     "opencode/nemotron-3.5-lightning-free",
     "opencode/nemotron-3.5-super-vl-free",
     "opencode/seaglass-alpha-free",
+    "opencode/subq-savant-1.4-free",
     "opencode/tidepool-alpha-free",
+    "opencode/tinsel-alpha-free",
+    # Second scoped pool (added later on 2026-12-05, Pratik's direction):
+    # the openrouter-free provider's routes — the working fallback while
+    # the `opencode` pool is free-limited (OpenRouter's free tier allows
+    # up to ~1000 requests/day). TOOL-USE PROBE 2026-12-05 (dispatcher
+    # smokes, report-write required): 7 of 13 routes verified — see
+    # TOOL_VERIFIED_SCOPED below. Not verified: recursive/flint-v1.1
+    # (leaks tool calls as raw text, executes nothing),
+    # nvidia/nemotron-3-nano-omni and nvidia/nemotron-3.5-super-vl (no
+    # write landed), scaledown/toolcall (timed out at 300s). The two
+    # google/gemma routes returned provider.quota (per-route upstream
+    # quota — a runtime state, like the opencode pool's limit).
+    "openrouter-free/baidu/ernie-5.5-flash-preview:free",
+    "openrouter-free/google/gemma-4-26b-a4b-it:free",
+    "openrouter-free/google/gemma-4-31b-it:free",
+    "openrouter-free/liquid/lfm-3-1.7b:free",
+    "openrouter-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter-free/nvidia/nemotron-3.5-lightning:free",
+    "openrouter-free/nvidia/nemotron-3.5-super-vl:free",
+    "openrouter-free/openrouter/free",
+    "openrouter-free/particle-ai/particle-1:free",
+    "openrouter-free/recursive/flint-v1.1:free",
+    "openrouter-free/scaledown/toolcall:free",
+    "openrouter-free/~recursive/flint-latest:free",
 }
+
+# Tool-verified scoped routes (2026-12-05 probe): a dispatcher smoke on
+# each route had to produce an authored report file. Scoped dispatches
+# on any OTHER scoped route get a stderr advisory in main() — not a
+# refusal: a route may still serve reply-only work, and quota states
+# change. The `opencode` pool's routes are unprobed (the pool was
+# free-limited throughout the probe window).
+TOOL_VERIFIED_SCOPED = {
+    "openrouter-free/baidu/ernie-5.5-flash-preview:free",
+    "openrouter-free/liquid/lfm-3-1.7b:free",
+    "openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter-free/nvidia/nemotron-3.5-lightning:free",
+    "openrouter-free/openrouter/free",
+    "openrouter-free/particle-ai/particle-1:free",
+    "openrouter-free/~recursive/flint-latest:free",
+}
+
+# Model blocklist — checked BEFORE both lists, so a future expansion of
+# either cannot silently re-admit a banned model. Empty since 2026-12-05,
+# when the 2026-11-29 ban on the `opencode` free pool was lifted into the
+# scoped admission above; the mechanism stays for future bans.
+BLOCKED_MODELS = set()
 DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash"
 
 
@@ -288,8 +369,10 @@ def main() -> int:
     ap.add_argument("--report", required=True, help="Expected report file path (the contract).")
     ap.add_argument("--model", default=DEFAULT_MODEL,
                     help="provider/model-id. Allowlist only (Pratik's rule, 2026-11-20, "
-                         "expanded 2026-11-21 and 2026-11-29) — see ALLOWED_MODELS and "
-                         "BLOCKED_MODELS in this file. Default: deepseek-v4.1-flash.")
+                         "expanded 2026-11-21 and 2026-11-29), plus SCOPED_MODELS "
+                         "under --task-class (2026-12-05) — see ALLOWED_MODELS, "
+                         "SCOPED_MODELS and BLOCKED_MODELS in this file. "
+                         "Default: deepseek-v4.1-flash.")
     ap.add_argument("--agent", default="build")
     ap.add_argument("--ledger", default=str(bridge_home() / "ledger.jsonl"),
                     help="JSONL ledger to append the dispatch record to "
@@ -308,6 +391,11 @@ def main() -> int:
                          "work under review. Recorded beside this session's own "
                          "model family so the different-family rule is auditable "
                          "from the dispatch record itself.")
+    ap.add_argument("--task-class", default=None,
+                    choices=["research", "small-delegation", "verification", "test-validation"],
+                    help="Task class of this dispatch. Required to dispatch a "
+                         "SCOPED_MODELS model (the `opencode` free pool — Pratik's "
+                         "scoped admission, 2026-12-05); recorded in the ledger.")
     args = ap.parse_args()
 
     brief_path = Path(args.brief).expanduser().resolve()
@@ -322,9 +410,18 @@ def main() -> int:
     if "/" not in args.model:
         print("--model must be provider/model-id", file=sys.stderr); return 64
     if args.model in BLOCKED_MODELS:
-        print(f"model is on the bridge blocklist (Pratik's ban, 2026-11-29 — the "
-              f"`opencode` free-provider pool is quota-blocked): {args.model}", file=sys.stderr); return 64
-    if args.model not in ALLOWED_MODELS:
+        print(f"model is on the bridge blocklist: {args.model}", file=sys.stderr); return 64
+    if args.model in SCOPED_MODELS:
+        if args.task_class not in SCOPED_TASK_CLASSES:
+            print(f"model is scoped (Pratik's rule, 2026-12-05): {args.model} may only be "
+                  f"dispatched with --task-class one of: {', '.join(sorted(SCOPED_TASK_CLASSES))}",
+                  file=sys.stderr); return 64
+        if args.model not in TOOL_VERIFIED_SCOPED:
+            print(f"note: {args.model} is not tool-verified for scoped work "
+                  f"(2026-12-05 probe) — file deliverables may not land; "
+                  f"tool-verified scoped routes: "
+                  f"{', '.join(sorted(TOOL_VERIFIED_SCOPED))}", file=sys.stderr)
+    elif args.model not in ALLOWED_MODELS:
         print(f"model not on the bridge allowlist (Pratik's rule, 2026-11-20): {args.model}\n"
               f"allowed: {', '.join(sorted(ALLOWED_MODELS))}", file=sys.stderr); return 64
     provider, model_id = args.model.split("/", 1)
@@ -340,6 +437,7 @@ def main() -> int:
     ledger_rec = {
         "ts_start": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "title": args.title, "model": args.model, "agent": args.agent,
+        "task_class": args.task_class,
         "workdir": str(workdir), "brief": str(brief_path),
         "model_family": MODEL_FAMILIES.get(model_id, "unknown"),
         **({"implementer_family": args.implementer_family}
@@ -422,6 +520,7 @@ def main() -> int:
         f.write(json.dumps({"event": "session_created", "session_id": sid,
                             "ts_start": ledger_rec["ts_start"],
                             "title": args.title, "model": args.model,
+                            "task_class": args.task_class,
                             "workdir": str(workdir),
                             "report": str(report_path)}) + "\n")
 
