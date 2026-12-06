@@ -90,6 +90,16 @@ MODEL_FAMILIES = {
     "minimax-m3.1-flash": "minimax", "muse-spark-1.3-contributor": "muse-spark",
     "iceman-contributor-free": "iceman", "beam-contributor": "beam",
     "subq-savant-1.4-free": "subq", "hy4-flash": "hy",
+    "baidu/ernie-5.5-flash-preview:free": "ernie",
+    "google/gemma-4-26b-a4b-it:free": "gemma", "google/gemma-4-31b-it:free": "gemma",
+    "liquid/lfm-3-1.7b:free": "liquid",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": "nemotron",
+    "nvidia/nemotron-3-ultra-550b-a55b:free": "nemotron",
+    "nvidia/nemotron-3.5-lightning:free": "nemotron",
+    "nvidia/nemotron-3.5-super-vl:free": "nemotron",
+    "openrouter/free": "openrouter", "particle-ai/particle-1:free": "particle",
+    "recursive/flint-v1.1:free": "flint", "scaledown/toolcall:free": "scaledown",
+    "~recursive/flint-latest:free": "flint",
     "big-pickle": "big-pickle", "deepseek-v4.1-flash-free": "deepseek",
     "flint-40b-free": "flint", "hy4-flash-free": "hy",
     "iceman-free": "iceman", "mimo-v2.6-flash-free": "mimo",
@@ -143,6 +153,46 @@ SCOPED_MODELS = {
     "opencode/subq-savant-1.4-free",
     "opencode/tidepool-alpha-free",
     "opencode/tinsel-alpha-free",
+    # Second scoped pool (added later on 2026-12-05, Pratik's direction):
+    # the openrouter-free provider's routes — the working fallback while
+    # the `opencode` pool is free-limited (OpenRouter's free tier allows
+    # up to ~1000 requests/day). TOOL-USE PROBE 2026-12-05 (dispatcher
+    # smokes, report-write required): 7 of 13 routes verified — see
+    # TOOL_VERIFIED_SCOPED below. Not verified: recursive/flint-v1.1
+    # (leaks tool calls as raw text, executes nothing),
+    # nvidia/nemotron-3-nano-omni and nvidia/nemotron-3.5-super-vl (no
+    # write landed), scaledown/toolcall (timed out at 300s). The two
+    # google/gemma routes returned provider.quota (per-route upstream
+    # quota — a runtime state, like the opencode pool's limit).
+    "openrouter-free/baidu/ernie-5.5-flash-preview:free",
+    "openrouter-free/google/gemma-4-26b-a4b-it:free",
+    "openrouter-free/google/gemma-4-31b-it:free",
+    "openrouter-free/liquid/lfm-3-1.7b:free",
+    "openrouter-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter-free/nvidia/nemotron-3.5-lightning:free",
+    "openrouter-free/nvidia/nemotron-3.5-super-vl:free",
+    "openrouter-free/openrouter/free",
+    "openrouter-free/particle-ai/particle-1:free",
+    "openrouter-free/recursive/flint-v1.1:free",
+    "openrouter-free/scaledown/toolcall:free",
+    "openrouter-free/~recursive/flint-latest:free",
+}
+
+# Tool-verified scoped routes (2026-12-05 probe): a dispatcher smoke on
+# each route had to produce an authored report file. Scoped dispatches
+# on any OTHER scoped route get a stderr advisory in main() — not a
+# refusal: a route may still serve reply-only work, and quota states
+# change. The `opencode` pool's routes are unprobed (the pool was
+# free-limited throughout the probe window).
+TOOL_VERIFIED_SCOPED = {
+    "openrouter-free/baidu/ernie-5.5-flash-preview:free",
+    "openrouter-free/liquid/lfm-3-1.7b:free",
+    "openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter-free/nvidia/nemotron-3.5-lightning:free",
+    "openrouter-free/openrouter/free",
+    "openrouter-free/particle-ai/particle-1:free",
+    "openrouter-free/~recursive/flint-latest:free",
 }
 
 # Model blocklist — checked BEFORE both lists, so a future expansion of
@@ -366,6 +416,11 @@ def main() -> int:
             print(f"model is scoped (Pratik's rule, 2026-12-05): {args.model} may only be "
                   f"dispatched with --task-class one of: {', '.join(sorted(SCOPED_TASK_CLASSES))}",
                   file=sys.stderr); return 64
+        if args.model not in TOOL_VERIFIED_SCOPED:
+            print(f"note: {args.model} is not tool-verified for scoped work "
+                  f"(2026-12-05 probe) — file deliverables may not land; "
+                  f"tool-verified scoped routes: "
+                  f"{', '.join(sorted(TOOL_VERIFIED_SCOPED))}", file=sys.stderr)
     elif args.model not in ALLOWED_MODELS:
         print(f"model not on the bridge allowlist (Pratik's rule, 2026-11-20): {args.model}\n"
               f"allowed: {', '.join(sorted(ALLOWED_MODELS))}", file=sys.stderr); return 64
