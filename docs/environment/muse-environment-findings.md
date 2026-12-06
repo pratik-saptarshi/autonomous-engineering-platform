@@ -21,7 +21,7 @@ with the date). Nothing here is inferred from documentation alone.
 | Home filesystem accounting is distorted (overlay + compression) | `du` overstates physical disk use ~3× | Trust `df` for capacity; use `du` only to rank consumers (§5) |
 | Three domains are blocked by standing policy | Any tool that phones them fails by design | None — the block is intentional; telemetry kill switches are set instead (§7) |
 | Only `~/` survives a VM replacement | System state (packages, firewall rules) resets without warning | Keep everything durable under `~/`; re-apply system state from scripts (§9) |
-| The strongest sandbox lane (nsjail) is down | No working memory cap for untrusted evaluation runs | Composite sandbox (wall-clock bound only) or gVisor (no memory cap) (§8) |
+| The strongest sandbox lane (nsjail) is down | Reduced resource-control coverage for untrusted evaluation runs | Composite sandbox (wall-clock bound only) or gVisor (no memory cap) (§8) |
 
 ## 1. Egress proxy
 
@@ -200,16 +200,17 @@ library's own kill switch — set in its environment.
 **As recorded** (adoption record; lane state re-confirmed 2026-12-05):
 
 - **Composite sandbox** (`sandbox-run`): working and the default lane. Its
-  only functioning resource control is a wall-clock timeout.
-- **gVisor**: available as an opt-in lane; provides a kernel boundary but no
-  memory cap.
+  resource controls are limited; the current control inventory is kept in
+  the internal adoption record.
+- **gVisor**: available as an opt-in lane; provides a kernel boundary; its
+  resource controls are likewise limited (see the internal adoption record).
 - **nsjail lane: DOWN, parked by owner ruling 2026-11-20.** A VM replacement
   destroyed the lane's dependency tree (the whole Homebrew installation and
   its dedicated user) while everything under `~/` — launcher, config, pinned
   source, and the nsjail binary itself — survived intact. Restoration is a
   re-installation, and it stays parked until the owner asks or a task needs
-  it. Until then, **the nsjail rlimit memory bound — the only working memory
-  cap on this host — is absent**, which compounds §3.
+  it. Until then, the host's strongest resource-control lane is unavailable,
+  which compounds §3.
 
 ## 9. VM persistence model
 
