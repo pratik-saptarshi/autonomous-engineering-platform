@@ -229,8 +229,11 @@ seed by design. The live ledger is runtime data under the bridge home
 <p>Alongside OpenCode Go, the live OpenCode configuration carries a second provider,
 <strong>Openference</strong> (an OpenAI-compatible LLM gateway), added 2026-11-29 at the
 operator's direction. It is an <em>operator-interactive</em> provider: it is <strong>not</strong>
-on the bridge model allowlist, and <code>dispatch.py</code> continues to refuse every
-non-allowlisted model — nothing about sections 1–9 changes.</p>
+on the bridge model allowlist, and <code>dispatch.py</code> refuses it like every other
+non-listed model. The one exception to the allowlist is the scoped tier (see the
+<code>--model</code> row): the <code>opencode</code> free-pool models, dispatchable only
+with an allowed <code>--task-class</code> since 2026-12-05. Openference models are not
+in that tier either — they remain refused for bridge dispatch.</p>
 <ul>
 <li><strong>Configuration:</strong> a <code>provider.openference</code> entry in
 <code>~/.config/opencode/opencode.json</code> (never in this repo): npm package

@@ -119,7 +119,12 @@ ALLOWED_MODELS = {
 # research, small subagent delegation, software verification, and test
 # validation — declared per dispatch with --task-class and recorded in
 # the ledger. Ordinary implementation/review dispatches still refuse
-# them. This replaces the outright ban Pratik set on 2026-11-29 (the
+# them. The task class is operator-declared: the dispatcher does not
+# inspect brief content, so the control is detective, not preventive —
+# both ledger events (session_created and dispatch_finished) carry the
+# declared class beside the model, making any out-of-scope use auditable
+# after the fact. That matches the bridge's trust model: the caller is
+# the operator's own control plane, not an adversary. This replaces the outright ban Pratik set on 2026-11-29 (the
 # pool sits behind a shared account-level free-usage limit; when that
 # limit is exhausted the routes fail at runtime with provider.free-limit
 # — verified still exhausted on all routes tested 2026-12-05 — which is
@@ -460,6 +465,7 @@ def main() -> int:
         f.write(json.dumps({"event": "session_created", "session_id": sid,
                             "ts_start": ledger_rec["ts_start"],
                             "title": args.title, "model": args.model,
+                            "task_class": args.task_class,
                             "workdir": str(workdir),
                             "report": str(report_path)}) + "\n")
 
