@@ -1,10 +1,14 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 rem ghg shim for native Windows cmd.exe / PowerShell.
-rem Mirrors bin/ghg: probe a Python 3 interpreter, run ghg.py, and
-rem otherwise degrade per verb against the real gh. Batch cannot
-rem reproduce the POSIX shim's argv redaction faithfully, so the
-rem fallback trace records the verb only -- never argv.
+rem
+rem Launcher only: probe a Python 3 interpreter and run ghg.py. Batch
+rem cannot forward arbitrary argv to another program without cmd.exe
+rem re-parsing quotes and metacharacters, so there is no ungated gh
+rem fallback here -- if no Python 3 is usable the shim says so and
+rem exits 70. Under Git Bash the POSIX shim keeps its fail-open
+rem behaviour; on native Windows a gateway that silently degrades to a
+rem re-parsed `gh %*` is a command-injection bug, not a fallback.
 
 if not defined _GHG_SHIM_DEPTH set "_GHG_SHIM_DEPTH=0"
 set /a _GHG_DEPTH_NUM=%_GHG_SHIM_DEPTH%+0 >nul 2>nul
@@ -48,111 +52,50 @@ call :probe python3 ""
 if "%_PROBE%"=="0" set "PY_BIN=python3"
 if defined PY_BIN goto :run_py
 
-goto :fallback
+goto :no_python
 
 :probe
-rem %1 = interpreter command (quoted), %2 = extra args (e.g. -3)
+rem %1 = interpreter command (quoted), %2 = extra args (e.g. -3).
+rem Each -c program is ONE physical line: cmd.exe ends a quoted
+rem argument at the first newline, so a multi-line program would be
+rem parsed as batch commands instead of Python.
 if "%~1"=="" exit /b 9
-%1 %~2 -c "import py_compile,sys
-try:
-    py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)
-except py_compile.PyCompileError:
-    sys.exit(4)
-if sys.version_info[0] < 3:
-    sys.exit(3)" "%GHG_PY%" "%GHG_STATE_DIR%\ghg.pyc" >nul 2>nul
-set "_PROBE=%ERRORLEVEL%"
+rem Reject a non-Python-3 interpreter before compiling, or a Python 2
+rem would look like broken gateway source.
+%1 %~2 -c "import sys; sys.exit(0 if sys.version_info[0]==3 else 3)" >nul 2>nul
+if errorlevel 1 goto :probe_not_python3
+%1 %~2 -c "import py_compile,sys; py_compile.compile(sys.argv[1],cfile=sys.argv[2],doraise=True)" "%GHG_PY%" "%GHG_STATE_DIR%\ghg.pyc" >nul 2>nul
+if errorlevel 1 goto :probe_broken
+set "_PROBE=0"
+exit /b 0
+:probe_not_python3
+set "_PROBE=1"
+exit /b 0
+:probe_broken
+set "_PROBE=4"
 exit /b 0
 
 :run_py
 "%PY_BIN%" %PY_ARGS% "%GHG_PY%" %*
 exit /b %ERRORLEVEL%
 
-:fallback
-set "VERB=%~1"
+:no_python
+rem Verb is asserted against a fixed set before it reaches a command
+rem line: %1 is caller-controlled and echo/append would re-parse it.
+set "_SAFEVERB=unknown"
+if /I "%~1"=="run" set "_SAFEVERB=run"
+if /I "%~1"=="watch" set "_SAFEVERB=watch"
+if /I "%~1"=="check" set "_SAFEVERB=check"
+if /I "%~1"=="status" set "_SAFEVERB=status"
+if /I "%~1"=="prune" set "_SAFEVERB=prune"
+
 if "%PY_BROKEN%"=="1" set "_WHY=ghg.py failed py_compile"
 if not "%PY_BROKEN%"=="1" set "_WHY=no usable Python 3"
-call :log_fallback
 
-if /I "%VERB%"=="run" goto :fallback_run
-if /I "%VERB%"=="watch" goto :fallback_watch
-if /I "%VERB%"=="check" goto :fallback_none
-if /I "%VERB%"=="status" goto :fallback_none
-echo ghg: ghg.py is broken; cannot dispatch verb '%VERB%'>&2
+rem Trace with batch built-ins only: no argv, so nothing to leak.
+(echo %DATE% %TIME% %_WHY%; fallback verb=%_SAFEVERB%)>>"%GHG_STATE_DIR%\fallback.log" 2>nul
+
+echo ghg: %_WHY%. No command was executed.>&2
+if "%PY_BROKEN%"=="1" echo ghg: fix ghg.py, or run the POSIX shim under Git Bash.>&2
+if not "%PY_BROKEN%"=="1" echo ghg: install Python 3 or set GHG_PYTHON, or run the POSIX shim under Git Bash.>&2
 exit /b 70
-
-:fallback_none
-echo ghg: ghg.py is broken; '%VERB%' cannot run (nothing executed)>&2
-exit /b 70
-
-:fallback_run
-call :find_real_gh
-if not defined REAL_GH exit /b 127
-set "RUN_ARGS="
-shift
-:fallback_run_strip
-if "%~1"=="" goto :fallback_run_exec
-if "%~1"=="--" goto :fallback_run_payload
-shift
-goto :fallback_run_strip
-:fallback_run_payload
-shift
-:fallback_run_args
-if "%~1"=="" goto :fallback_run_exec
-set "RUN_ARGS=%RUN_ARGS% "%~1""
-shift
-goto :fallback_run_args
-:fallback_run_exec
-"%REAL_GH%" %RUN_ARGS%
-exit /b %ERRORLEVEL%
-
-:fallback_watch
-call :find_real_gh
-if not defined REAL_GH exit /b 127
-set "REPO="
-set "RUN_ID="
-shift
-:fallback_watch_args
-if "%~1"=="" goto :fallback_watch_exec
-if /I "%~1"=="--repo" goto :fallback_watch_repo
-if /I "%~1"=="--run" goto :fallback_watch_run
-shift
-goto :fallback_watch_args
-:fallback_watch_repo
-set "REPO=%~2"
-shift
-shift
-goto :fallback_watch_args
-:fallback_watch_run
-set "RUN_ID=%~2"
-shift
-shift
-goto :fallback_watch_args
-:fallback_watch_exec
-echo ghg: WARNING ghg.py is broken; watch is DEGRADED to a single status read ^(no polling^)>&2
-"%REAL_GH%" run view "%RUN_ID%" --repo "%REPO%"
-exit /b %ERRORLEVEL%
-
-:find_real_gh
-set "REAL_GH="
-if defined GHG_REAL_GH set "REAL_GH=%GHG_REAL_GH%"
-if defined REAL_GH goto :find_real_gh_done
-rem Skip our own shim and any gh that resolves back to it.
-for /f "delims=" %%G in ('where gh 2^>nul') do if not defined REAL_GH if /I not "%%G"=="%SHIM_DIR%\ghg.cmd" if /I not "%%G"=="%~f0" set "REAL_GH=%%G"
-if defined REAL_GH goto :find_real_gh_done
-if exist "%ProgramFiles%\GitHub CLI\gh.exe" set "REAL_GH=%ProgramFiles%\GitHub CLI\gh.exe"
-if defined REAL_GH goto :find_real_gh_done
-if exist "%ProgramFiles(x86)%\GitHub CLI\gh.exe" set "REAL_GH=%ProgramFiles(x86)%\GitHub CLI\gh.exe"
-if defined REAL_GH goto :find_real_gh_done
-if exist "%LOCALAPPDATA%\Programs\GitHub CLI\gh.exe" set "REAL_GH=%LOCALAPPDATA%\Programs\GitHub CLI\gh.exe"
-:find_real_gh_done
-exit /b 0
-
-:log_fallback
-rem Verb-only trace: no argv, so no secret can leak. Best effort.
-if defined PY_BIN "%PY_BIN%" %PY_ARGS% -c "import os,sys,time;p=os.path.join(os.environ['GHG_STATE_DIR'],'fallback.log');open(p,'a',encoding='utf-8',errors='backslashreplace').write('%d %s; fallback verb=%s\n'%(int(time.time()),sys.argv[1],sys.argv[2]))" "%_WHY%" "%VERB%" >nul 2>nul
-if defined PY_BIN goto :log_fallback_done
-where python >nul 2>nul
-if errorlevel 1 goto :log_fallback_done
-python -c "import os,sys,time;p=os.path.join(os.environ['GHG_STATE_DIR'],'fallback.log');open(p,'a',encoding='utf-8',errors='backslashreplace').write('%d %s; fallback verb=%s\n'%(int(time.time()),sys.argv[1],sys.argv[2]))" "%_WHY%" "%VERB%" >nul 2>nul
-:log_fallback_done
-exit /b 0

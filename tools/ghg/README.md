@@ -53,11 +53,18 @@ Windows), never from the caller's checkout, so every chat and worktree
 on the machine shares the one ledger.
 
 Environment overrides (trusted operator knobs): `GHG_REAL_GH` selects
-the real `gh` binary (otherwise `ghg` discovers `gh` on `PATH` and
-uses platform fallbacks such as Homebrew paths on macOS); `GHG_PYTHON`
-selects the Python 3 interpreter for the POSIX/cmd shim; `GHG_STATE_DIR`
-selects the state directory. `ghg` refuses to exec itself (self-exec
-loop guard).
+the real `gh` binary (otherwise `ghg` takes the first non-self `gh` on
+`PATH`, then platform fallbacks — Homebrew on macOS, Program Files /
+Scoop / Chocolatey on Windows — and fails closed with exit 127 if
+nothing is found; a bare name is resolved through `PATH`, never the
+working directory); `GHG_PYTHON` selects the Python 3 interpreter for
+the POSIX/cmd shim; `GHG_STATE_DIR` selects the state directory. `ghg`
+refuses to exec itself (self-exec loop guard).
+
+On native Windows the batch entry point is a launcher only. If no
+Python 3 is usable it prints the reason and exits 70 rather than
+forwarding argv through `cmd.exe`, which re-parses quotes and
+metacharacters; use the POSIX shim under Git Bash for fail-open.
 
 - `ghg watch --repo OWNER/REPO --run ID [--interval SECONDS]
   [--timeout SECONDS]` — watch a workflow run to completion.
@@ -254,9 +261,13 @@ Environment knobs that move the fence itself:
   may be added, and each cap must be at most the built-in cap, so
   an agent that can set this variable cannot raise its own budget.
 - `GHG_REAL_GH` — path of the real `gh` that `ghg` and the shim
-  exec (default `/usr/bin/gh`). Whoever controls it controls what
-  actually runs, so it is a trust boundary: set it only to a
-  binary you trust (the test suite points it at a stub).
+  exec. When unset, discovery is: first non-self `gh` on `PATH`,
+  then platform fallbacks (Homebrew `/opt/homebrew/bin/gh` and
+  `/usr/local/bin/gh` on macOS; Program Files, Scoop and Chocolatey
+  locations on Windows), then a clean exit 127 — never a bare name,
+  so the working directory is not searched. Whoever controls it
+  controls what actually runs, so it is a trust boundary: set it
+  only to a binary you trust (the test suite points it at a stub).
 
 The two standing unattended callers found by the adoption census
 — the DAP build crons `dap-build-check-3h` and `dap-nightly-build`

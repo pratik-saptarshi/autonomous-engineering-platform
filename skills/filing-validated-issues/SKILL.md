@@ -80,6 +80,7 @@ Self-review, a co-drafter's review, and "the evidence is in the log" are not thi
   `GHG_ACTOR=<slug> ~/go/bin/ghg check -- issue create --repo <owner>/<repo> --title <title> --body-file <file> [--label <label>]`
   `GHG_ACTOR=<slug> ~/go/bin/ghg run -- issue create --repo <owner>/<repo> --title <title> --body-file <file> [--label <label>]`
   A `ghg check` that errors on syntax, or runs with no command, is **not** a pre-flight — nothing was checked.
+  Native Windows (PowerShell): `$env:GHG_ACTOR='<slug>'; tools\ghg\bin\ghg.cmd check -- ...` then the same with `run --`; in `cmd.exe`, `set GHG_ACTOR=<slug>` first.
 - Exit 75 or 403 from ghg: stop, report the exact stage reached. Never set `GHG_BYPASS=1`; that is operator-only.
 - Labels: only from the repo's existing label set (read it first), only an obviously fitting one, else none. Never invent a label. For a verified advisory/security finding, `security` (when it exists) is the fitting label — not a generic `dependencies`.
 - After filing, verify live before reporting success: issue number, URL, state OPEN, and the rendered body intact — including line 1 and the evidence tables.

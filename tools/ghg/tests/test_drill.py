@@ -275,6 +275,7 @@ class TestFleetDrill(DrillTestCase):
 
 
 class TestShimFallback(DrillTestCase):
+    @unittest.skipIf(IS_WINDOWS, "batch shim is fail-closed by design")
     def test_d_broken_ghg_py_falls_back_with_translated_argv(self):
         broken = self.root / "broken"
         broken_shim = make_broken_tree(broken)

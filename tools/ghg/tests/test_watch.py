@@ -33,7 +33,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from _stub_helper import TempDir
+from _stub_helper import IS_WINDOWS, TempDir
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
@@ -284,6 +284,7 @@ class TestCoalescing(WatchTestCase):
 
 
 class TestTakeover(WatchTestCase):
+    @unittest.skipIf(IS_WINDOWS, "killing the .cmd launcher leaves its Python child alive")
     def test_b_sigkilled_poller_is_replaced(self):
         self.set_plan([
             {"status": "in_progress", "conclusion": None},

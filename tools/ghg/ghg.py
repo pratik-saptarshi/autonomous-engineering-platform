@@ -243,6 +243,13 @@ def _exec_real_gh(argv, capture, timeout):
     if _is_self_binary(target) or depth >= 4:
         print("ghg: refusing self-exec loop (%s)" % target, file=sys.stderr)
         return 127, "" if capture else None
+    if os.path.dirname(str(target)) == "":
+        # A bare name lets the loader search the working directory on
+        # Windows (and "." on POSIX), so a planted gh would run as the
+        # caller. Fail closed instead.
+        print("ghg: refusing bare executable name %r; set GHG_REAL_GH"
+              " to an absolute path" % target, file=sys.stderr)
+        return 127, "" if capture else None
     env = os.environ.copy()
     env["_GHG_EXEC_DEPTH"] = str(depth + 1)
     try:
@@ -1110,6 +1117,8 @@ class Ledger:
         target = real_gh()
         depth = _recursion_depth()
         if _is_self_binary(target) or depth >= 4:
+            return None
+        if os.path.dirname(str(target)) == "":
             return None
         env = os.environ.copy()
         env["_GHG_EXEC_DEPTH"] = str(depth + 1)

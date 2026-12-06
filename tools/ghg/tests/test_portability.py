@@ -5,7 +5,9 @@ a future refactor cannot silently reintroduce either the Linux-only
 path or an unbounded self-exec loop.
 """
 
+import contextlib
 import importlib.util
+import io
 import os
 import sys
 import tempfile
@@ -13,11 +15,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _stub_helper import IS_WINDOWS
+from _stub_helper import IS_WINDOWS, shim_command
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
-SHIM = GHG_DIR / "bin" / "ghg"
+SHIM = shim_command()
 
 
 def load_ghg_module():
@@ -104,20 +106,28 @@ class RecursionDepth(unittest.TestCase):
         self.assertEqual(ghg._recursion_depth({"_GHG_EXEC_DEPTH": "-3"}), 0)
 
     def test_exec_refuses_at_cap_without_spawning(self):
-        env = {"GHG_REAL_GH": "/bin/true", "_GHG_EXEC_DEPTH": "4"}
-        with mock.patch.dict(os.environ, env):
+        # sys.executable exists, so a 127 can only come from the guard;
+        # without it this invocation would return a normal exit code.
+        env = {"GHG_REAL_GH": sys.executable, "_GHG_EXEC_DEPTH": "4"}
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, env), \
+                contextlib.redirect_stderr(err):
             code, out = ghg._exec_real_gh(["api", "x"], capture=True,
                                           timeout=5)
         self.assertEqual(code, 127)
         self.assertEqual(out, "")
+        self.assertIn("refusing self-exec loop", err.getvalue())
 
     def test_exec_refuses_self_target(self):
         env = {"GHG_REAL_GH": str(SHIM), "_GHG_EXEC_DEPTH": "0"}
-        with mock.patch.dict(os.environ, env):
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, env), \
+                contextlib.redirect_stderr(err):
             code, out = ghg._exec_real_gh(["api", "x"], capture=True,
                                           timeout=5)
         self.assertEqual(code, 127)
         self.assertEqual(out, "")
+        self.assertIn("refusing self-exec loop", err.getvalue())
 
 
 class PlatformFallbacks(unittest.TestCase):
