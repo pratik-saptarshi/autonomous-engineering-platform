@@ -11,23 +11,95 @@
 #   anything else -> exit 70 with a message
 set -u
 
+resolve_path() {
+  _rp=$1
+  while [ -L "$_rp" ]; do
+    _link=$(readlink "$_rp") || break
+    case $_link in
+    /*) _rp=$_link ;;
+    *) _rp=$(dirname -- "$_rp")/$_link ;;
+    esac
+  done
+  _dir=$(dirname -- "$_rp")
+  _base=$(basename -- "$_rp")
+  # shellcheck disable=SC1007
+  _dir=$(CDPATH= cd -- "$_dir" 2>/dev/null && pwd -P) || _dir=$(dirname -- "$_rp")
+  printf '%s/%s\n' "$_dir" "$_base"
+}
+
 # Resolve $0's symlink chain first: the documented install is a
 # symlink (~/go/bin/ghg -> .../tools/ghg/bin/ghg), and ghg.py must be
 # located relative to the shim's real path. Portable readlink loop —
 # no `readlink -f` (not POSIX/macOS-safe).
 GHG_SELF=$0
-while [ -L "$GHG_SELF" ]; do
-  GHG_LINK=$(readlink "$GHG_SELF") || break
-  case $GHG_LINK in
-  /*) GHG_SELF=$GHG_LINK ;;
-  *) GHG_SELF=$(dirname -- "$GHG_SELF")/$GHG_LINK ;;
-  esac
-done
-# shellcheck disable=SC1007 # `CDPATH=` is the intentional empty-assignment idiom: cd must not search $CDPATH
-SHIM_DIR=$(CDPATH= cd -- "$(dirname -- "$GHG_SELF")" && pwd)
+case $GHG_SELF in
+*/*) ;;
+*)
+  _cmd=$(command -v -- "$GHG_SELF" 2>/dev/null || true)
+  if [ -n "$_cmd" ]; then
+    GHG_SELF=$_cmd
+  fi
+  ;;
+esac
+SHIM_REAL=$(resolve_path "$GHG_SELF")
+SHIM_DIR=$(dirname -- "$SHIM_REAL")
 GHG_PY="$SHIM_DIR/../ghg.py"
-STATE_DIR=${GHG_STATE_DIR:-"$HOME/workspace/ghg-state"}
-REAL_GH=${GHG_REAL_GH:-/usr/bin/gh}
+STATE_DIR=${GHG_STATE_DIR:-"${HOME:-$USERPROFILE}/workspace/ghg-state"}
+GHG_DEPTH=${_GHG_SHIM_DEPTH:-0}
+case $GHG_DEPTH in
+'' | *[!0-9]*) GHG_DEPTH=0 ;;
+esac
+export _GHG_SHIM_DEPTH=$((GHG_DEPTH + 1))
+
+path_has_self() {
+  _cand=$1
+  [ -n "$_cand" ] || return 1
+  _cand_real=$(resolve_path "$_cand")
+  [ "$_cand_real" = "$SHIM_REAL" ] && return 0
+  case $_cand_real in
+  "$SHIM_DIR/ghg" | "$SHIM_DIR/ghg.cmd" | "$SHIM_DIR/../ghg.py") return 0 ;;
+  esac
+  return 1
+}
+
+resolve_real_gh() {
+  if [ -n "${GHG_REAL_GH:-}" ]; then
+    if path_has_self "$GHG_REAL_GH" || [ "$GHG_DEPTH" -ge 4 ]; then
+      echo "ghg: refusing self-exec loop ($GHG_REAL_GH)" >&2
+      return 1
+    fi
+    printf '%s\n' "$GHG_REAL_GH"
+    return 0
+  fi
+  _rest=${PATH:-}
+  while [ -n "$_rest" ]; do
+    case $_rest in
+    *:*)
+      _entry=${_rest%%:*}
+      _rest=${_rest#*:}
+      ;;
+    *)
+      _entry=$_rest
+      _rest=
+      ;;
+    esac
+    [ -n "$_entry" ] || continue
+    _cand="$_entry/gh"
+    if [ -f "$_cand" ] && [ -x "$_cand" ] && ! path_has_self "$_cand"; then
+      printf '%s\n' "$_cand"
+      return 0
+    fi
+  done
+  for _cand in /opt/homebrew/bin/gh /usr/local/bin/gh /usr/bin/gh /home/linuxbrew/.linuxbrew/bin/gh; do
+    if [ -f "$_cand" ] && [ -x "$_cand" ] && ! path_has_self "$_cand"; then
+      printf '%s\n' "$_cand"
+      return 0
+    fi
+  done
+  printf '%s\n' "/usr/bin/gh"
+  return 0
+}
+
 # State dir is owner-only (0700) when this invocation creates it: it
 # holds argv traces. A pre-existing directory (a shared dir, a checkout,
 # the working directory) is never chmodded -- that would remove access
@@ -44,11 +116,41 @@ elif [ ! -d "$STATE_DIR" ]; then
   fi
 fi
 
-if (umask 077 && python3 -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)' "$GHG_PY" "$STATE_DIR/ghg.pyc" 2>/dev/null); then
-  exec python3 "$GHG_PY" "$@"
+PYTHON_CANDIDATES=${GHG_PYTHON:-}
+if [ -n "$PYTHON_CANDIDATES" ]; then
+  :
+else
+  PYTHON_CANDIDATES="python3 python /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3"
 fi
 
-# ghg.py is broken: record the fallback and degrade per verb.
+PY_BIN=""
+for _py in $PYTHON_CANDIDATES; do
+  [ -n "$_py" ] || continue
+  if (umask 077 && "$_py" -c 'import py_compile, sys; (sys.version_info[0] >= 3) or sys.exit(3); py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)' "$GHG_PY" "$STATE_DIR/ghg.pyc" 2>/dev/null); then
+    PY_BIN="$_py"
+    break
+  fi
+  _rc=$?
+  if [ "$_rc" -eq 4 ]; then
+    PY_BIN=""
+    break
+  fi
+  # rc 3 = not python3; rc 1 = py_compile/syntax or other unusable candidate; try next.
+  if [ "$_rc" -eq 1 ]; then
+    # Distinguish: if python itself ran but compile failed on a real python3, treat as broken ghg.py.
+    if "$_py" -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 9)' 2>/dev/null; then
+      PY_BIN=""
+      break
+    fi
+  fi
+  continue
+done
+
+if [ -n "$PY_BIN" ]; then
+  exec "$PY_BIN" "$GHG_PY" "$@"
+fi
+
+# ghg.py is broken or no usable Python 3 found: record the fallback and degrade per verb.
 # The trace must not persist sensitive flag values (--body, --title,
 # -m/--message, --body-file, -H/--header and the `gh api` payload
 # flags -f/--field, -F/--raw-field, --input — the same set ghg.py's
@@ -97,6 +199,8 @@ safe_argv=${safe_argv# }
     "$(date +%s)" "${1:-}" "$safe_argv" >>"$STATE_DIR/fallback.log" 2>/dev/null
 ) || true
 chmod 600 "$STATE_DIR/fallback.log" 2>/dev/null || true
+
+REAL_GH=$(resolve_real_gh) || exit 127
 
 verb=${1:-}
 case "$verb" in

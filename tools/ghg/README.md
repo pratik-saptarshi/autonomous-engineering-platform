@@ -37,16 +37,27 @@ pollers for a run.
 
 ## The verbs
 
-Entry point: `tools/ghg/bin/ghg` in this repository. After this
-branch merges, the stable fleet entry point is a `~/go/bin/ghg`
-symlink to the AEP main checkout's `tools/ghg/bin/ghg`, created as
-a merge-time operator step (a symlink into a transient worktree
-would silently rot, so it is deliberately not created before the
-merge).
+Entry point: `tools/ghg/bin/ghg` (POSIX sh; also works under Git
+Bash) in this repository. On native Windows `cmd.exe`/PowerShell use
+`tools/ghg/bin/ghg.cmd`. After this branch merges, the stable fleet
+entry point is a `~/go/bin/ghg` symlink (or `~/.local/bin/ghg`
+symlink, if that is on `PATH`) to the AEP main checkout's
+`tools/ghg/bin/ghg`, created as a merge-time operator step (a
+symlink into a transient worktree would silently rot, so it is
+deliberately not created before the merge). Verify with
+`command -v ghg` (POSIX) or `where ghg` (Windows).
 
 State resolves from `$GHG_STATE_DIR` (default
-`~/workspace/ghg-state/`), never from the caller's checkout, so
-every chat and worktree on the VM shares the one ledger.
+`~/workspace/ghg-state/`, or `%USERPROFILE%\workspace\ghg-state` on
+Windows), never from the caller's checkout, so every chat and worktree
+on the machine shares the one ledger.
+
+Environment overrides (trusted operator knobs): `GHG_REAL_GH` selects
+the real `gh` binary (otherwise `ghg` discovers `gh` on `PATH` and
+uses platform fallbacks such as Homebrew paths on macOS); `GHG_PYTHON`
+selects the Python 3 interpreter for the POSIX/cmd shim; `GHG_STATE_DIR`
+selects the state directory. `ghg` refuses to exec itself (self-exec
+loop guard).
 
 - `ghg watch --repo OWNER/REPO --run ID [--interval SECONDS]
   [--timeout SECONDS]` — watch a workflow run to completion.

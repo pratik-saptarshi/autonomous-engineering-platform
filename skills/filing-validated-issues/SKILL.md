@@ -76,7 +76,7 @@ Self-review, a co-drafter's review, and "the evidence is in the log" are not thi
 
 ## Filing Mechanics **[fleet]**
 
-- All GitHub via ghg. Pre-flight with the correctly formed check, then run:
+- All GitHub via ghg (`~/go/bin/ghg` or `ghg` on PATH; native Windows: `tools\ghg\bin\ghg.cmd`). Pre-flight with the correctly formed check, then run:
   `GHG_ACTOR=<slug> ~/go/bin/ghg check -- issue create --repo <owner>/<repo> --title <title> --body-file <file> [--label <label>]`
   `GHG_ACTOR=<slug> ~/go/bin/ghg run -- issue create --repo <owner>/<repo> --title <title> --body-file <file> [--label <label>]`
   A `ghg check` that errors on syntax, or runs with no command, is **not** a pre-flight — nothing was checked.

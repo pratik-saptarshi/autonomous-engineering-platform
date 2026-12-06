@@ -44,11 +44,18 @@ GHG_PY = GHG_DIR / "ghg.py"
 # scripted sequence nondeterministic. The counter file is replaced
 # atomically so the test's lock-free readers never see a torn value.
 _STUB_PREAMBLE = r"""#!/usr/bin/env python3
-import fcntl
 import json
 import os
 import sys
 import time
+try:
+    import fcntl
+except Exception:
+    fcntl = None
+try:
+    import msvcrt
+except Exception:
+    msvcrt = None
 
 """
 
@@ -141,9 +148,15 @@ class WatchTestCase(unittest.TestCase):
         self.count_file = self.root / "stub-count"
         self.times_file = self.root / "stub-times"
         self.plan_file = self.root / "stub-plan.json"
-        self.stub = self.root / "stub-gh"
-        self.stub.write_text(STUB_GH)
-        self.stub.chmod(0o755)
+        self.stub_py = self.root / "stub-gh.py"
+        # keep shebang for POSIX direct exec; harmless on Windows
+        self.stub_py.write_text(STUB_GH)
+        self.stub = self.root / ("stub-gh.cmd" if os.name == "nt" else "stub-gh")
+        if os.name == "nt":
+            self.stub.write_text('@echo off\r\n"' + sys.executable + '" "%~dp0stub-gh.py" %*\r\n')
+        else:
+            self.stub.write_text(STUB_GH)
+            self.stub.chmod(0o755)
         self.procs = []
 
     def tearDown(self):
@@ -264,7 +277,7 @@ class TestTakeover(WatchTestCase):
                         "poller never made its first poll")
         waiter = self.spawn_watcher()
         time.sleep(0.3)  # let the waiter settle into the waiter loop
-        poller.send_signal(signal.SIGKILL)
+        poller.kill()
         poller.wait(timeout=10)
         poller.communicate(timeout=10)  # reap pipes
         code, out, _ = self.finish(waiter)

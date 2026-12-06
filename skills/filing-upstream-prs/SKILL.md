@@ -87,7 +87,7 @@ If a fact in the title or body later becomes false, edit the artifact itself and
 
 ## Filing Mechanics **[fleet]**
 
-- All GitHub via ghg. Pre-flight multi-call flows with `ghg check` before step 1; every other call via `ghg run -- <gh args...>`; CI via `ghg watch --repo <owner>/<repo> --run <id>`, never raw `gh run watch`:
+- All GitHub via ghg (`~/go/bin/ghg` or `ghg` on PATH; native Windows: `tools\ghg\bin\ghg.cmd`). Pre-flight multi-call flows with `ghg check` before step 1; every other call via `ghg run -- <gh args...>`; CI via `ghg watch --repo <owner>/<repo> --run <id>`, never raw `gh run watch`:
   `GHG_ACTOR=<slug> ~/go/bin/ghg check -- pr create --repo <upstream> --base <default> --head <fork>:<branch> --title <title> --body-file <file>`
   `GHG_ACTOR=<slug> ~/go/bin/ghg run -- pr create --repo <upstream> --base <default> --head <fork>:<branch> --title <title> --body-file <file>`
   A `ghg check` that errors on syntax, or runs with no command, is **not** a pre-flight.

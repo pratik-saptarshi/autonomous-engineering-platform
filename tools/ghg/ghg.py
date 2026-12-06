@@ -30,6 +30,7 @@ import argparse
 import json
 import os
 import random
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -108,9 +109,102 @@ def _ensure_state_dir(path):
               file=sys.stderr)
 
 
+def _self_binary_paths():
+    """Normalized paths that identify this ghg install (self-exec guard)."""
+    paths = set()
+    here = Path(__file__).resolve()
+    for cand in (here, here.parent / "bin" / "ghg", here.parent / "bin" / "ghg.cmd"):
+        try:
+            paths.add(os.path.normcase(os.path.realpath(str(cand))))
+        except OSError:
+            paths.add(os.path.normcase(os.path.normpath(str(cand))))
+    argv0 = sys.argv[0] if sys.argv else ""
+    if argv0:
+        try:
+            paths.add(os.path.normcase(os.path.realpath(argv0)))
+        except OSError:
+            pass
+    return paths
+
+
+def _is_self_binary(candidate):
+    """True when candidate resolves to this ghg install."""
+    if not candidate:
+        return False
+    name = os.path.basename(str(candidate)).lower()
+    if name in ("ghg", "ghg.py", "ghg.cmd"):
+        # Only treat as self if it resolves to our own install paths.
+        try:
+            resolved = os.path.normcase(os.path.realpath(str(candidate)))
+        except OSError:
+            resolved = os.path.normcase(os.path.normpath(str(candidate)))
+        return resolved in _self_binary_paths()
+    try:
+        resolved = os.path.normcase(os.path.realpath(str(candidate)))
+    except OSError:
+        return False
+    return resolved in _self_binary_paths()
+
+
+def _gh_fallback_candidates():
+    """Platform fallback candidates for the real gh binary."""
+    if os.name == "nt":
+        candidates = []
+        for env_name, suffix in (
+            ("ProgramFiles", r"GitHub CLI\gh.exe"),
+            ("ProgramFiles(x86)", r"GitHub CLI\gh.exe"),
+            ("LOCALAPPDATA", r"Programs\GitHub CLI\gh.exe"),
+        ):
+            base = os.environ.get(env_name)
+            if base:
+                candidates.append(os.path.join(base, suffix))
+        userprofile = os.environ.get("USERPROFILE")
+        if userprofile:
+            candidates.append(os.path.join(userprofile, "scoop", "shims", "gh.exe"))
+        choco = os.environ.get("ChocolateyInstall")
+        if choco:
+            candidates.append(os.path.join(choco, "bin", "gh.exe"))
+        return candidates
+    if sys.platform == "darwin":
+        return ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh"]
+    return ["/usr/bin/gh", "/usr/local/bin/gh", "/home/linuxbrew/.linuxbrew/bin/gh"]
+
+
+def _recursion_depth(env=None):
+    source = os.environ if env is None else env
+    try:
+        return int(source.get("_GHG_EXEC_DEPTH", "0") or "0")
+    except (TypeError, ValueError):
+        return 0
+
+
 def real_gh():
-    """The one seam through which every real `gh` call resolves."""
-    return os.environ.get("GHG_REAL_GH") or "/usr/bin/gh"
+    """The one seam through which every real `gh` call resolves.
+
+    Precedence: explicit $GHG_REAL_GH (even if unusual) > first non-self
+    `gh` on PATH > platform fallbacks > platform default name.
+    """
+    override = os.environ.get("GHG_REAL_GH")
+    if override:
+        return override
+    path_env = os.environ.get("PATH", "")
+    names = ["gh.exe", "gh.cmd", "gh.bat", "gh"] if os.name == "nt" else ["gh"]
+    for entry in path_env.split(os.pathsep):
+        if not entry:
+            # Skip empty PATH entries (cwd) to avoid accidental cwd execution.
+            continue
+        for name in names:
+            cand = os.path.join(entry, name)
+            if os.path.isfile(cand) and os.access(cand, os.X_OK) and not _is_self_binary(cand):
+                return cand
+        # Also allow shutil.which on this single entry for PATHEXT semantics.
+        found = shutil.which("gh", path=entry)
+        if found and not _is_self_binary(found):
+            return found
+    for cand in _gh_fallback_candidates():
+        if os.path.isfile(cand) and os.access(cand, os.X_OK) and not _is_self_binary(cand):
+            return cand
+    return "gh.exe" if os.name == "nt" else "gh"
 
 
 def interval_floor():
@@ -130,7 +224,7 @@ def resolve_actor(explicit=None):
     try:
         top = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, timeout=5)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
         if top.returncode == 0 and top.stdout.strip():
             return os.path.basename(top.stdout.strip())
     except (OSError, subprocess.TimeoutExpired):
@@ -146,13 +240,22 @@ def _exec_real_gh(argv, capture, timeout):
     A subprocess timeout is exit 124 (an inconclusive call), a missing
     binary 127 — both finalize as `error`, never as success.
     """
+    target = real_gh()
+    depth = _recursion_depth()
+    if _is_self_binary(target) or depth >= 4:
+        print("ghg: refusing self-exec loop (%s)" % target, file=sys.stderr)
+        return 127, "" if capture else None
+    env = os.environ.copy()
+    env["_GHG_EXEC_DEPTH"] = str(depth + 1)
     try:
         if capture:
             proc = subprocess.run(
-                [real_gh()] + list(argv),
-                capture_output=True, text=True, timeout=timeout)
+                [target] + list(argv),
+                capture_output=True, text=True,
+                encoding="utf-8", errors="replace",
+                timeout=timeout, env=env)
             return proc.returncode, proc.stdout
-        proc = subprocess.run([real_gh()] + list(argv), timeout=timeout)
+        proc = subprocess.run([target] + list(argv), timeout=timeout, env=env)
         return proc.returncode, None
     except subprocess.TimeoutExpired:
         return 124, "" if capture else None
@@ -169,7 +272,7 @@ def _fallback_log(line):
         # history, and the directory may be shared (e.g. the working
         # directory), where its mode is not ours to tighten.
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        with os.fdopen(fd, "a") as fh:
+        with os.fdopen(fd, "a", encoding="utf-8", errors="backslashreplace") as fh:
             fh.write("%d %s\n" % (int(time.time()), line))
         os.chmod(path, 0o600)
     except OSError:
@@ -1006,10 +1109,18 @@ class Ledger:
     # -- snapshot ---------------------------------------------------------
 
     def _fetch_rate_limit(self, timeout=15):
+        target = real_gh()
+        depth = _recursion_depth()
+        if _is_self_binary(target) or depth >= 4:
+            return None
+        env = os.environ.copy()
+        env["_GHG_EXEC_DEPTH"] = str(depth + 1)
         try:
             proc = subprocess.run(
-                [real_gh(), "api", "rate_limit"],
-                capture_output=True, text=True, timeout=timeout)
+                [target, "api", "rate_limit"],
+                capture_output=True, text=True,
+                encoding="utf-8", errors="replace",
+                timeout=timeout, env=env)
         except (OSError, subprocess.TimeoutExpired):
             return None
         if proc.returncode != 0:
@@ -1531,9 +1642,9 @@ def _append_drift_history(data, now):
     try:
         directory = state_dir()
         _ensure_state_dir(directory)
-        with open(directory / "drift.jsonl", "a") as fh:
+        with open(directory / "drift.jsonl", "a", encoding="utf-8") as fh:
             for entry in entries:
-                fh.write(json.dumps(entry) + "\n")
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     except OSError:
         pass
 

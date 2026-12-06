@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -758,7 +759,8 @@ class ShimStateDirTests(unittest.TestCase):
             os.chmod(cwd, 0o755)
             env = dict(os.environ)
             env["GHG_STATE_DIR"] = "."
-            env["GHG_REAL_GH"] = "/bin/true"
+            # portable no-op binary: /bin/true is Linux-only
+            env["GHG_REAL_GH"] = shutil.which("true") or sys.executable
             r = subprocess.run(
                 [str(GHG_DIR / "bin" / "ghg"), "--help"],
                 cwd=cwd, env=env, capture_output=True, text=True)
