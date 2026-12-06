@@ -14,7 +14,7 @@ with the date). Nothing here is inferred from documentation alone.
 
 | Constraint | Effect | Sanctioned workaround |
 | --- | --- | --- |
-| All egress passes a filtering proxy; `cdn.pyke.io` is refused | `ort-sys` cannot download its prebuilt ONNX Runtime | Build against a local, hash-verified archive via `ORT_LIB_LOCATION` (§6) |
+| Egress passes a filtering proxy (with `NO_PROXY` bypasses, §7); `cdn.pyke.io` is refused | `ort-sys` cannot download its prebuilt ONNX Runtime | Build against a local, hash-verified archive via `ORT_LIB_LOCATION` (§6) |
 | `/usr/bin/git` is a sandbox wrapper that forces `core.hooksPath=/dev/null` | Git hooks cannot exist or run; hook-dependent tests fail locally, pass in CI | Treat local hook-test failures as environmental; a `git.real` shim flips most of them (§2) |
 | ~8 GB RAM, shared and contended | Concurrent Rust builds get OOM-killed | One build at a time; sequential gate steps; `CARGO_BUILD_JOBS=1` for gate runs (§3) |
 | `/tmp` is a 512 MB tmpfs | Test suites can fill it and fail spuriously | `TMPDIR=/var/tmp` for full-suite gates; never store gate logs in `/tmp` (§4) |
@@ -25,10 +25,13 @@ with the date). Nothing here is inferred from documentation alone.
 
 ## 1. Egress proxy
 
-**Verified 2026-12-05.** All outbound traffic from this VM routes through a
+**Verified 2026-12-05.** Outbound traffic from this VM routes through a
 filtering egress proxy (`hatch-egress-proxy`, port 3128), injected into every
 process via the standard `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` environment
-variables. There is no direct route out.
+variables — except destinations on the `NO_PROXY` bypass list, which are
+addressed directly. The blocked destinations in §7 are bypass-listed
+deliberately: their traffic takes the direct path and is dropped at the
+firewall. There is no other direct route out.
 
 General web access works through it — on 2026-12-05, `github.com`,
 `huggingface.co`, and `pypi.org` all returned HTTP 200. One host is refused by
@@ -119,8 +122,10 @@ which directories consume the most. The recurring pressure source is Rust
 The Rust `ort` crate's native library, ONNX Runtime, has the most fragile
 supply chain on this host. All of the following is **verified** unless marked.
 
-- **One source only.** `ort-sys` (2.0.0-rc.15) downloads its prebuilt binaries
-  exclusively from `cdn.pyke.io`; its build source names no mirror or fallback
+- **One source only.** `ort-sys` (2.0.0-rc.15 — the version locked by the
+  upstream-based dependency-upgrade workspace where this route was proven)
+  downloads its prebuilt binaries exclusively from `cdn.pyke.io`; its build
+  source names no mirror or fallback
   host, and the `pykeio/ort` GitHub releases carry no binary assets at all.
   Combined with §1, the default build path cannot work here.
 - **Sanctioned local route (primary).** Build against a local copy of the
@@ -129,9 +134,12 @@ supply chain on this host. All of the following is **verified** unless marked.
   `02aac0d3b4927026292088986d7a377c657c88761b1c068be217a67b35447678`
   (hash-verified repeatedly, most recently 2026-12-05). The archive is a raw
   LZMA2 stream, not a container file: it decodes with
-  `xz --format=raw --lzma2=dict=64MiB` (the dictionary size comes from
-  `ort-sys`'s own `Lzma2Reader`; standard decoders failing on this file are a
-  format mismatch, not corruption). Point `ORT_LIB_LOCATION` at the extracted
+  `xz --format=raw --lzma2=dict=64MiB -dc onnxruntime-ms1.31.0-x86_64-unknown-linux-gnu.tar.lzma2 | tar -x -C ort-ms1.31.0/`
+  — decompression (`-d`) and stdout (`-c`) are both required; without them
+  `xz` defaults to compression and, for the raw format, errors out (the
+  dictionary size comes from `ort-sys`'s own `Lzma2Reader`; standard
+  decoders failing on this file are a format mismatch, not corruption).
+  Point `ORT_LIB_LOCATION` at the extracted
   tree and `ort-sys` statically links `libonnxruntime.a` without touching the
   network — proven end-to-end 2026-12-05 (proof build in ~11 s, zero CDN
   contact in the log).
@@ -149,6 +157,11 @@ supply chain on this host. All of the following is **verified** unless marked.
   registries (PyPI, NuGet) are unaffected and are the live Microsoft channels.
 - The runtime archives and the embedding-model cache are backed up off-host
   with recorded hashes, so a VM replacement (§9) does not lose them.
+- **Scope.** This section describes the rc.15 / ONNX Runtime 1.31.0 supply
+  chain. The fork's `develop` workspace still locks `ort-sys` 2.0.0-rc.13,
+  whose prebuilt archive is a different file (`ms@1.28.0`); the archive and
+  hash above do not validate that build, which needs its own staged archive
+  (or the rc.15 upgrade) before the same workaround applies to it.
 
 ## 7. Blocked domains (standing policy)
 
@@ -161,10 +174,24 @@ three destinations are blocked by standing policy, in force since 2026-10-18:
   dynamic ONNX Runtime 1.31.1 library used by an evaluation harness (added
   2026-11-29; the production daemon's static build is clean)
 
-Enforcement is layered: a `NO_PROXY` bypass in the shell and system
-environment, plus `iptables` DROP rules on the destinations' addresses. The
-firewall rules do not persist across a VM replacement and are re-applied from
-`~/workspace/bin/apply-domain-blocks.sh`. Independently, any process that loads
+Enforcement is layered: a `NO_PROXY` bypass in the shell environment, plus
+`iptables` DROP rules on the destinations' addresses. The DROP rules cover
+the listed hostnames only: on this host every hostname resolves to its own
+synthetic address, so a subdomain of `dolthub.com` or
+`gastownhall-eventsapi.com` resolves to a different address and is **not**
+covered unless it is listed explicitly — which is why
+`mobile.events.data.microsoft.com` appears as its own entry rather than
+under a wildcard. The firewall rules do not persist across a VM replacement.
+They are re-applied from the deployed copy at
+`~/workspace/bin/apply-domain-blocks.sh`, which DROPs all three destinations
+(its addresses are those recorded in the standing record: the dolthub and
+gastownhall addresses from 2026-10-18, and the Microsoft host's address added
+on 2026-11-29). The tracked copy in this repository,
+`scripts/apply-domain-blocks.sh`, is a different, hardened script that
+resolves addresses at apply time, but its default domain list covers only
+`dolthub.com` and `gastownhall-eventsapi.com` — restoring the Microsoft
+telemetry block with it requires `AEP_BLOCK_DOMAINS` to include
+`mobile.events.data.microsoft.com`. Independently, any process that loads
 the dynamic ONNX Runtime library runs with `ORT_DISABLE_TELEMETRY=1` — the
 library's own kill switch — set in its environment.
 
