@@ -39,13 +39,29 @@ pollers for a run.
 
 Entry point: `tools/ghg/bin/ghg` (POSIX sh; also works under Git
 Bash) in this repository. On native Windows `cmd.exe`/PowerShell use
-`tools/ghg/bin/ghg.cmd`. After this branch merges, the stable fleet
-entry point is a `~/go/bin/ghg` symlink (or `~/.local/bin/ghg`
-symlink, if that is on `PATH`) to the AEP main checkout's
-`tools/ghg/bin/ghg`, created as a merge-time operator step (a
-symlink into a transient worktree would silently rot, so it is
-deliberately not created before the merge). Verify with
-`command -v ghg` (POSIX) or `where ghg` (Windows).
+`tools/ghg/bin/ghg.cmd`.
+
+### Standard install
+
+The standard install is a **symlink from a PATH directory to the
+shim**, created from the checkout that should own it:
+
+```sh
+tools/ghg/install.sh            # first of ~/.local/bin, ~/go/bin on PATH
+tools/ghg/install.sh --check    # verify an existing install
+```
+
+`install.sh` resolves the repository from its own path, so run it from
+the main checkout (a symlink into a transient worktree rots when the
+worktree is removed). It refuses to replace a regular file — a wrapper
+script drifts: one that pins `GHG_REAL_GH` hides whether the shim's own
+discovery works — and `--force` keeps a timestamped `.bak` beside the
+link. `--bin-dir DIR` overrides the destination.
+
+Do not hand-write a wrapper. If `ghg` is missing, the link is the whole
+install: `ln -s /path/to/aep/tools/ghg/bin/ghg ~/.local/bin/ghg`.
+Verify with `ghg --help`, `command -v ghg` (POSIX) or `where ghg`
+(Windows). On native Windows, add `tools\ghg\bin` to `PATH` instead.
 
 State resolves from `$GHG_STATE_DIR` (default
 `~/workspace/ghg-state/`, or `%USERPROFILE%\workspace\ghg-state` on
