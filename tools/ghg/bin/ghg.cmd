@@ -7,9 +7,11 @@ rem reproduce the POSIX shim's argv redaction faithfully, so the
 rem fallback trace records the verb only -- never argv.
 
 if not defined _GHG_SHIM_DEPTH set "_GHG_SHIM_DEPTH=0"
-set /a _GHG_NEXT_DEPTH=%_GHG_SHIM_DEPTH%+1 >nul 2>nul
-if %_GHG_SHIM_DEPTH% GEQ 4 (
-  echo ghg: refusing self-exec loop ^(depth %_GHG_SHIM_DEPTH%^)>&2
+set /a _GHG_DEPTH_NUM=%_GHG_SHIM_DEPTH%+0 >nul 2>nul
+if not defined _GHG_DEPTH_NUM set "_GHG_DEPTH_NUM=0"
+set /a _GHG_NEXT_DEPTH=%_GHG_DEPTH_NUM%+1 >nul 2>nul
+if %_GHG_DEPTH_NUM% GEQ 4 (
+  echo ghg: refusing self-exec loop ^(depth %_GHG_DEPTH_NUM%^)>&2
   exit /b 127
 )
 set "_GHG_SHIM_DEPTH=%_GHG_NEXT_DEPTH%"
@@ -62,7 +64,7 @@ set "_PROBE=%ERRORLEVEL%"
 exit /b 0
 
 :run_py
-%PY_BIN% %PY_ARGS% "%GHG_PY%" %*
+"%PY_BIN%" %PY_ARGS% "%GHG_PY%" %*
 exit /b %ERRORLEVEL%
 
 :fallback
@@ -89,10 +91,16 @@ set "RUN_ARGS="
 shift
 :fallback_run_strip
 if "%~1"=="" goto :fallback_run_exec
-if "%~1"=="--" goto :fallback_run_exec
-set "RUN_ARGS=%RUN_ARGS% "%~1""
+if "%~1"=="--" goto :fallback_run_payload
 shift
 goto :fallback_run_strip
+:fallback_run_payload
+shift
+:fallback_run_args
+if "%~1"=="" goto :fallback_run_exec
+set "RUN_ARGS=%RUN_ARGS% "%~1""
+shift
+goto :fallback_run_args
 :fallback_run_exec
 "%REAL_GH%" %RUN_ARGS%
 exit /b %ERRORLEVEL%

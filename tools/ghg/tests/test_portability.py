@@ -43,6 +43,7 @@ class SelfBinaryGuard(unittest.TestCase):
     def test_ghg_py_is_self(self):
         self.assertTrue(ghg._is_self_binary(str(GHG_PY)))
 
+    @unittest.skipIf(IS_WINDOWS, "POSIX symlink semantics")
     def test_symlink_to_shim_is_self(self):
         with tempfile.TemporaryDirectory() as tmp:
             link = Path(tmp) / "ghg"
@@ -60,10 +61,13 @@ class RealGhDiscovery(unittest.TestCase):
         with mock.patch.dict(os.environ, {"GHG_REAL_GH": "/custom/gh"}):
             self.assertEqual(ghg.real_gh(), "/custom/gh")
 
+    @unittest.skipIf(IS_WINDOWS, "POSIX stub names; Windows uses gh.exe")
     def test_empty_override_falls_through_to_discovery(self):
-        with mock.patch.dict(os.environ, {"GHG_REAL_GH": ""}):
-            resolved = ghg.real_gh()
-        self.assertNotEqual(resolved, "")
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = write_exec(Path(tmp) / "gh")
+            env = {"GHG_REAL_GH": "", "PATH": tmp}
+            with mock.patch.dict(os.environ, env):
+                self.assertEqual(ghg.real_gh(), str(gh))
 
     @unittest.skipIf(IS_WINDOWS, "POSIX stub names; Windows uses gh.exe")
     def test_discovers_gh_outside_usr_bin(self):
@@ -96,6 +100,9 @@ class RecursionDepth(unittest.TestCase):
     def test_explicit_depth_is_read(self):
         self.assertEqual(ghg._recursion_depth({"_GHG_EXEC_DEPTH": "2"}), 2)
 
+    def test_negative_depth_is_clamped(self):
+        self.assertEqual(ghg._recursion_depth({"_GHG_EXEC_DEPTH": "-3"}), 0)
+
     def test_exec_refuses_at_cap_without_spawning(self):
         env = {"GHG_REAL_GH": "/bin/true", "_GHG_EXEC_DEPTH": "4"}
         with mock.patch.dict(os.environ, env):
@@ -114,6 +121,7 @@ class RecursionDepth(unittest.TestCase):
 
 
 class PlatformFallbacks(unittest.TestCase):
+    @unittest.skipIf(IS_WINDOWS, "os.name branches before sys.platform")
     def test_darwin_candidates_include_homebrew(self):
         with mock.patch.object(ghg.sys, "platform", "darwin"):
             candidates = ghg._gh_fallback_candidates()

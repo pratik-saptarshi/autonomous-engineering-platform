@@ -131,14 +131,6 @@ def _is_self_binary(candidate):
     """True when candidate resolves to this ghg install."""
     if not candidate:
         return False
-    name = os.path.basename(str(candidate)).lower()
-    if name in ("ghg", "ghg.py", "ghg.cmd"):
-        # Only treat as self if it resolves to our own install paths.
-        try:
-            resolved = os.path.normcase(os.path.realpath(str(candidate)))
-        except OSError:
-            resolved = os.path.normcase(os.path.normpath(str(candidate)))
-        return resolved in _self_binary_paths()
     try:
         resolved = os.path.normcase(os.path.realpath(str(candidate)))
     except OSError:
@@ -186,6 +178,12 @@ def real_gh():
     """
     override = os.environ.get("GHG_REAL_GH")
     if override:
+        if os.path.dirname(override) == "":
+            # A bare name resolves against the cwd, not PATH, so resolve
+            # it first; a self hit is then refused by the exec guard.
+            found = shutil.which(override)
+            if found:
+                return found
         return override
     path_env = os.environ.get("PATH", "")
     names = ["gh.exe", "gh.cmd", "gh.bat", "gh"] if os.name == "nt" else ["gh"]

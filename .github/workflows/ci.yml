@@ -70,9 +70,9 @@ jobs:
         # installed here) opentelemetry packages are absent, so the floor
         # is on tests actually EXECUTED (ran - skipped): other tests going
         # quiet cannot hide behind that allowance. Raise `expected` when
-        # tests are added (160 run, 14 skipped today).
+        # tests are added (161 run, 14 skipped today).
         run: |
-          expected=146
+          expected=147
           out=$(python3 -m unittest discover -s tools/ghg/tests -v 2>&1) || { printf '%s\n' "$out"; echo "ERROR: ghg suite failed"; exit 1; }
           printf '%s\n' "$out"
           ran=$(printf '%s\n' "$out" | sed -n 's/^Ran \([0-9][0-9]*\) tests\{0,1\} in .*/\1/p' | tail -n 1)
@@ -181,10 +181,12 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            floor: 146
+            floor: 147
+            python: python3
             blocking: true
           - os: windows-latest
             floor: 120
+            python: python
             blocking: false
     continue-on-error: ${{ !matrix.blocking }}
     defaults:
@@ -197,7 +199,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run ghg platform evals
-        run: python tools/ghg/tests/platform_evals.py --floor ${{ matrix.floor }} --label "${{ matrix.os }}" --report "ghg-evals-${{ matrix.os }}.json"
+        run: ${{ matrix.python }} tools/ghg/tests/platform_evals.py --floor ${{ matrix.floor }} --label "${{ matrix.os }}" --report "ghg-evals-${{ matrix.os }}.json"
       - name: Show eval report
         if: always()
         run: cat "ghg-evals-${{ matrix.os }}.json"

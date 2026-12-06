@@ -40,9 +40,11 @@ def write_stub(directory, source, name="stub-gh"):
     script = directory / (name + ".py")
     script.write_text(source)
     launcher = directory / (name + ".cmd")
-    launcher.write_text(
-        "@echo off\r\n"
-        '"%s" "%%~dp0%s" %%*\r\n' % (sys.executable, script.name))
+    # write_bytes: text mode would translate the \n again on Windows
+    launcher.write_bytes(
+        ("@echo off\r\n"
+         '"%s" "%%~dp0%s" %%*\r\n'
+         % (sys.executable, script.name)).encode("utf-8"))
     return launcher
 
 

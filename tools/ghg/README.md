@@ -299,7 +299,7 @@ any output. The orchestration dry-run carries the same pattern
 ```sh
 cd tools/ghg && python3 -m unittest discover -s tests -v
 # platform evals: named cases, JSON report, executed-count floor
-python3 tools/ghg/tests/platform_evals.py --floor 146 --label local
+python3 tools/ghg/tests/platform_evals.py --floor 147 --label local
 ```
 
 Stdlib `unittest` against fixture state dirs and counting stub

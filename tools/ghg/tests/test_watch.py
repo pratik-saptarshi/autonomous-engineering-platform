@@ -165,7 +165,9 @@ class WatchTestCase(unittest.TestCase):
         self.stub_py.write_text(STUB_GH)
         self.stub = self.root / ("stub-gh.cmd" if os.name == "nt" else "stub-gh")
         if os.name == "nt":
-            self.stub.write_text('@echo off\r\n"' + sys.executable + '" "%~dp0stub-gh.py" %*\r\n')
+            self.stub.write_bytes(
+                ('@echo off\r\n"' + sys.executable
+                 + '" "%~dp0stub-gh.py" %*\r\n').encode("utf-8"))
         else:
             self.stub.write_text(STUB_GH)
             self.stub.chmod(0o755)
