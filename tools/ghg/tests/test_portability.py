@@ -81,6 +81,27 @@ class RealGhDiscovery(unittest.TestCase):
             with mock.patch.dict(os.environ, env):
                 self.assertEqual(ghg.real_gh(), str(gh))
 
+    def test_relative_path_entry_resolves_to_absolute(self):
+        # A relative PATH entry must not leave the exec to resolve
+        # against whatever working directory the child inherits.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bindir = root / "bin"
+            bindir.mkdir()
+            name = "gh.exe" if IS_WINDOWS else "gh"
+            gh = write_exec(bindir / name)
+            cwd = os.getcwd()
+            os.chdir(root)
+            try:
+                env = {"GHG_REAL_GH": "", "PATH": "bin"}
+                with mock.patch.dict(os.environ, env):
+                    resolved = ghg.real_gh()
+            finally:
+                os.chdir(cwd)
+            self.assertTrue(os.path.isabs(resolved), resolved)
+            self.assertEqual(os.path.realpath(resolved),
+                             os.path.realpath(str(gh)))
+
     @unittest.skipIf(IS_WINDOWS, "POSIX symlink semantics")
     def test_skips_self_symlink_on_path(self):
         with tempfile.TemporaryDirectory() as tmp:

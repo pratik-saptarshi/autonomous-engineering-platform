@@ -186,19 +186,31 @@ def real_gh():
                 return found
         return override
     path_env = os.environ.get("PATH", "")
-    names = ["gh.exe", "gh.cmd", "gh.bat", "gh"] if os.name == "nt" else ["gh"]
+    if os.name == "nt":
+        extensions = [""]
+        for ext in os.environ.get("PATHEXT", "").split(os.pathsep):
+            ext = ext.strip()
+            if ext and ext.lower() not in ("", ".exe"):
+                extensions.append(ext)
+        # .exe first, then any other PATHEXT entry, then the bare name.
+        names = ["gh.exe"] + ["gh" + e for e in extensions if e] + ["gh"]
+    else:
+        names = ["gh"]
     for entry in path_env.split(os.pathsep):
         if not entry:
             # Skip empty PATH entries (cwd) to avoid accidental cwd execution.
             continue
         for name in names:
             cand = os.path.join(entry, name)
-            if os.path.isfile(cand) and os.access(cand, os.X_OK) and not _is_self_binary(cand):
-                return cand
-        # Also allow shutil.which on this single entry for PATHEXT semantics.
-        found = shutil.which("gh", path=entry)
-        if found and not _is_self_binary(found):
-            return found
+            if not (os.path.isfile(cand) and os.access(cand, os.X_OK)):
+                continue
+            if _is_self_binary(cand):
+                continue
+            # Return an absolute path: a relative PATH entry must not
+            # leave the exec resolving against a later working directory,
+            # and shutil.which() is not consulted (on Windows it can
+            # prepend the current directory).
+            return os.path.abspath(cand)
     for cand in _gh_fallback_candidates():
         if os.path.isfile(cand) and os.access(cand, os.X_OK) and not _is_self_binary(cand):
             return cand
