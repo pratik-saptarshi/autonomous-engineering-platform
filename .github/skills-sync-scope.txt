@@ -76,6 +76,7 @@ grilling
 handoff
 hate
 humanizer
+live-canonical-drift-census
 live-store-capture
 lockfile-repair-by-regeneration
 macrothink
@@ -122,6 +123,7 @@ requesting-code-review
 research
 retro
 reverse_engineering
+review-comment-validation
 roundtable_review
 rust-pre-pr-gate
 scrubbing-public-tree

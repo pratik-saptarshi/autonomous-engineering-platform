@@ -14,8 +14,9 @@ like any recurring job. Nothing in the ghg build creates it.
 ## Command
 
 Run, in order, from the AEP platform repository checkout (entry
-point `tools/ghg/bin/ghg`; runtime state resolves from
-`$GHG_STATE_DIR`, default `~/workspace/ghg-state/`):
+point `tools/ghg/bin/ghg` on POSIX/Git Bash, or `tools/ghg/bin/ghg.cmd`
+on native Windows; runtime state resolves from `$GHG_STATE_DIR`,
+default `~/workspace/ghg-state/`):
 
 ```sh
 tools/ghg/bin/ghg status --json

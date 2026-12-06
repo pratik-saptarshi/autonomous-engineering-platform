@@ -55,6 +55,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | governed-exception | Authored locally | MIT | Govern an exception to a finding with no fix route: cohort-aligned review_by date, multi-limb exit condition, renewal evidentiary bar, blast-radius hunt |
 | grilling | pratik-saptarshi/skills | MIT | |
 | hate | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
+| live-canonical-drift-census | Authored locally | MIT | Census drift between a live working copy and its canonical repo copy; classify by direction before copying |
 | lockfile-repair-by-regeneration | Authored locally | MIT | Repair a diverged Cargo.lock by regeneration from main's lock plus targeted precise updates only, proven against a written allowlist |
 | live-store-capture | Authored locally | MIT | Capture a live production store without mutating it: guard-hash before and after, work from a backup copy under a scratch HOME, reconcile to the expected count |
 | macrothink | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
@@ -93,6 +94,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | requesting-review | pratik-saptarshi/superpowers | MIT | |
 | research | pratik-saptarshi/skills | MIT | |
 | reverse_engineering | pratik-saptarshi/rea | MIT | |
+| review-comment-validation | Authored locally | MIT | Validate automated review comments red-first; counter-evidence for non-reproducing findings, never patches |
 | roundtable_review | pratik-saptarshi/opencode-rountable-review | MIT | |
 | rust-pre-pr-gate | Authored locally | MIT | Standing pre-PR gate for Rust repos: fmt, clippy, deny, audit, Windows-target check |
 | scrubbing-public-tree | Authored locally | MIT | Pre-publish hygiene for agent-built trees: relocate process docs, scrub machine paths and identities |
