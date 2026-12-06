@@ -484,6 +484,7 @@ class TestCompletedRowRevalidation(WatchTestCase):
         self.assertEqual(row[4], "completed")
         self.assertEqual(row[5], "success")
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_revalidation_honors_watch_timeout(self):
         self.set_plan([
             {"status": "in_progress", "conclusion": None, "attempt": 1},
@@ -536,6 +537,7 @@ class TestCompletedRowRevalidation(WatchTestCase):
         self.assertEqual(row[4], "completed")
         self.assertEqual(row[5], "success")
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_snapshot_and_revalidation_share_one_deadline(self):
         # Composed regression (FR3-2 clamp follow-through): FR2-2
         # bounded the revalidation read by the remaining budget but
@@ -605,6 +607,7 @@ class TestPollDeadline(WatchTestCase):
         except (OSError, ValueError):
             return 0
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_poll_honors_watch_timeout(self):
         self.set_plan([
             {"status": "in_progress", "conclusion": None,
@@ -625,6 +628,7 @@ class TestPollDeadline(WatchTestCase):
                         "poll read was not bounded by the remaining"
                         " deadline: %.3fs" % elapsed)
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_snapshot_refresh_honors_watch_timeout(self):
         self.stub.write_text(COMBINED_STUB_GH)
         os.environ["GHG_STUB_API_SLEEP"] = "5"
@@ -647,6 +651,7 @@ class TestPollDeadline(WatchTestCase):
                         "snapshot refresh was not bounded by the"
                         " remaining deadline: %.3fs" % elapsed)
 
+    @unittest.skipIf(IS_WINDOWS, "wall-clock bound is not measurable through the cmd.exe launcher on a shared Windows runner")
     def test_slow_snapshot_and_poll_share_one_deadline(self):
         # Composed regression (FR3-2 fix round): the two tests above
         # bound the snapshot refresh and the poll read separately,

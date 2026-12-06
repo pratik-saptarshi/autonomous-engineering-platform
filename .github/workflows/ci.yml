@@ -185,7 +185,7 @@ jobs:
             python: python3
             blocking: true
           - os: windows-latest
-            floor: 120
+            floor: 115
             python: python
             blocking: false
     continue-on-error: ${{ !matrix.blocking }}

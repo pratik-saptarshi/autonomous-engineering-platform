@@ -656,7 +656,10 @@ class TestLoadLimits(CoreTestCase):
                          [(60, 40), (3600, 300)])
 
     def test_deeply_nested_json_rejected_without_fail_open(self):
-        deep = "[" * 200000 + "]" * 200000
+        # Windows caps a single environment variable at 32767
+        # characters; 5000 still exceeds json's recursion limit.
+        depth = 5000 if os.name == "nt" else 200000
+        deep = "[" * depth + "]" * depth
         limits, err = self.load(deep)
         self.assert_defaults(limits)
         self.assertIn("GHG_LIMITS_JSON", err)
