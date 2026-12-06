@@ -168,11 +168,11 @@ jobs:
   # fails when `executed` (ran - skipped) drops below a floor, so a
   # platform cannot go green by skipping the work.
   #
-  # macOS is blocking. Windows starts advisory (`blocking: false`)
-  # because the batch fallback has never run on a Windows host: the
-  # POSIX shim's argv redaction is deliberately not reproduced there,
-  # and the three behavioural tests pinned to it are skipped. Flip
-  # `blocking` to true after the first green run.
+  # Both legs are blocking. Windows was advisory (floor 115) until
+  # 24e755e4 produced the first green run -- 122 executed, 40 skipped,
+  # 0 failed -- which is the only evidence that the batch launcher
+  # behaves. Floor 120 leaves two cases of slack for runner-image
+  # drift while still failing if work is deleted or silently skipped.
   ghg-platform-evals:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -183,12 +183,9 @@ jobs:
           - os: macos-latest
             floor: 148
             python: python3
-            blocking: true
           - os: windows-latest
-            floor: 115
+            floor: 120
             python: python
-            blocking: false
-    continue-on-error: ${{ !matrix.blocking }}
     defaults:
       run:
         shell: bash
