@@ -1,6 +1,6 @@
 ---
 name: authorization-currency-check
-version: 1.0.1
+version: 1.1.0
 author: pratik-saptarshi
 description: >-
   Before executing any owner-authorized work — a remediation cycle, a push,
@@ -75,6 +75,25 @@ Has a flag tripped in this lane, and does the ruling on record actually cover wh
 ### Step 6 — Authorization Live
 
 Only if no branch above applies: the work has not been done, the finding has not been fixed, the target exists in the authorized form, any condition is literally met, and any flag that tripped is covered by the ruling that cleared it. Execute the authorization as given, and say in the execution report that the currency check ran and found it live.
+
+## Limb — Execution-Time Parallel-Hand Verification
+
+The steps above run when an authorization is received or taken up. This limb runs again **at the moment of execution** — before any merge, push, or landing step — because the owner and other lanes act in parallel, and a parallel hand can move the target after the currency check, minutes before the execution tap. An authorization given minutes earlier is not exempt: freshness is measured at execution time, not at authorization time.
+
+### Procedure
+
+1. **Re-verify the live head and diff identity.** Read the live head SHA first-hand and compare both the SHA and the diff (tree or patch identity) against the authorized pin — the head and diff the verdict, CI run, or ruling actually covered. A matching title, branch name, or commit message is not identity.
+2. **If head and diff match the pin:** proceed with the authorized step, and state in the execution report that the execution-time re-verification ran and matched.
+3. **If the head has moved, test for a parallel hand before treating it as drift.** A moved head may be the owner's own work — a merge taken in the GitHub UI, a merge-up pushed minutes before the merge tap — or another lane's. Establish who moved it and what the new head contains; do not assume either malice or equivalence.
+4. **Verify the parallel hand's work byte-for-byte against the verified pin.** Compare the parallel head's diff or tree against the CI-verified / judged pin, not against a summary of it.
+   - **Identical:** proceed with the remaining authorized work. Report the parallel hand honestly in the execution report — what the parallel hand did, at which head, and that its work was verified byte-identical to the pin before the lane proceeded. Do not claim the parallel work as the lane's own, and do not re-do it.
+   - **Different:** stop and surface the delta to the owner. Never duplicate the parallel work, override it, or silently absorb it into the authorized verdict — a verdict, CI result, or ruling that covered the pin does not cover a different diff, however close.
+- **Stop condition:** the parallel head cannot be compared byte-for-byte to the pin, or its provenance cannot be established. Unverifiable is not identical; stop and report what could not be compared.
+
+### Worked examples
+
+- **Positive — 2026-12-04, the fork merge queue.** The owner merged fork PR #72 himself in the GitHub UI and pushed fresh merge-ups onto #165, #167, and #58 minutes before the merge tap. The finish lane did not merge on the strength of the earlier pins: it re-verified the parallel heads at execution time, proved them byte-identical to their CI-verified pins, merged the rest of the queue, and reported the owner's parallel hand as his.
+- **Negative — AEP PR #219, the moved judged head (2026-11-26).** A remediation cycle completed Phases 1–5 with judge PASS at its judged chain (tip `b6724536`, based on `6b0c14b2`); before the Phase 6 push, the author lane moved the remote head to `f07baeb2` — a merge-up plus its own fix commit overlapping Clusters A and B territory. The executor's currency check caught the move at execution time and stopped before any push: the moved head is a different diff from the judged pin, so the judged verdict does not carry, and whether `f07baeb2` covers the cycle's eight findings was unverified. Correct disposition, as executed: stop and surface — the owner's options are to validate the author lane's head under the fix-validation protocol or to re-base and re-judge under a fresh authorization. Never push or merge on the completed cycle's verdict.
 
 ## Evidence Standard
 
