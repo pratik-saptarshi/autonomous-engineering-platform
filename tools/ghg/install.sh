@@ -8,7 +8,7 @@
 # works and breaks silently when the interpreter or paths change.
 #
 # Usage:
-#   tools/ghg/install.sh [--bin-dir DIR] [--force]
+#   tools/ghg/install.sh [--bin-dir DIR] [--force] [--allow-worktree]
 #   tools/ghg/install.sh --check [--bin-dir DIR]
 #   tools/ghg/install.sh --self-test
 set -eu
@@ -47,11 +47,30 @@ on_path() {
   return 1
 }
 
+# A link created from a linked worktree rots when that worktree is
+# removed, which is the failure this installer exists to prevent.
+in_linked_worktree() {
+  command -v git >/dev/null 2>&1 || return 1
+  _gd=$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null) || return 1
+  _common=$(git -C "$ROOT" rev-parse --git-common-dir 2>/dev/null) || return 1
+  case $_common in
+  /*) ;;
+  *) _common=$ROOT/$_common ;;
+  esac
+  # shellcheck disable=SC1007
+  _common=$(CDPATH= cd -- "$(dirname -- "$_common")" 2>/dev/null && pwd -P)/$(basename -- "$_common") || return 1
+  [ "$_gd" = "$_common" ] && return 1
+  return 0
+}
+
 default_bin_dir() {
   if [ -n "${GHG_BIN_DIR:-}" ]; then
     printf '%s\n' "$GHG_BIN_DIR"
     return 0
   fi
+  _home=${HOME:-}
+  [ -n "$_home" ] || die "HOME is not set; pass --bin-dir DIR"
+
   # Walk PATH in order: installing into an earlier directory than the
   # one being searched would let a stale ghg shadow the new link.
   _rest=${PATH:-}
@@ -67,35 +86,37 @@ default_bin_dir() {
       ;;
     esac
     case $_entry in
-    "$HOME/.local/bin" | "$HOME/go/bin")
+    "$_home/.local/bin" | "$_home/go/bin")
       printf '%s\n' "$_entry"
       return 0
       ;;
     esac
   done
-  printf '%s\n' "$HOME/.local/bin"
+  printf '%s\n' "$_home/.local/bin"
 }
 
 usage() {
-  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  # Every leading comment line, excluding the shebang; stop at code.
+  awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
 }
 
 self_test() {
   _tmp=$(mktemp -d "${TMPDIR:-/tmp}/ghg-install.XXXXXX")
   _bin=$_tmp/bin
-  trap 'rm -rf "$_tmp"' EXIT INT TERM
+  _wt=
+  trap 'if [ -n "$_wt" ]; then git -C "$ROOT" worktree remove --force "$_wt" >/dev/null 2>&1 || true; fi; rm -rf "$_tmp"' EXIT INT TERM
 
-  sh "$SELF" --bin-dir "$_bin" >/dev/null || die "self-test: install failed"
+  sh "$SELF" --allow-worktree --bin-dir "$_bin" >/dev/null || die "self-test: install failed"
   [ -L "$_bin/ghg" ] || die "self-test: no symlink created"
   sh "$SELF" --check --bin-dir "$_bin" >/dev/null || die "self-test: check failed"
-  sh "$SELF" --bin-dir "$_bin" >/dev/null || die "self-test: not idempotent"
+  sh "$SELF" --allow-worktree --bin-dir "$_bin" >/dev/null || die "self-test: not idempotent"
 
   rm "$_bin/ghg"
   printf 'stale wrapper\n' >"$_bin/ghg"
-  if sh "$SELF" --bin-dir "$_bin" >/dev/null 2>&1; then
+  if sh "$SELF" --allow-worktree --bin-dir "$_bin" >/dev/null 2>&1; then
     die "self-test: replaced a regular file without --force"
   fi
-  sh "$SELF" --bin-dir "$_bin" --force >/dev/null || die "self-test: --force failed"
+  sh "$SELF" --allow-worktree --bin-dir "$_bin" --force >/dev/null || die "self-test: --force failed"
   ls "$_bin"/ghg.bak.* >/dev/null 2>&1 || die "self-test: no backup kept"
   [ -L "$_bin/ghg" ] || die "self-test: --force did not install the symlink"
 
@@ -104,14 +125,45 @@ self_test() {
   _home=$_tmp/home
   mkdir -p "$_home/go/bin" "$_home/.local/bin"
   HOME=$_home PATH="$_home/go/bin:$_home/.local/bin:$PATH" \
-    sh "$SELF" >/dev/null || die "self-test: default-dir install failed"
+    sh "$SELF" --allow-worktree >/dev/null || die "self-test: default-dir install failed"
   [ -L "$_home/go/bin/ghg" ] || die "self-test: go/bin was first on PATH but not chosen"
   [ ! -e "$_home/.local/bin/ghg" ] || die "self-test: installed into a shadowed directory"
 
   rm -f "$_home/go/bin/ghg"
   HOME=$_home PATH="$_home/.local/bin:$_home/go/bin:$PATH" \
-    sh "$SELF" >/dev/null || die "self-test: second default-dir install failed"
+    sh "$SELF" --allow-worktree >/dev/null || die "self-test: second default-dir install failed"
   [ -L "$_home/.local/bin/ghg" ] || die "self-test: .local/bin was first on PATH but not chosen"
+
+  # The promise is a bare `ghg` on PATH, not an absolute link that
+  # works: resolve through PATH the way a caller will.
+  _out=$(HOME=$_home PATH="$_home/.local/bin:$PATH" ghg --help 2>&1) ||
+    die "self-test: bare ghg failed on PATH"
+  case $_out in
+  *"usage: ghg"*) ;;
+  *) die "self-test: bare ghg did not run the gate" ;;
+  esac
+
+  # Negative control: --check must reject a regular file, not just
+  # accept whatever resolves.
+  mkdir -p "$_tmp/other"
+  printf '#!/bin/sh\nexit 0\n' >"$_tmp/other/ghg"
+  chmod +x "$_tmp/other/ghg"
+  if sh "$SELF" --check --bin-dir "$_tmp/other" >/dev/null 2>&1; then
+    die "self-test: --check accepted a regular file"
+  fi
+
+  if command -v git >/dev/null 2>&1 && git -C "$ROOT" rev-parse --verify HEAD >/dev/null 2>&1; then
+    _wt=$_tmp/wt
+    git -C "$ROOT" worktree add --detach --quiet "$_wt" HEAD ||
+      die "self-test: cannot create a linked worktree"
+    if sh "$_wt/tools/ghg/install.sh" --bin-dir "$_tmp/wtbin" >/dev/null 2>&1; then
+      die "self-test: installed a link from a linked worktree"
+    fi
+    sh "$_wt/tools/ghg/install.sh" --bin-dir "$_tmp/wtbin" --allow-worktree >/dev/null ||
+      die "self-test: --allow-worktree failed"
+    git -C "$ROOT" worktree remove --force "$_wt" >/dev/null 2>&1 || true
+    _wt=
+  fi
 
   say "ghg-install self-test: OK"
   return 0
@@ -119,12 +171,14 @@ self_test() {
 
 MODE=install
 FORCE=0
+ALLOW_WORKTREE=0
 BIN_DIR=
 while [ $# -gt 0 ]; do
   case $1 in
   --check) MODE=check ;;
   --self-test) MODE=self-test ;;
   --force) FORCE=1 ;;
+  --allow-worktree) ALLOW_WORKTREE=1 ;;
   --bin-dir)
     [ $# -ge 2 ] || die "--bin-dir needs a directory"
     BIN_DIR=$2
@@ -155,6 +209,10 @@ if [ "$MODE" = self-test ]; then
   exit 0
 fi
 
+if [ "$MODE" != check ] && [ "$ALLOW_WORKTREE" -eq 0 ] && in_linked_worktree; then
+  die "$ROOT is a linked worktree: a link here rots when the worktree is removed. Run the main checkout's install.sh, or pass --allow-worktree"
+fi
+
 [ -n "$BIN_DIR" ] || BIN_DIR=$(default_bin_dir)
 LINK=$BIN_DIR/ghg
 
@@ -180,7 +238,7 @@ if [ -L "$LINK" ]; then
   fi
 elif [ -e "$LINK" ]; then
   [ "$FORCE" -eq 1 ] || die "$LINK exists and is not a symlink; move it aside or re-run with --force"
-  BACKUP=$LINK.bak.$(date +%Y%m%d%H%M%S)
+  BACKUP=$LINK.bak.$(date +%Y%m%d%H%M%S).$$
   mv "$LINK" "$BACKUP"
   say "backed up: $BACKUP"
   ln -s "$SHIM" "$LINK"
@@ -195,4 +253,3 @@ fi
 if ! on_path "$BIN_DIR"; then
   say "note: $BIN_DIR is not on PATH; add it before relying on a bare 'ghg'"
 fi
-say "on Windows use tools\\ghg\\bin\\ghg.cmd or add tools\\ghg\\bin to PATH"
