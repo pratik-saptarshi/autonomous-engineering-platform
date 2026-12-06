@@ -88,6 +88,7 @@ The steps above run when an authorization is received or taken up. This limb run
 4. **Verify the parallel hand's work byte-for-byte against the verified pin.** Compare the parallel head's diff or tree against the CI-verified / judged pin, not against a summary of it.
    - **Identical:** proceed with the remaining authorized work. Report the parallel hand honestly in the execution report — what the parallel hand did, at which head, and that its work was verified byte-identical to the pin before the lane proceeded. Do not claim the parallel work as the lane's own, and do not re-do it.
    - **Different:** stop and surface the delta to the owner. Never duplicate the parallel work, override it, or silently absorb it into the authorized verdict — a verdict, CI result, or ruling that covered the pin does not cover a different diff, however close.
+
 - **Stop condition:** the parallel head cannot be compared byte-for-byte to the pin, or its provenance cannot be established. Unverifiable is not identical; stop and report what could not be compared.
 
 ### Worked examples
