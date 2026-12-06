@@ -47,7 +47,7 @@ The standard install is a **symlink from a PATH directory to the
 shim**, created from the checkout that should own it:
 
 ```sh
-tools/ghg/install.sh            # ~/.local/bin, else ~/go/bin, on PATH
+tools/ghg/install.sh            # first of ~/.local/bin, ~/go/bin on PATH
 tools/ghg/install.sh --check    # verify an existing install
 ```
 

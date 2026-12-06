@@ -52,11 +52,26 @@ default_bin_dir() {
     printf '%s\n' "$GHG_BIN_DIR"
     return 0
   fi
-  for _d in "$HOME/.local/bin" "$HOME/go/bin"; do
-    if on_path "$_d"; then
-      printf '%s\n' "$_d"
+  # Walk PATH in order: installing into an earlier directory than the
+  # one being searched would let a stale ghg shadow the new link.
+  _rest=${PATH:-}
+  while [ -n "$_rest" ]; do
+    case $_rest in
+    *:*)
+      _entry=${_rest%%:*}
+      _rest=${_rest#*:}
+      ;;
+    *)
+      _entry=$_rest
+      _rest=
+      ;;
+    esac
+    case $_entry in
+    "$HOME/.local/bin" | "$HOME/go/bin")
+      printf '%s\n' "$_entry"
       return 0
-    fi
+      ;;
+    esac
   done
   printf '%s\n' "$HOME/.local/bin"
 }
@@ -83,6 +98,20 @@ self_test() {
   sh "$SELF" --bin-dir "$_bin" --force >/dev/null || die "self-test: --force failed"
   ls "$_bin"/ghg.bak.* >/dev/null 2>&1 || die "self-test: no backup kept"
   [ -L "$_bin/ghg" ] || die "self-test: --force did not install the symlink"
+
+  # The default directory is the first candidate on PATH, not a fixed
+  # preference: an earlier PATH entry would otherwise shadow the link.
+  _home=$_tmp/home
+  mkdir -p "$_home/go/bin" "$_home/.local/bin"
+  HOME=$_home PATH="$_home/go/bin:$_home/.local/bin:$PATH" \
+    sh "$SELF" >/dev/null || die "self-test: default-dir install failed"
+  [ -L "$_home/go/bin/ghg" ] || die "self-test: go/bin was first on PATH but not chosen"
+  [ ! -e "$_home/.local/bin/ghg" ] || die "self-test: installed into a shadowed directory"
+
+  rm -f "$_home/go/bin/ghg"
+  HOME=$_home PATH="$_home/.local/bin:$_home/go/bin:$PATH" \
+    sh "$SELF" >/dev/null || die "self-test: second default-dir install failed"
+  [ -L "$_home/.local/bin/ghg" ] || die "self-test: .local/bin was first on PATH but not chosen"
 
   say "ghg-install self-test: OK"
   return 0
