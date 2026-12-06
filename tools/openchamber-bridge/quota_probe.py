@@ -57,9 +57,15 @@ def main():
                 print(f"FREE-LIMIT (session {sid})" if "free-limit" in str(etype)
                       else f"ERROR {etype} (session {sid})")
                 return 3 if "free-limit" in str(etype) else 1
-            text = "".join((m.get("text") or "") + "".join(
-                p.get("text", "") for p in (m.get("parts") or []) if p.get("type") == "text")
-                for m in msgs)
+            # v2.4.x shape: assistant text lives in the message's
+            # `content` items, not top-level `text`/`parts` (the same
+            # shape dispatch.py's final_assistant_text reads). Reading
+            # the old fields always yields "", which scored a recovered
+            # pool as an ERROR (Codex P2 on PR #251).
+            text = "".join(
+                c.get("text", "")
+                for m in msgs if m.get("type") == "assistant"
+                for c in (m.get("content") or []) if c.get("type") == "text")
             if "SMOKE OK" in text:
                 print(f"PASS (session {sid})"); return 0
             print(f"ERROR unexpected reply (session {sid}): {text[:120]!r}"); return 1
