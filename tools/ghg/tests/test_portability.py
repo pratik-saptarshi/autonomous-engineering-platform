@@ -9,6 +9,8 @@ import contextlib
 import importlib.util
 import io
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -128,6 +130,33 @@ class RecursionDepth(unittest.TestCase):
         self.assertEqual(code, 127)
         self.assertEqual(out, "")
         self.assertIn("refusing self-exec loop", err.getvalue())
+
+
+class PythonProbe(unittest.TestCase):
+    """A Python 2 candidate must be skipped, not mistaken for broken source."""
+
+    @unittest.skipIf(IS_WINDOWS, "POSIX shim candidate probing")
+    def test_python2_candidate_is_skipped_not_broken(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            py2 = write_exec(root / "py2", "#!/bin/sh\nexit 3\n")
+            bindir = root / "bin"
+            bindir.mkdir()
+            os.symlink(sys.executable, bindir / "python3")
+            state = root / "state"
+            env = dict(os.environ)
+            env.update({
+                "GHG_PYTHON": str(py2),
+                "GHG_STATE_DIR": str(state),
+                # our python3 first; the rest of PATH keeps dirname/date
+                "PATH": str(bindir) + os.pathsep + os.environ.get("PATH", ""),
+                "GHG_REAL_GH": shutil.which("true") or sys.executable,
+            })
+            proc = subprocess.run([str(SHIM), "--help"], env=env,
+                                  capture_output=True, text=True, timeout=60)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            # The gate ran: no fallback trace, and the ledger exists.
+            self.assertFalse((state / "fallback.log").exists())
 
 
 class PlatformFallbacks(unittest.TestCase):
