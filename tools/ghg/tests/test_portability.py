@@ -1,0 +1,131 @@
+"""Portability seams: real-`gh` discovery and the self-exec guard.
+
+These pin the behaviour that replaced the hardcoded `/usr/bin/gh`, so
+a future refactor cannot silently reintroduce either the Linux-only
+path or an unbounded self-exec loop.
+"""
+
+import importlib.util
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from _stub_helper import IS_WINDOWS
+
+GHG_DIR = Path(__file__).resolve().parents[1]
+GHG_PY = GHG_DIR / "ghg.py"
+SHIM = GHG_DIR / "bin" / "ghg"
+
+
+def load_ghg_module():
+    spec = importlib.util.spec_from_file_location("ghg_portability", GHG_PY)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ghg = load_ghg_module()
+
+
+def write_exec(path, body="#!/bin/sh\nexit 0\n"):
+    path.write_text(body)
+    path.chmod(0o755)
+    return path
+
+
+class SelfBinaryGuard(unittest.TestCase):
+    def test_shim_path_is_self(self):
+        self.assertTrue(ghg._is_self_binary(str(SHIM)))
+
+    def test_ghg_py_is_self(self):
+        self.assertTrue(ghg._is_self_binary(str(GHG_PY)))
+
+    def test_symlink_to_shim_is_self(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            link = Path(tmp) / "ghg"
+            os.symlink(SHIM, link)
+            self.assertTrue(ghg._is_self_binary(str(link)))
+
+    def test_unrelated_gh_is_not_self(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = write_exec(Path(tmp) / "gh")
+            self.assertFalse(ghg._is_self_binary(str(gh)))
+
+
+class RealGhDiscovery(unittest.TestCase):
+    def test_explicit_override_wins(self):
+        with mock.patch.dict(os.environ, {"GHG_REAL_GH": "/custom/gh"}):
+            self.assertEqual(ghg.real_gh(), "/custom/gh")
+
+    def test_empty_override_falls_through_to_discovery(self):
+        with mock.patch.dict(os.environ, {"GHG_REAL_GH": ""}):
+            resolved = ghg.real_gh()
+        self.assertNotEqual(resolved, "")
+
+    @unittest.skipIf(IS_WINDOWS, "POSIX stub names; Windows uses gh.exe")
+    def test_discovers_gh_outside_usr_bin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = write_exec(Path(tmp) / "gh")
+            env = {"GHG_REAL_GH": "", "PATH": tmp}
+            with mock.patch.dict(os.environ, env):
+                self.assertEqual(ghg.real_gh(), str(gh))
+
+    @unittest.skipIf(IS_WINDOWS, "POSIX symlink semantics")
+    def test_skips_self_symlink_on_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp) / "first"
+            second = Path(tmp) / "second"
+            first.mkdir()
+            second.mkdir()
+            os.symlink(SHIM, first / "gh")
+            real = write_exec(second / "gh")
+            env = {"GHG_REAL_GH": "",
+                   "PATH": os.pathsep.join([str(first), str(second)])}
+            with mock.patch.dict(os.environ, env):
+                self.assertEqual(ghg.real_gh(), str(real))
+
+
+class RecursionDepth(unittest.TestCase):
+    def test_missing_and_garbage_default_to_zero(self):
+        self.assertEqual(ghg._recursion_depth({}), 0)
+        self.assertEqual(ghg._recursion_depth({"_GHG_EXEC_DEPTH": "nope"}), 0)
+
+    def test_explicit_depth_is_read(self):
+        self.assertEqual(ghg._recursion_depth({"_GHG_EXEC_DEPTH": "2"}), 2)
+
+    def test_exec_refuses_at_cap_without_spawning(self):
+        env = {"GHG_REAL_GH": "/bin/true", "_GHG_EXEC_DEPTH": "4"}
+        with mock.patch.dict(os.environ, env):
+            code, out = ghg._exec_real_gh(["api", "x"], capture=True,
+                                          timeout=5)
+        self.assertEqual(code, 127)
+        self.assertEqual(out, "")
+
+    def test_exec_refuses_self_target(self):
+        env = {"GHG_REAL_GH": str(SHIM), "_GHG_EXEC_DEPTH": "0"}
+        with mock.patch.dict(os.environ, env):
+            code, out = ghg._exec_real_gh(["api", "x"], capture=True,
+                                          timeout=5)
+        self.assertEqual(code, 127)
+        self.assertEqual(out, "")
+
+
+class PlatformFallbacks(unittest.TestCase):
+    def test_darwin_candidates_include_homebrew(self):
+        with mock.patch.object(ghg.sys, "platform", "darwin"):
+            candidates = ghg._gh_fallback_candidates()
+        self.assertIn("/opt/homebrew/bin/gh", candidates)
+        self.assertIn("/usr/local/bin/gh", candidates)
+
+    def test_posix_candidates_include_linuxbrew(self):
+        with mock.patch.object(ghg.sys, "platform", "linux"), \
+                mock.patch.object(ghg.os, "name", "posix"):
+            candidates = ghg._gh_fallback_candidates()
+        self.assertIn("/home/linuxbrew/.linuxbrew/bin/gh", candidates)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,18 +2,28 @@
 # ghg shim: fail-open guard in front of ghg.py.
 #
 # Verifies ghg.py compiles (py_compile, cache under $GHG_STATE_DIR)
-# before exec'ing it. If compilation fails, falls back per verb with
-# argv translation and appends a line to $GHG_STATE_DIR/fallback.log:
+# before exec'ing it. If no usable Python 3 is found, or compilation
+# fails, it degrades per verb with argv translation and appends a line
+# to $GHG_STATE_DIR/fallback.log:
 #   run          -> exec the real gh with the args past `--`
 #   watch        -> one single `gh run view` status read (no loop),
 #                   with a loud stderr warning
 #   check|status -> exit 70 with a message (nothing to execute)
 #   anything else -> exit 70 with a message
+#
+# `gh` is discovered (no hardcoded /usr/bin/gh), and a self-exec loop
+# is refused by resolved path and by recursion depth.
 set -u
 
 resolve_path() {
   _rp=$1
+  _hops=0
   while [ -L "$_rp" ]; do
+    _hops=$((_hops + 1))
+    if [ "$_hops" -gt 40 ]; then
+      printf '%s\n' "$_rp"
+      return 1
+    fi
     _link=$(readlink "$_rp") || break
     case $_link in
     /*) _rp=$_link ;;
@@ -41,10 +51,16 @@ case $GHG_SELF in
   fi
   ;;
 esac
-SHIM_REAL=$(resolve_path "$GHG_SELF")
+SHIM_REAL=$(resolve_path "$GHG_SELF") || SHIM_REAL=$GHG_SELF
 SHIM_DIR=$(dirname -- "$SHIM_REAL")
-GHG_PY="$SHIM_DIR/../ghg.py"
-STATE_DIR=${GHG_STATE_DIR:-"${HOME:-$USERPROFILE}/workspace/ghg-state"}
+# shellcheck disable=SC1007
+SHIM_PARENT=$(CDPATH= cd -- "$SHIM_DIR/.." 2>/dev/null && pwd -P) || SHIM_PARENT=$SHIM_DIR/..
+GHG_PY="$SHIM_PARENT/ghg.py"
+_ghg_home=${HOME:-${USERPROFILE:-}}
+if [ -z "$_ghg_home" ]; then
+  _ghg_home=${TMPDIR:-/tmp}
+fi
+STATE_DIR=${GHG_STATE_DIR:-"$_ghg_home/workspace/ghg-state"}
 GHG_DEPTH=${_GHG_SHIM_DEPTH:-0}
 case $GHG_DEPTH in
 '' | *[!0-9]*) GHG_DEPTH=0 ;;
@@ -54,21 +70,36 @@ export _GHG_SHIM_DEPTH=$((GHG_DEPTH + 1))
 path_has_self() {
   _cand=$1
   [ -n "$_cand" ] || return 1
-  _cand_real=$(resolve_path "$_cand")
+  _cand_real=$(resolve_path "$_cand") || return 1
   [ "$_cand_real" = "$SHIM_REAL" ] && return 0
-  case $_cand_real in
-  "$SHIM_DIR/ghg" | "$SHIM_DIR/ghg.cmd" | "$SHIM_DIR/../ghg.py") return 0 ;;
-  esac
+  [ "$_cand_real" = "$SHIM_DIR/ghg" ] && return 0
+  [ "$_cand_real" = "$SHIM_DIR/ghg.cmd" ] && return 0
+  [ "$_cand_real" = "$SHIM_PARENT/ghg.py" ] && return 0
   return 1
 }
 
+# Resolve the real gh lazily, only on paths that will exec it.
 resolve_real_gh() {
+  if [ "$GHG_DEPTH" -ge 4 ]; then
+    echo "ghg: refusing self-exec loop (recursion depth $GHG_DEPTH)" >&2
+    return 1
+  fi
   if [ -n "${GHG_REAL_GH:-}" ]; then
-    if path_has_self "$GHG_REAL_GH" || [ "$GHG_DEPTH" -ge 4 ]; then
-      echo "ghg: refusing self-exec loop ($GHG_REAL_GH)" >&2
+    _cand=$GHG_REAL_GH
+    case $_cand in
+    */*) ;;
+    *)
+      _resolved=$(command -v -- "$_cand" 2>/dev/null || true)
+      if [ -n "$_resolved" ]; then
+        _cand=$_resolved
+      fi
+      ;;
+    esac
+    if path_has_self "$_cand"; then
+      echo "ghg: refusing self-exec loop ($_cand)" >&2
       return 1
     fi
-    printf '%s\n' "$GHG_REAL_GH"
+    printf '%s\n' "$_cand"
     return 0
   fi
   _rest=${PATH:-}
@@ -84,13 +115,16 @@ resolve_real_gh() {
       ;;
     esac
     [ -n "$_entry" ] || continue
-    _cand="$_entry/gh"
-    if [ -f "$_cand" ] && [ -x "$_cand" ] && ! path_has_self "$_cand"; then
-      printf '%s\n' "$_cand"
-      return 0
-    fi
+    for _name in gh gh.exe gh.cmd; do
+      _cand="$_entry/$_name"
+      if [ -f "$_cand" ] && [ -x "$_cand" ] && ! path_has_self "$_cand"; then
+        printf '%s\n' "$_cand"
+        return 0
+      fi
+    done
   done
-  for _cand in /opt/homebrew/bin/gh /usr/local/bin/gh /usr/bin/gh /home/linuxbrew/.linuxbrew/bin/gh; do
+  for _cand in /opt/homebrew/bin/gh /usr/local/bin/gh /usr/bin/gh \
+    /home/linuxbrew/.linuxbrew/bin/gh; do
     if [ -f "$_cand" ] && [ -x "$_cand" ] && ! path_has_self "$_cand"; then
       printf '%s\n' "$_cand"
       return 0
@@ -116,47 +150,77 @@ elif [ ! -d "$STATE_DIR" ]; then
   fi
 fi
 
-PYTHON_CANDIDATES=${GHG_PYTHON:-}
-if [ -n "$PYTHON_CANDIDATES" ]; then
-  :
-else
-  PYTHON_CANDIDATES="python3 python /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3"
+# Probe one interpreter: 0 usable, 3 not Python 3, 4 ghg.py broken,
+# anything else unusable (missing binary, store stub, unwritable pyc).
+probe_python() {
+  _probe_rc=0
+  (
+    umask 077
+    "$@" -c 'import py_compile, sys
+try:
+    py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)
+except py_compile.PyCompileError:
+    sys.exit(4)
+if sys.version_info[0] < 3:
+    sys.exit(3)' "$GHG_PY" "$STATE_DIR/ghg.pyc" 2>/dev/null
+  ) || _probe_rc=$?
+  case $_probe_rc in
+  0) return 0 ;;
+  3 | 4) return "$_probe_rc" ;;
+  *) return 1 ;;
+  esac
+}
+
+PY_BIN=
+PY_BROKEN=0
+_ghg_python=${GHG_PYTHON:-}
+if [ -n "$_ghg_python" ]; then
+  # Explicit override is an operator-supplied command list ("py -3"),
+  # so word-splitting here is intentional; paths with spaces are not
+  # supported in the override.
+  _probe_status=0
+  # shellcheck disable=SC2086
+  probe_python $_ghg_python || _probe_status=$?
+  case $_probe_status in
+  0) PY_BIN=$_ghg_python ;;
+  4) PY_BROKEN=1 ;;
+  esac
 fi
 
-PY_BIN=""
-for _py in $PYTHON_CANDIDATES; do
-  [ -n "$_py" ] || continue
-  if (umask 077 && "$_py" -c 'import py_compile, sys; (sys.version_info[0] >= 3) or sys.exit(3); py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)' "$GHG_PY" "$STATE_DIR/ghg.pyc" 2>/dev/null); then
-    PY_BIN="$_py"
-    break
-  fi
-  _rc=$?
-  if [ "$_rc" -eq 4 ]; then
-    PY_BIN=""
-    break
-  fi
-  # rc 3 = not python3; rc 1 = py_compile/syntax or other unusable candidate; try next.
-  if [ "$_rc" -eq 1 ]; then
-    # Distinguish: if python itself ran but compile failed on a real python3, treat as broken ghg.py.
-    if "$_py" -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 9)' 2>/dev/null; then
-      PY_BIN=""
-      break
-    fi
-  fi
-  continue
-done
+if [ -z "$PY_BIN" ] && [ "$PY_BROKEN" -eq 0 ]; then
+  while IFS= read -r _py; do
+    [ -n "$_py" ] || continue
+    _probe_status=0
+    probe_python "$_py" || _probe_status=$?
+    case $_probe_status in
+    0)
+      PY_BIN=$_py; break
+      ;;
+    4)
+      PY_BROKEN=1; break
+      ;;
+    esac
+  done <<EOF
+python3
+python
+/opt/homebrew/bin/python3
+/usr/local/bin/python3
+/usr/bin/python3
+EOF
+fi
 
 if [ -n "$PY_BIN" ]; then
-  exec "$PY_BIN" "$GHG_PY" "$@"
+  # shellcheck disable=SC2086 # GHG_PYTHON may carry an argument ("py -3")
+  exec $PY_BIN "$GHG_PY" "$@"
 fi
 
-# ghg.py is broken or no usable Python 3 found: record the fallback and degrade per verb.
-# The trace must not persist sensitive flag values (--body, --title,
-# -m/--message, --body-file, -H/--header and the `gh api` payload
-# flags -f/--field, -F/--raw-field, --input — the same set ghg.py's
-# redact_argv covers), in separate-token, `--flag=value`, and attached
-# `-H<value>`/`-m<value>`/`-f<value>`/`-F<value>` spellings. Unlike
-# redact_argv the shell rendering omits the value length:
+# ghg.py is broken or no usable Python 3: record the fallback and
+# degrade per verb. The trace must not persist sensitive flag values
+# (--body, --title, -m/--message, --body-file, -H/--header and the
+# `gh api` payload flags -f/--field, -F/--raw-field, --input — the same
+# set ghg.py's redact_argv covers), in separate-token, `--flag=value`,
+# and attached `-H<value>`/`-m<value>`/`-f<value>`/`-F<value>` spellings.
+# Unlike redact_argv the shell rendering omits the value length:
 # `<redacted>`, not `<redacted len=N>` — the length is itself a minor
 # leak.
 safe_argv=""
@@ -193,14 +257,18 @@ for tok in "$@"; do
   esac
 done
 safe_argv=${safe_argv# }
+if [ "$PY_BROKEN" -eq 1 ]; then
+  _fallback_reason="ghg.py failed py_compile"
+else
+  _fallback_reason="no usable Python 3"
+fi
 (
   umask 077
-  printf '%s ghg.py failed py_compile; fallback verb=%s argv=%s\n' \
-    "$(date +%s)" "${1:-}" "$safe_argv" >>"$STATE_DIR/fallback.log" 2>/dev/null
+  printf '%s %s; fallback verb=%s argv=%s\n' \
+    "$(date +%s)" "$_fallback_reason" "${1:-}" "$safe_argv" \
+    >>"$STATE_DIR/fallback.log" 2>/dev/null
 ) || true
 chmod 600 "$STATE_DIR/fallback.log" 2>/dev/null || true
-
-REAL_GH=$(resolve_real_gh) || exit 127
 
 verb=${1:-}
 case "$verb" in
@@ -213,6 +281,7 @@ run)
     fi
     shift
   done
+  REAL_GH=$(resolve_real_gh) || exit 127
   exec "$REAL_GH" "$@"
   ;;
 watch)
@@ -222,7 +291,7 @@ watch)
   while [ $# -gt 0 ]; do
     case "$1" in
     --repo)
-      repo=$2
+      repo=${2:-}
       shift 2
       ;;
     --repo=*)
@@ -230,7 +299,7 @@ watch)
       shift
       ;;
     --run)
-      run_id=$2
+      run_id=${2:-}
       shift 2
       ;;
     --run=*)
@@ -240,6 +309,7 @@ watch)
     *) shift ;;
     esac
   done
+  REAL_GH=$(resolve_real_gh) || exit 127
   echo "ghg: WARNING ghg.py is broken; watch is DEGRADED to a single status read (no polling)" >&2
   exec "$REAL_GH" run view "$run_id" --repo "$repo"
   ;;

@@ -20,6 +20,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from _stub_helper import IS_WINDOWS, shim_command, write_stub
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
@@ -89,9 +90,7 @@ class CoreTestCase(unittest.TestCase):
         self.db_file = self.state_dir / "ghg.db"
         self.count_file = self.root / "stub-count"
         self.rate_file = self.root / "rate-limit.json"
-        self.stub = self.root / "stub-gh"
-        self.stub.write_text(STUB_GH)
-        self.stub.chmod(0o755)
+        self.stub = write_stub(self.root, STUB_GH)
         self._saved_env = dict(os.environ)
         os.environ["GHG_STATE_DIR"] = str(self.state_dir)
         os.environ["GHG_REAL_GH"] = str(self.stub)
@@ -680,6 +679,7 @@ class TestLoadLimits(CoreTestCase):
         self.assertIn("unknown bucket", err)
 
 
+@unittest.skipIf(IS_WINDOWS, "POSIX permission bits do not apply on Windows")
 class TestStateDirMode(CoreTestCase):
     """Issue #207 D9b: the state dir (ledger, traces) is owner-only."""
 
@@ -752,6 +752,7 @@ class TestStateDirMode(CoreTestCase):
 class ShimStateDirTests(unittest.TestCase):
     """The shim must not chmod the working directory (issue #207 D9b)."""
 
+    @unittest.skipIf(IS_WINDOWS, "POSIX permission bits do not apply on Windows")
     def test_dot_state_dir_leaves_cwd_mode_alone(self):
         with tempfile.TemporaryDirectory(prefix="ghg-shim-") as tmp:
             cwd = Path(tmp) / "project"
@@ -762,7 +763,7 @@ class ShimStateDirTests(unittest.TestCase):
             # portable no-op binary: /bin/true is Linux-only
             env["GHG_REAL_GH"] = shutil.which("true") or sys.executable
             r = subprocess.run(
-                [str(GHG_DIR / "bin" / "ghg"), "--help"],
+                [str(shim_command()), "--help"],
                 cwd=cwd, env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(cwd.stat().st_mode & 0o777, 0o755)

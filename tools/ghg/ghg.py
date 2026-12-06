@@ -173,7 +173,7 @@ def _gh_fallback_candidates():
 def _recursion_depth(env=None):
     source = os.environ if env is None else env
     try:
-        return int(source.get("_GHG_EXEC_DEPTH", "0") or "0")
+        return max(0, int(source.get("_GHG_EXEC_DEPTH", "0") or "0"))
     except (TypeError, ValueError):
         return 0
 

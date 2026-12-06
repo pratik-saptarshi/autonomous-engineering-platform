@@ -57,6 +57,18 @@ try:
 except Exception:
     msvcrt = None
 
+
+def _lock(fh):
+    if fcntl is not None:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+    elif msvcrt is not None:
+        fh.seek(0, 2)
+        if fh.tell() == 0:
+            fh.write("x")
+            fh.flush()
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+
 """
 
 _STUB_API_BLOCK = r"""if sys.argv[1:3] == ["api", "rate_limit"]:
@@ -89,7 +101,7 @@ times_path = os.environ["GHG_STUB_TIMES"]
 plan_path = os.environ["GHG_STUB_PLAN"]
 
 with open(count_path + ".lock", "a") as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX)
+    _lock(lock)
     try:
         with open(count_path) as f:
             n = int(f.read().strip() or "0")
@@ -286,6 +298,8 @@ class TestTakeover(WatchTestCase):
         # The fixture completes on poll 3; the brief allows +1 of slack.
         self.assertLessEqual(self.stub_calls(), 4)
 
+    @unittest.skipUnless(hasattr(signal, "SIGSTOP"),
+                         "POSIX SIGSTOP/SIGCONT required for a displaced poller")
     def test_d_displaced_poller_makes_no_further_calls(self):
         self.set_plan([
             {"status": "in_progress", "conclusion": None},

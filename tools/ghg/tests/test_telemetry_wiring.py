@@ -25,6 +25,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from _stub_helper import write_stub
 from unittest import mock
 
 GHG_DIR = Path(__file__).resolve().parents[1]
@@ -128,9 +129,7 @@ class WiringTestCase(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.rate_file = self.root / "rate-limit.json"
         self.rate_file.write_text(json.dumps(rate_limit_payload()))
-        self.stub = self.root / "stub-gh"
-        self.stub.write_text(STUB_GH)
-        self.stub.chmod(0o755)
+        self.stub = write_stub(self.root, STUB_GH)
         self._case_n = 0
         # One frozen epoch for the whole test, so every scenario arm
         # in a byte-identical comparison shares it exactly.

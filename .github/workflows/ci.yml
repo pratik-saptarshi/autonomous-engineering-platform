@@ -70,9 +70,9 @@ jobs:
         # installed here) opentelemetry packages are absent, so the floor
         # is on tests actually EXECUTED (ran - skipped): other tests going
         # quiet cannot hide behind that allowance. Raise `expected` when
-        # tests are added (146 run, 14 skipped today).
+        # tests are added (160 run, 14 skipped today).
         run: |
-          expected=132
+          expected=146
           out=$(python3 -m unittest discover -s tools/ghg/tests -v 2>&1) || { printf '%s\n' "$out"; echo "ERROR: ghg suite failed"; exit 1; }
           printf '%s\n' "$out"
           ran=$(printf '%s\n' "$out" | sed -n 's/^Ran \([0-9][0-9]*\) tests\{0,1\} in .*/\1/p' | tail -n 1)
@@ -162,6 +162,45 @@ jobs:
           printf '%s\n' "$out"
           [ "$rc" -eq 1 ] || { echo "ERROR: status exited $rc, expected 1"; exit 1; }
           printf '%s\n' "$out" | grep -qF "SKIP: lane-coord requires flock/proc (Linux-only)" || { echo "ERROR: missing SKIP line"; exit 1; }
+
+  # Platform evals: the ghg suite as named eval cases on the OSes the
+  # gateway now claims to support. Each run reports case-level JSON and
+  # fails when `executed` (ran - skipped) drops below a floor, so a
+  # platform cannot go green by skipping the work.
+  #
+  # macOS is blocking. Windows starts advisory (`blocking: false`)
+  # because the batch fallback has never run on a Windows host: the
+  # POSIX shim's argv redaction is deliberately not reproduced there,
+  # and the three behavioural tests pinned to it are skipped. Flip
+  # `blocking` to true after the first green run.
+  ghg-platform-evals:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            floor: 146
+            blocking: true
+          - os: windows-latest
+            floor: 120
+            blocking: false
+    continue-on-error: ${{ !matrix.blocking }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Preserve LF line endings on checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run ghg platform evals
+        run: python tools/ghg/tests/platform_evals.py --floor ${{ matrix.floor }} --label "${{ matrix.os }}" --report "ghg-evals-${{ matrix.os }}.json"
+      - name: Show eval report
+        if: always()
+        run: cat "ghg-evals-${{ matrix.os }}.json"
 
   go-checks:
     runs-on: ubuntu-latest
