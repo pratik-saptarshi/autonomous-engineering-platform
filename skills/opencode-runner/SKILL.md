@@ -4,7 +4,7 @@ version: 1.0.0
 author: Musebot-Astro
 description: >
   Delegate bounded, verifiable execution work to the OpenCode CLI
-  (v2.4.2) as an independent runner/executor layer, using only
+  (v2.4.5) as an independent runner/executor layer, using only
   OpenCode Go-plan and free models. Transport is the local server's
   HTTP API — never `opencode run`, which hangs nondeterministically
   in v2.3.0. Use when a task suits a second engine: parallel
@@ -132,7 +132,11 @@ struck from this allowlist.)
 deepseek-v4.1-flash-free, flint-40b-free, glm-5.3-flash-free,
 hy4-flash-free, iceman-free, inkling-2-small-free, longcat-2.5-free,
 mimo-v2.6-flash-free, minimax-m3.1-flash-free,
-nemotron-3.5-lightning-free, nemotron-3.5-super-vl-free.
+nemotron-3.5-lightning-free, nemotron-3.5-super-vl-free,
+subq-savant-1.4-free.
+(Added 2026-12-05, catalog check: subq-savant-1.4-free is new
+in the `opencode-go` catalog and on the Go endpoint and joins
+the free allowlist; it is not family-banned.)
 (Added 2026-11-16, weekly catalog check: hy4-flash-free is new
 in the `opencode`, `opencode-go` and Go-endpoint catalogs and
 joins the free allowlist; it is not family-banned. No prior free
@@ -219,6 +223,25 @@ removed from the Go endpoint; it was already named-banned and
 struck on 2026-11-29, so no allowlist change. Installed CLI
 remains v2.4.2; v2.4.3 is published and available — upgrading
 is the owner's call.
+
+**Upgrade 2026-12-05: CLI v2.4.2 → v2.4.5** (owner-approved;
+binary sha256 2447043d…). Verified: /api/info reports 2.4.5;
+146 skills via GET /api/skill; session-transport proof
+completion on opencode-go/glm-5.3-flash exact-match; both
+credential stores intact (auth.json unchanged; server DB
+credential table 2 rows); service password unchanged across
+the service restart. `opencode run` still hangs (35 s timeout,
+no output) — classification unchanged. One quirk: the one-shot
+`experimental.generate.text` returned ModelNotFoundError for
+opencode-go/glm-5.3-flash while the session transport with the
+same model succeeded — prefer the session transport (already
+the primary). Catalog baseline re-seeded at v2.4.5 the same
+day; the Go endpoint lists 26 models (in: glm-5.4, minimax-m4,
+step-5, hy4-flash, beam-contributor; out: beam-free,
+hy4-flash-free, step-5-preview — none of the new arrivals is
+allowlisted without an owner ruling). OpenChamber 2.9.0 was
+verified paired with v2.4.5 the same day (trial + standing,
+session create/delete round-trips clean).
 
 **Defaults:** bulk/mechanical work → `glm-5.3-flash`; quality
 lanes → `glm-5.3-flash` (the former quality defaults glm-5.3
@@ -344,6 +367,18 @@ session (backup: `opencode.jsonc.bak-2026-11-15-access`):
   `client.py list-tools` call), connects land in seconds. (2) The
   binary prints non-JSON-RPC lines on stdout; OpenCode logs
   "Invalid MCP stdio message" warnings and connects anyway.
+  (3) **Stale daemon lock (diagnosed 2026-12-05):** the spawn
+  protocol checks only that `<db_path>.daemon.lock` EXISTS, never
+  whether its holder is alive — a daemon start killed by a VM
+  restart leaves the lock behind, and every later spawn then
+  waits 2 minutes for a dead daemon and exits 1, forever. Host
+  load is a red herring: with the lock removed the daemon started
+  in ~6 s. Recovery: confirm no daemon runs and no process holds
+  the DB (`fuser <db_path>`), delete the stale `.daemon.lock`,
+  restart the OpenCode service (its MCP status is cached and it
+  will not re-spawn on a status query), then trigger a session —
+  the MCP reports connected. The daemon itself survives a service
+  restart.
   **Exposure note:** OpenCode sees all 56 server tools, including
   the task/guard/synaptic families that the Muse connector's
   8-tool ALLOWED_TOOLS deliberately holds back, and the memory
