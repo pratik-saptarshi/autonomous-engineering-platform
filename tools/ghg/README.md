@@ -51,10 +51,11 @@ tools/ghg/install.sh            # first of ~/.local/bin, ~/go/bin on PATH
 tools/ghg/install.sh --check    # verify an existing install
 ```
 
-`install.sh` resolves the repository from its own path, so run it from
-the main checkout (a symlink into a transient worktree rots when the
-worktree is removed). It refuses to replace a regular file — a wrapper
-script drifts: one that pins `GHG_REAL_GH` hides whether the shim's own
+`install.sh` resolves the repository from its own path and **refuses a
+linked worktree**, because a symlink into one rots when the worktree is
+removed; `--allow-worktree` overrides when the link is genuinely meant
+to die with it. It refuses to replace a regular file — a wrapper script
+drifts: one that pins `GHG_REAL_GH` hides whether the shim's own
 discovery works — and `--force` keeps a timestamped `.bak` beside the
 link. `--bin-dir DIR` overrides the destination.
 
