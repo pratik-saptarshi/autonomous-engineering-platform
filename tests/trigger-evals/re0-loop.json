@@ -1,0 +1,26 @@
+{
+  "skill": "re0-loop",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "Set up repeated build, QA, memo, work cycles for this long project so the learning compounds.",
+      "reason": "Repeated cycles measured by quality-cleared learning rather than hours — the loop itself is requested."
+    },
+    {
+      "request": "Run this as an iterative loop: build, QA, extract the lessons, restart cleaner each round.",
+      "reason": "The build → QA → re0-memo → re0-work cycle named step by step."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Open the casebook folder for a new iteration before the loop starts.",
+      "better_fit": "re0-plan",
+      "reason": "Seeding the iteration folder is the step before the loop's first turn, and it is re0-plan's."
+    },
+    {
+      "request": "That cycle failed — pull the lessons and anti-patterns out of it.",
+      "better_fit": "re0-memo",
+      "reason": "One finished cycle's lessons are re0-memo; the loop is the repeated machinery around it."
+    }
+  ]
+}

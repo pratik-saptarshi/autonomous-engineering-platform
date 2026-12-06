@@ -1,0 +1,26 @@
+{
+  "skill": "ssotize",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "This timeout value is defined in five places and they disagree. Find the source of truth and consolidate.",
+      "reason": "A fact scattered across places with drift between copies: audit the scatter, then consolidate to one canonical home."
+    },
+    {
+      "request": "Audit the scatter of this config across the repo and unify it into one canonical source.",
+      "reason": "Named ssotize triggers: check consistency, locate the source of truth, consolidate."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "This fact appears twice inside the same document — dedupe the repeated sections and refresh it.",
+      "better_fit": "re0",
+      "reason": "Duplication inside one artifact being refreshed is re0; ssotize consolidates across artifacts or platforms, after approval."
+    },
+    {
+      "request": "Realign this catalog's ordering under one principle.",
+      "better_fit": "reorder",
+      "reason": "Ordering a listing is reorder; nothing here is scattered or duplicated."
+    }
+  ]
+}

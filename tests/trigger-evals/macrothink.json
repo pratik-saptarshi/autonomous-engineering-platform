@@ -1,0 +1,26 @@
+{
+  "skill": "macrothink",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run macrothink — I think we're tunnel-visioned on this direction.",
+      "reason": "The user names the skill for a read-only direction check: strip the bait, fan out fresh reads, divergence first."
+    },
+    {
+      "request": "/macrothink this roadmap.",
+      "reason": "An explicit invocation of the user-invoked pass."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Are we tunnel-visioned here? Get some fresh reads and tell me where they diverge.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The shape matches macrothink, but it is user-invoked and does not self-fire."
+    },
+    {
+      "request": "Press the decision I just made until I can explain it to a skeptic.",
+      "better_fit": "feynman",
+      "reason": "Pressing one decision for explainability is feynman, not a multi-read divergence pass."
+    }
+  ]
+}

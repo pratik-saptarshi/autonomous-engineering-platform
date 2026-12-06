@@ -1,0 +1,26 @@
+{
+  "skill": "hate",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run hate on this plan before I commit real effort to it.",
+      "reason": "The user names the skill: one load-bearing objection plus the cheapest experiment."
+    },
+    {
+      "request": "/hate this design.",
+      "reason": "An explicit invocation; a hate-it reflex in the agent's own reach would bias it toward demolition, so it waits to be named."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Attack this plan and tell me the single objection that could kill it, plus the cheapest test.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The request matches hate exactly, but hate is user-invoked on purpose and must not self-fire unnamed."
+    },
+    {
+      "request": "Split this plan across independent lenses and report where they clash.",
+      "better_fit": "prism",
+      "reason": "Multi-lens divergence is prism; hate owns a single-objection synthesis."
+    }
+  ]
+}

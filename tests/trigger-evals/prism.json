@@ -1,0 +1,26 @@
+{
+  "skill": "prism",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run prism on this claim — split it across correctness, security, and cost lenses.",
+      "reason": "The user names the skill: one artifact across genuinely distinct failure-mode lenses, convergence returned."
+    },
+    {
+      "request": "/prism this plan.",
+      "reason": "An explicit invocation."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Have several independent reviewers look at this from different angles and tell me where they disagree.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The shape matches prism, but prism is user-invoked and fires only when named."
+    },
+    {
+      "request": "Attack this argument like you want it to fail; one objection only.",
+      "better_fit": "hate",
+      "reason": "A single-objection attack is hate; prism returns cross-lens convergence, not one objection."
+    }
+  ]
+}

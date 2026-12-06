@@ -1,0 +1,26 @@
+{
+  "skill": "feynman",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run feynman on the decision I just made — press me until I can explain it.",
+      "reason": "The user names the skill right after picking an option: the Feynman test aimed at a choice."
+    },
+    {
+      "request": "/feynman — I picked the second option; make me defend it.",
+      "reason": "An explicit invocation at the moment understanding is cheapest to fake."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "I picked option B. Are you sure that's right?",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "An unnamed request for reassurance is not the Feynman press; feynman fires only when named."
+    },
+    {
+      "request": "Attack this plan — give me the one objection that could kill it.",
+      "better_fit": "hate",
+      "reason": "The single load-bearing objection is hate's synthesis, not an explainability press."
+    }
+  ]
+}

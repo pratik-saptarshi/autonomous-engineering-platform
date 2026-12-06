@@ -1,0 +1,26 @@
+{
+  "skill": "modelchk",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "This task feels like overkill for the frontier model — what's the cheapest tier that can do it well?",
+      "reason": "Sizing the run before spending it: cheapest sufficient capability tier."
+    },
+    {
+      "request": "How much reasoning effort does this migration actually need?",
+      "reason": "An effort-sizing question on a neutral scale, asked before the spend."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Read the live cycle state and tell me the one next action.",
+      "better_fit": "nba",
+      "reason": "Choosing the next action is nba; modelchk sizes model tier and effort, not project steps."
+    },
+    {
+      "request": "Press me on this decision until I can explain it plainly.",
+      "better_fit": "feynman",
+      "reason": "Pressing a just-made decision for explainability is feynman's test."
+    }
+  ]
+}
