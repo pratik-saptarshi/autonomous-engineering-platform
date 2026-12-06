@@ -3,7 +3,7 @@
 
 ARG BASE_IMAGE=alpine:3.20
 
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS builder
 
 WORKDIR /src
 COPY go.mod go.sum ./
