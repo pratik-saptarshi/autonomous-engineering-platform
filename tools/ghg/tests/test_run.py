@@ -45,7 +45,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from _stub_helper import write_stub
+from _stub_helper import write_stub, TempDir
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
@@ -107,7 +107,7 @@ def rate_limit_payload(core_used=0):
 
 class RunTestCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="ghg-run-")
+        self.tmp = TempDir(prefix="ghg-run-")
         self.root = Path(self.tmp.name)
         self.state_dir = self.root / "state"
         self.state_dir.mkdir()
@@ -119,6 +119,9 @@ class RunTestCase(unittest.TestCase):
         self.stub = write_stub(self.root, STUB_GH)
 
     def tearDown(self):
+        # unittest runs addCleanup() after tearDown; close DB
+        # handles first or Windows refuses to unlink the file.
+        self.doCleanups()
         self.tmp.cleanup()
 
     # -- helpers ---------------------------------------------------------

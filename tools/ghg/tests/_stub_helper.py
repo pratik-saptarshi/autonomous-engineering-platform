@@ -7,9 +7,12 @@ script, so both need a per-OS form. Keep that translation here rather
 than repeating it in every test module.
 """
 
+import gc
 import os
 import shutil
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 GHG_DIR = Path(__file__).resolve().parents[1]
@@ -69,3 +72,23 @@ def posix_only(reason="POSIX-only behaviour"):
     import unittest
 
     return unittest.skipIf(IS_WINDOWS, reason)
+
+
+class TempDir(tempfile.TemporaryDirectory):
+    """Temp dir that can be removed while a SQLite handle is still open.
+
+    POSIX unlinks an open database; Windows refuses with WinError 32.
+    Drop references (gc), then retry briefly before giving up.
+    """
+
+    def cleanup(self):
+        for _ in range(5):
+            gc.collect()
+            try:
+                return super().cleanup()
+            except OSError:
+                time.sleep(0.1)
+        # A handle still outlives the test: leave the tree rather than
+        # fail a behavioural test on a cleanup race. The runner's temp
+        # directory is ephemeral.
+        shutil.rmtree(self.name, ignore_errors=True)

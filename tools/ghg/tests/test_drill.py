@@ -41,7 +41,7 @@ from pathlib import Path
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
-from _stub_helper import IS_WINDOWS, make_broken_tree, shim_command, write_stub
+from _stub_helper import IS_WINDOWS, make_broken_tree, shim_command, write_stub, TempDir
 
 SHIM = shim_command()
 
@@ -111,7 +111,7 @@ def rate_limit_payload(core_used=0):
 
 class DrillTestCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="ghg-drill-")
+        self.tmp = TempDir(prefix="ghg-drill-")
         self.root = Path(self.tmp.name)
         self.state_dir = self.root / "state"
         self.state_dir.mkdir()
@@ -130,6 +130,9 @@ class DrillTestCase(unittest.TestCase):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=10)
+        # unittest runs addCleanup() after tearDown; close DB
+        # handles first or Windows refuses to unlink the file.
+        self.doCleanups()
         self.tmp.cleanup()
 
     # -- helpers ---------------------------------------------------------

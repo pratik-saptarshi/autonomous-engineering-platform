@@ -25,7 +25,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from _stub_helper import write_stub
+from _stub_helper import write_stub, TempDir
 from unittest import mock
 
 GHG_DIR = Path(__file__).resolve().parents[1]
@@ -125,7 +125,7 @@ def patched_env(overrides):
 
 class WiringTestCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="ghg-wiring-")
+        self.tmp = TempDir(prefix="ghg-wiring-")
         self.root = Path(self.tmp.name)
         self.rate_file = self.root / "rate-limit.json"
         self.rate_file.write_text(json.dumps(rate_limit_payload()))
@@ -136,6 +136,9 @@ class WiringTestCase(unittest.TestCase):
         self._frozen = float(int(time.time()))
 
     def tearDown(self):
+        # unittest runs addCleanup() after tearDown; close DB
+        # handles first or Windows refuses to unlink the file.
+        self.doCleanups()
         self.tmp.cleanup()
 
     # -- helpers ------------------------------------------------------

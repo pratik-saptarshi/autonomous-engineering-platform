@@ -33,6 +33,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from _stub_helper import TempDir
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
@@ -153,7 +154,7 @@ def load_ghg_module():
 
 class WatchTestCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="ghg-test-")
+        self.tmp = TempDir(prefix="ghg-test-")
         self.root = Path(self.tmp.name)
         self.state_dir = self.root / "state"
         self.state_dir.mkdir()
@@ -178,6 +179,9 @@ class WatchTestCase(unittest.TestCase):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=10)
+        # unittest runs addCleanup() after tearDown; close DB
+        # handles first or Windows refuses to unlink the file.
+        self.doCleanups()
         self.tmp.cleanup()
 
     # -- helpers ---------------------------------------------------------

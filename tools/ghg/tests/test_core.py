@@ -20,7 +20,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
-from _stub_helper import IS_WINDOWS, shim_command, write_stub
+from _stub_helper import IS_WINDOWS, shim_command, write_stub, TempDir
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
@@ -83,7 +83,7 @@ def rate_limit_payload(core_used, core_reset, graphql_used=0):
 
 class CoreTestCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="ghg-core-")
+        self.tmp = TempDir(prefix="ghg-core-")
         self.root = Path(self.tmp.name)
         self.state_dir = self.root / "state"
         self.state_dir.mkdir()
@@ -102,6 +102,9 @@ class CoreTestCase(unittest.TestCase):
     def tearDown(self):
         os.environ.clear()
         os.environ.update(self._saved_env)
+        # unittest runs addCleanup() after tearDown; close DB
+        # handles first or Windows refuses to unlink the file.
+        self.doCleanups()
         self.tmp.cleanup()
 
     # -- helpers ---------------------------------------------------------
