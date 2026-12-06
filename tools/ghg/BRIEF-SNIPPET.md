@@ -32,8 +32,10 @@ reference behind it.
 Notes for the brief writer (not part of the copy-paste block):
 
 - The fleet entry point after the ghg branch merges is
-  `~/go/bin/ghg` (a symlink to the AEP main checkout's
-  `tools/ghg/bin/ghg`, created as a merge-time operator step).
+  `~/go/bin/ghg` (or `~/.local/bin/ghg` on PATH) as a symlink to the
+  AEP main checkout's `tools/ghg/bin/ghg` (created as a merge-time
+  operator step). On native Windows use the checkout's
+  `tools\ghg\bin\ghg.cmd` (or a PATH entry to that directory).
   Until then, invoke the checkout's `tools/ghg/bin/ghg` by path.
 - `ghg check` executes nothing and writes no ledger rows — it is
   always safe to pre-flight.

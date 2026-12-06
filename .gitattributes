@@ -6,3 +6,4 @@ ops/bin/*.sh text eol=lf
 ops/tests/*.sh text eol=lf
 skills/**/*.sh text eol=lf
 tools/ghg/bin/ghg text eol=lf
+tools/ghg/bin/ghg.cmd text eol=crlf
