@@ -152,6 +152,19 @@ class RecursionDepth(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertIn("refusing self-exec loop", err.getvalue())
 
+    def test_exec_refuses_bare_target_name(self):
+        # Windows (and "." on POSIX) searches the working directory for
+        # a bare name; a planted gh would run as the caller.
+        env = {"GHG_REAL_GH": "definitely-not-on-path", "_GHG_EXEC_DEPTH": "0"}
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, env), \
+                contextlib.redirect_stderr(err):
+            code, out = ghg._exec_real_gh(["api", "x"], capture=True,
+                                          timeout=5)
+        self.assertEqual(code, 127)
+        self.assertEqual(out, "")
+        self.assertIn("refusing bare executable name", err.getvalue())
+
     def test_exec_refuses_self_target(self):
         env = {"GHG_REAL_GH": str(SHIM), "_GHG_EXEC_DEPTH": "0"}
         err = io.StringIO()

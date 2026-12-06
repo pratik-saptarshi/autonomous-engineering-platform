@@ -52,6 +52,11 @@ State resolves from `$GHG_STATE_DIR` (default
 Windows), never from the caller's checkout, so every chat and worktree
 on the machine shares the one ledger.
 
+On Windows that directory inherits its parent's ACL: `chmod` cannot
+express NTFS permissions, so the 0700 directory / 0600 file guarantee
+is POSIX-only. Place `GHG_STATE_DIR` somewhere already restricted by
+ACL if the ledger and argv traces must be private on a shared host.
+
 Environment overrides (trusted operator knobs): `GHG_REAL_GH` selects
 the real `gh` binary (otherwise `ghg` takes the first non-self `gh` on
 `PATH`, then platform fallbacks — Homebrew on macOS, Program Files /
@@ -310,7 +315,7 @@ any output. The orchestration dry-run carries the same pattern
 ```sh
 cd tools/ghg && python3 -m unittest discover -s tests -v
 # platform evals: named cases, JSON report, executed-count floor
-python3 tools/ghg/tests/platform_evals.py --floor 150 --label local
+python3 tools/ghg/tests/platform_evals.py --floor 151 --label local
 ```
 
 Stdlib `unittest` against fixture state dirs and counting stub
