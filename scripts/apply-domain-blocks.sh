@@ -9,6 +9,15 @@
 # space-separated list) are bypassed from the egress proxy via NO_PROXY
 # (appended by ~/.bashrc for interactive shells) and then dropped here.
 #
+# The OUTPUT DROP rules match the destination addresses of direct
+# connections only. Where a blocked host is not in NO_PROXY, its traffic
+# egresses via the egress proxy (hatch-egress-proxy, 198.19.0.1, outside
+# this host) and the local DROP cannot match it, so in that posture the
+# block does not apply. For the ORT telemetry endpoint the primary control
+# is ORT_DISABLE_TELEMETRY=1 in the environment of the process loading the
+# dynamic library. Closing the proxied posture requires adding the blocked
+# domains to NO_PROXY in /etc/environment, a privileged step.
+#
 # Addresses are resolved at apply time with `getent ahostsv4` and
 # `getent ahostsv6`, never read from a hardcoded list, because the provider
 # addresses rotate. A DROP rule is only as good as the DNS answer it was
