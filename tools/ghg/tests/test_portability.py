@@ -65,6 +65,17 @@ class RealGhDiscovery(unittest.TestCase):
         with mock.patch.dict(os.environ, {"GHG_REAL_GH": "/custom/gh"}):
             self.assertEqual(ghg.real_gh(), "/custom/gh")
 
+    def test_bare_override_name_is_resolved_on_path(self):
+        # GHG_REAL_GH may name a wrapper, not just `gh`; the lookup must
+        # use the supplied name rather than hardcoding "gh".
+        with tempfile.TemporaryDirectory() as tmp:
+            wrapper = write_exec(Path(tmp) / "gh-wrapper")
+            env = {"GHG_REAL_GH": "gh-wrapper", "PATH": tmp}
+            with mock.patch.dict(os.environ, env):
+                resolved = ghg.real_gh()
+            self.assertEqual(os.path.realpath(resolved),
+                             os.path.realpath(str(wrapper)))
+
     @unittest.skipIf(IS_WINDOWS, "POSIX stub names; Windows uses gh.exe")
     def test_empty_override_falls_through_to_discovery(self):
         with tempfile.TemporaryDirectory() as tmp:

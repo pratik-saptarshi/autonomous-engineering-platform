@@ -169,25 +169,27 @@ def _recursion_depth(env=None):
         return 0
 
 
-def _path_gh_candidates():
-    """Yield absolute, executable, non-self `gh` candidates from PATH.
+def _path_candidates(name="gh"):
+    """Yield absolute, executable, non-self candidates for `name` on PATH.
 
-    The walk is explicit rather than `shutil.which("gh", path=entry)`:
+    The walk is explicit rather than `shutil.which(name, path=entry)`:
     on Windows that call can still prepend the working directory, which
-    would let a checkout-local `gh.exe` win. Every yielded path is
-    absolute, so a relative PATH entry cannot leave the child resolving
-    against a different working directory.
+    would let a checkout-local `gh.exe` win. `name` may itself be an
+    operator-supplied override (e.g. `GHG_REAL_GH=gh-wrapper`), so the
+    searched names derive from it, not from the literal string "gh".
+    Every yielded path is absolute, so a relative PATH entry cannot
+    leave the child resolving against a different working directory.
     """
     path_env = os.environ.get("PATH", "")
     if os.name == "nt":
-        names = ["gh.exe"]
+        names = [name + ".exe"]
         for ext in os.environ.get("PATHEXT", "").split(os.pathsep):
             ext = ext.strip()
             if ext and ext.lower() != ".exe":
-                names.append("gh" + ext)
-        names.append("gh")
+                names.append(name + ext)
+        names.append(name)
     else:
-        names = ["gh"]
+        names = [name]
     for entry in path_env.split(os.pathsep):
         if not entry:
             # Skip empty PATH entries (cwd) to avoid accidental cwd execution.
@@ -213,10 +215,10 @@ def real_gh():
             # A bare name resolves against the cwd, not PATH; resolve it
             # through the same strict walk, or leave it for the exec
             # guard to refuse.
-            for cand in _path_gh_candidates():
+            for cand in _path_candidates(override):
                 return cand
         return override
-    for cand in _path_gh_candidates():
+    for cand in _path_candidates():
         return cand
     for cand in _gh_fallback_candidates():
         if os.path.isfile(cand) and os.access(cand, os.X_OK) and not _is_self_binary(cand):
