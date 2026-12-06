@@ -194,10 +194,12 @@ if [ -z "$PY_BIN" ] && [ "$PY_BROKEN" -eq 0 ]; then
     probe_python "$_py" || _probe_status=$?
     case $_probe_status in
     0)
-      PY_BIN=$_py; break
+      PY_BIN=$_py
+      break
       ;;
     4)
-      PY_BROKEN=1; break
+      PY_BROKEN=1
+      break
       ;;
     esac
   done <<EOF
