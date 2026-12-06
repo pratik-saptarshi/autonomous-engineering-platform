@@ -23,7 +23,7 @@ and verify), or a PR nobody has authorized merging under any condition.
 
 ## The Census
 
-All GitHub calls go through the gateway (`~/go/bin/ghg`, `GHG_ACTOR` set;
+All GitHub calls go through the gateway (`~/go/bin/ghg` or `ghg` on PATH; native Windows: `tools\ghg\bin\ghg.cmd`, `GHG_ACTOR` set;
 pre-flight with `ghg check`, everything else `ghg run --`). Collect, on
 the PR's current head:
 

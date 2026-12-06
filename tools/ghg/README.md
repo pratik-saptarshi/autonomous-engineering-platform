@@ -37,16 +37,56 @@ pollers for a run.
 
 ## The verbs
 
-Entry point: `tools/ghg/bin/ghg` in this repository. After this
-branch merges, the stable fleet entry point is a `~/go/bin/ghg`
-symlink to the AEP main checkout's `tools/ghg/bin/ghg`, created as
-a merge-time operator step (a symlink into a transient worktree
-would silently rot, so it is deliberately not created before the
-merge).
+Entry point: `tools/ghg/bin/ghg` (POSIX sh; also works under Git
+Bash) in this repository. On native Windows `cmd.exe`/PowerShell use
+`tools/ghg/bin/ghg.cmd`.
+
+### Standard install
+
+The standard install is a **symlink from a PATH directory to the
+shim**, created from the checkout that should own it:
+
+```sh
+tools/ghg/install.sh            # first of ~/.local/bin, ~/go/bin on PATH
+tools/ghg/install.sh --check    # verify an existing install
+```
+
+`install.sh` resolves the repository from its own path and **refuses a
+linked worktree**, because a symlink into one rots when the worktree is
+removed; `--allow-worktree` overrides when the link is genuinely meant
+to die with it. It refuses to replace a regular file — a wrapper script
+drifts: one that pins `GHG_REAL_GH` hides whether the shim's own
+discovery works — and `--force` keeps a timestamped `.bak` beside the
+link. `--bin-dir DIR` overrides the destination.
+
+Do not hand-write a wrapper. If `ghg` is missing, the link is the whole
+install: `ln -s /path/to/aep/tools/ghg/bin/ghg ~/.local/bin/ghg`.
+Verify with `ghg --help`, `command -v ghg` (POSIX) or `where ghg`
+(Windows). On native Windows, add `tools\ghg\bin` to `PATH` instead.
 
 State resolves from `$GHG_STATE_DIR` (default
-`~/workspace/ghg-state/`), never from the caller's checkout, so
-every chat and worktree on the VM shares the one ledger.
+`~/workspace/ghg-state/`, or `%USERPROFILE%\workspace\ghg-state` on
+Windows), never from the caller's checkout, so every chat and worktree
+on the machine shares the one ledger.
+
+On Windows that directory inherits its parent's ACL: `chmod` cannot
+express NTFS permissions, so the 0700 directory / 0600 file guarantee
+is POSIX-only. Place `GHG_STATE_DIR` somewhere already restricted by
+ACL if the ledger and argv traces must be private on a shared host.
+
+Environment overrides (trusted operator knobs): `GHG_REAL_GH` selects
+the real `gh` binary (otherwise `ghg` takes the first non-self `gh` on
+`PATH`, then platform fallbacks — Homebrew on macOS, Program Files /
+Scoop / Chocolatey on Windows — and fails closed with exit 127 if
+nothing is found; a bare name is resolved through `PATH`, never the
+working directory); `GHG_PYTHON` selects the Python 3 interpreter for
+the POSIX/cmd shim; `GHG_STATE_DIR` selects the state directory. `ghg`
+refuses to exec itself (self-exec loop guard).
+
+On native Windows the batch entry point is a launcher only. If no
+Python 3 is usable it prints the reason and exits 70 rather than
+forwarding argv through `cmd.exe`, which re-parses quotes and
+metacharacters; use the POSIX shim under Git Bash for fail-open.
 
 - `ghg watch --repo OWNER/REPO --run ID [--interval SECONDS]
   [--timeout SECONDS]` — watch a workflow run to completion.
@@ -243,9 +283,13 @@ Environment knobs that move the fence itself:
   may be added, and each cap must be at most the built-in cap, so
   an agent that can set this variable cannot raise its own budget.
 - `GHG_REAL_GH` — path of the real `gh` that `ghg` and the shim
-  exec (default `/usr/bin/gh`). Whoever controls it controls what
-  actually runs, so it is a trust boundary: set it only to a
-  binary you trust (the test suite points it at a stub).
+  exec. When unset, discovery is: first non-self `gh` on `PATH`,
+  then platform fallbacks (Homebrew `/opt/homebrew/bin/gh` and
+  `/usr/local/bin/gh` on macOS; Program Files, Scoop and Chocolatey
+  locations on Windows), then a clean exit 127 — never a bare name,
+  so the working directory is not searched. Whoever controls it
+  controls what actually runs, so it is a trust boundary: set it
+  only to a binary you trust (the test suite points it at a stub).
 
 The two standing unattended callers found by the adoption census
 — the DAP build crons `dap-build-check-3h` and `dap-nightly-build`
@@ -287,6 +331,8 @@ any output. The orchestration dry-run carries the same pattern
 
 ```sh
 cd tools/ghg && python3 -m unittest discover -s tests -v
+# platform evals: named cases, JSON report, executed-count floor
+python3 tools/ghg/tests/platform_evals.py --floor 151 --label local
 ```
 
 Stdlib `unittest` against fixture state dirs and counting stub

@@ -41,7 +41,9 @@ from pathlib import Path
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
-SHIM = GHG_DIR / "bin" / "ghg"
+from _stub_helper import IS_WINDOWS, make_broken_tree, shim_command, write_stub, TempDir
+
+SHIM = shim_command()
 
 STUB_GH = r"""#!/usr/bin/env python3
 import json
@@ -109,7 +111,7 @@ def rate_limit_payload(core_used=0):
 
 class DrillTestCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="ghg-drill-")
+        self.tmp = TempDir(prefix="ghg-drill-")
         self.root = Path(self.tmp.name)
         self.state_dir = self.root / "state"
         self.state_dir.mkdir()
@@ -120,9 +122,7 @@ class DrillTestCase(unittest.TestCase):
         self.plan_file = self.root / "stub-plan.json"
         self.rate_file = self.root / "rate-limit.json"
         self.rate_file.write_text(json.dumps(rate_limit_payload()))
-        self.stub = self.root / "stub-gh"
-        self.stub.write_text(STUB_GH)
-        self.stub.chmod(0o755)
+        self.stub = write_stub(self.root, STUB_GH)
         self.procs = []
 
     def tearDown(self):
@@ -130,6 +130,9 @@ class DrillTestCase(unittest.TestCase):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=10)
+        # unittest runs addCleanup() after tearDown; close DB
+        # handles first or Windows refuses to unlink the file.
+        self.doCleanups()
         self.tmp.cleanup()
 
     # -- helpers ---------------------------------------------------------
@@ -272,14 +275,12 @@ class TestFleetDrill(DrillTestCase):
 
 
 class TestShimFallback(DrillTestCase):
+    @unittest.skipIf(IS_WINDOWS, "batch shim is fail-closed by design")
     def test_d_broken_ghg_py_falls_back_with_translated_argv(self):
         broken = self.root / "broken"
-        (broken / "bin").mkdir(parents=True)
-        shutil.copy(SHIM, broken / "bin" / "ghg")
-        (broken / "bin" / "ghg").chmod(0o755)
-        (broken / "ghg.py").write_text("def broken(:\n")
+        broken_shim = make_broken_tree(broken)
         proc = subprocess.run(
-            [str(broken / "bin" / "ghg"), "run", "--actor", "drill",
+            [str(broken_shim), "run", "--actor", "drill",
              "--", "api", "repos/octo/demo"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, env=self.env(), timeout=30)
@@ -293,18 +294,16 @@ class TestShimFallback(DrillTestCase):
         self.assertIn("py_compile", fallback)
         self.assertIn("verb=run", fallback)
 
+    @unittest.skipIf(IS_WINDOWS, "batch fallback logs the verb only; POSIX argv rendering is not reproduced")
     def test_h_fallback_trace_redacts_argv_values(self):
         # FR3-3: the fallback trace line is written on the fail-open
         # path where ghg.py (and its redact_argv) cannot run, so the
         # shim itself must keep sensitive flag values out of
         # fallback.log — in both the separate-token and `=` spellings.
         broken = self.root / "broken"
-        (broken / "bin").mkdir(parents=True)
-        shutil.copy(SHIM, broken / "bin" / "ghg")
-        (broken / "bin" / "ghg").chmod(0o755)
-        (broken / "ghg.py").write_text("def broken(:\n")
+        broken_shim = make_broken_tree(broken)
         proc = subprocess.run(
-            [str(broken / "bin" / "ghg"), "run", "--",
+            [str(broken_shim), "run", "--",
              "pr", "create", "--title", "TITLETOK",
              "--body", "PRIVATE_BODY",
              "-H", "Authorization: Bearer BEARERTOK",
@@ -328,16 +327,14 @@ class TestShimFallback(DrillTestCase):
         self.assertIn("--body <redacted>", fallback)
         self.assertIn("--header=<redacted>", fallback)
 
+    @unittest.skipIf(IS_WINDOWS, "batch fallback logs the verb only; POSIX argv rendering is not reproduced")
     def test_i_fallback_trace_redacts_api_field_and_input_flags(self):
         # Issue #206: `gh api` payload flags (-f/-F/--field/--raw-field/
         # --input) must not reach fallback.log in any spelling.
         broken = self.root / "broken"
-        (broken / "bin").mkdir(parents=True)
-        shutil.copy(SHIM, broken / "bin" / "ghg")
-        (broken / "bin" / "ghg").chmod(0o755)
-        (broken / "ghg.py").write_text("def broken(:\n")
+        broken_shim = make_broken_tree(broken)
         proc = subprocess.run(
-            [str(broken / "bin" / "ghg"), "run", "--",
+            [str(broken_shim), "run", "--",
              "api", "-X", "POST", "--jq", ".id", "repos/o/r/issues",
              "-f", "k1=SEPFTOK",
              "--field", "k2=SEPLONGTOK",
@@ -368,15 +365,13 @@ class TestShimFallback(DrillTestCase):
             self.assertIn(flag, fallback)
         self.assertTrue(fallback.rstrip().endswith("-f"), fallback)
 
+    @unittest.skipIf(IS_WINDOWS, "POSIX permission bits and umask do not apply on Windows")
     def test_j_shim_creates_state_dir_0700(self):
         # Issue #207 D9b: the shim creates the state dir owner-only
         # before writing fallback.log, whatever the umask. A pre-existing
         # shared directory keeps its mode; only the trace is 0600.
         broken = self.root / "broken"
-        (broken / "bin").mkdir(parents=True)
-        shutil.copy(SHIM, broken / "bin" / "ghg")
-        (broken / "bin" / "ghg").chmod(0o755)
-        (broken / "ghg.py").write_text("def broken(:\n")
+        broken_shim = make_broken_tree(broken)
         fresh = self.root / "fresh" / "state"
         loose = self.root / "loose"
         loose.mkdir()
@@ -387,7 +382,7 @@ class TestShimFallback(DrillTestCase):
                 env = self.env()
                 env["GHG_STATE_DIR"] = str(state)
                 proc = subprocess.run(
-                    [str(broken / "bin" / "ghg"), "run", "--",
+                    [str(broken_shim), "run", "--",
                      "api", "repos/o/r"],
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                     text=True, env=env, timeout=30)
@@ -400,6 +395,7 @@ class TestShimFallback(DrillTestCase):
         finally:
             os.umask(old_umask)
 
+    @unittest.skipIf(IS_WINDOWS, "native Windows Python cannot exec the POSIX shim through a symlink")
     def test_g_run_through_symlink_uses_real_gate(self):
         # The documented fleet install is a symlink (~/go/bin/ghg ->
         # .../tools/ghg/bin/ghg). The shim must resolve $0's symlink
@@ -431,6 +427,7 @@ class TestShimFallback(DrillTestCase):
 
 
 class TestLightweight(DrillTestCase):
+    @unittest.skipIf(IS_WINDOWS, "cmd.exe + Python startup budget differs on Windows")
     def test_e_median_gate_overhead_under_300ms(self):
         env = self.env()
         reps = 20
