@@ -3,22 +3,23 @@
 ## Pinned snapshot
 
 - **Source / fork URL:** https://github.com/pratik-saptarshi/rust-agentic-GOD
-- **Upstream parent:** `pratik-saptarshi/rust-agentic-GOD`, branch `feat/rust-port`
-- **Pinned redacted commit:** `12993c170447a109e05212ef5854b01057d8da62`
+- **Upstream parent:** `pratik-saptarshi/rust-agentic-GOD`, branch `main`
+- **Pinned redacted commit:** `1a36d78d35d1c6b61fc71de7fdb8b6d7d19eca37`
 - **Pinned redacted commit subject:** `chore(vendor): redact host-identifying detail for public AEP snapshot`
 - **Snapshot date:** 2026-12-06
-- **Branch carrying redaction:** `vendor/aep-redacted`, created from upstream-parent pin `a61684e241e79df13c99e95c1b96f4488ca71880`
+- **Branch carrying redaction:** `vendor/aep-redacted`, created from upstream-parent pin `3029506a3f80153136f9140117c170a4b410aaf1` (`main` `3029506…`)
 - **Snapshot payload:** every tracked file at the pinned redacted commit except `.github/**`; `PROVENANCE.md` is the only locally authored file in this vendored tree.
+- **Payload file count:** 56 files in this vendored tree: 55 tracked source files from the pinned commit plus this locally authored `PROVENANCE.md`; `.github/**` is excluded.
 
 ## License
 
-MIT. The copied `LICENSE` file in this tree is verbatim from the upstream parent at `a61684e241e79df13c99e95c1b96f4488ca71880`; the original copyright notice is preserved. No license text was rewritten.
+MIT. The copied `LICENSE` file in this tree is verbatim from the upstream parent at `3029506a3f80153136f9140117c170a4b410aaf1`; the original copyright notice is preserved. No license text was rewritten.
 
 ## Purpose
 
 Reference-only snapshot. Nothing in `reference/rust-agentic-god/` executes, is installed, is linked, is built, or is run. This tree is not a runtime; it is not wired into AEP; it is not a replacement for AEP Resource Governor; it is not a replacement for host `agent-safe`, `cargo-safe`, `cargo-safe` watchdog, dispatcher, supervisor, or sccache controls; it does not replace host `agent-safe` / `cargo-safe` / watchdog protections.
 
-Nothing in `reference/rust-agentic-god/` is loaded by AEP scripts, tests, workflows, hooks, packages, or runtime configuration. The vendored `tools/plan_to_project.py`, Rust binaries, Python modules, tests, `god_governance/`, `src/`, and `docs/` are inert reference material inside AEP.
+Nothing in `reference/rust-agentic-god/` is loaded by AEP scripts, tests, workflows, hooks, packages, or runtime configuration. The vendored `tools/plan_to_project.py`, `tools/github-activity-viz/`, Rust binaries, Python modules, tests, `god_governance/`, `src/`, and `docs/` are inert reference material inside AEP. `tools/github-activity-viz/` is never executed and no package install is performed for it.
 
 ## What transfers
 
@@ -33,7 +34,7 @@ Nothing in `reference/rust-agentic-god/` is loaded by AEP scripts, tests, workfl
 
 ## Explicit redaction record
 
-Source repository `pratik-saptarshi/rust-agentic-GOD`, original pinned commit `a61684e241e79df13c99e95c1b96f4488ca71880`, was first copied to local branch `vendor/aep-redacted`; the redaction commit is `12993c170447a109e05212ef5854b01057d8da62`. Original, unredacted content remains upstream at `https://github.com/pratik-saptarshi/rust-agentic-GOD`; the originals for substitutions live upstream, not in this tree. No redaction mapping is committed; the working mapping record is kept outside any repository.
+Source repository `pratik-saptarshi/rust-agentic-GOD`, original upstream-parent pin `3029506a3f80153136f9140117c170a4b410aaf1` on `main`, was first copied to local branch `vendor/aep-redacted`; the redaction commit is `1a36d78d35d1c6b61fc71de7fdb8b6d7d19eca37`, produced by cherry-picking existing redaction commit `12993c170447a109e05212ef5854b01057d8da62` onto `main` after verifying the two redacted docs were byte-identical at `a61684e241e79df13c99e95c1b96f4488ca71880`. Original, unredacted content remains upstream at `https://github.com/pratik-saptarshi/rust-agentic-GOD`; the originals for substitutions live upstream, not in this tree. No redaction mapping is committed; the working mapping record is kept outside any repository.
 
 Only these two upstream files were changed for redaction:
 
@@ -57,6 +58,7 @@ This vendored tree was produced with `git archive` from the pinned redacted comm
 
 - `.github/**` — owner CI; AEP owns CI. No owner workflows are vendored. The only AEP CI edit in this branch changes an existing vendor-freshness step label count; it does not vendor `.github` content from the source repository.
 - `config/host.local.json` — git-ignored local real pins; not tracked at pin, not read, not copied. Only `config/host.example.json` with placeholders is vendored.
+- `tools/github-activity-viz/` is included as inert reference; generated exports, caches, package installs, `node_modules`, and build outputs are not vendored. The tracked upstream `tools/github-activity-viz/exports/.gitkeep` placeholder is preserved; `tools/github-activity-viz` is never executed.
 - Build caches and generated artifacts — `.git`, `target`, `target/`, `__pycache__`, `*.pyc`, `*.pyo`, `.ruff_cache`, `.pytest_cache`, `.mypy_cache`, `sccache`, `.sccache`, `dist`, `build`, `node_modules`, `.DS_Store`, generated reports, journals, receipts, logs, checksums scratch files, temporary worktrees, and test temporary directories are not vendored. `.github/vendor-rust-agentic-god.sha256` in AEP is a generated checksum manifest for this snapshot, not a build cache.
 - No `.github/**` source-repository CI, CodeQL, Dependabot, CODEOWNERS, issue template, release workflow, or owner automation is included.
 
@@ -66,6 +68,7 @@ This vendored tree was produced with `git archive` from the pinned redacted comm
 - **`src/json.rs`:** hand-rolled small JSON reader for monitor records and pin files in the check-only reference port; included as reference source, not linked into AEP.
 - **`src/unicode_tables.rs`:** generated Unicode tables for Python `isalpha` / `isdecimal` router character classes; the generator is not in the repository. The tables are vendored verbatim and must not be hand-edited inside this reference tree.
 - **`tools/plan_to_project.py`:** standard-library-only `gh` CLI sync tool for projecting `docs/GOVERNANCE_PLAN.md` onto GitHub Projects V2 draft items. It has write capability: `apply` creates missing draft items and updates fields only when `--apply` is passed; without `--apply`, `apply` is a dry run; `plan` and `verify` are read-only except `plan --offline` parses locally. It can create draft items and set field values; it never renames or deletes a project, field, or item. It needs the GitHub `project` token scope. It is **never executed** for this vendoring and was not run against any live or offline board; no `GOD_LIVE`, `gh`, cargo, or `agent-safe` invocation was used.
+- **`tools/github-activity-viz/`:** reusable account & repository GitHub activity exporter and HTML dashboard reference tree. It is inert reference only; it is **never executed**, no package install is performed, no `pip install`, `pip install -e .`, `gh-activity`, `PYTHONPATH=src python3 -m gh_activity`, or package build is run, and no generated exports or caches are created. The tracked `exports/.gitkeep` placeholder and source docs such as upstream installation instructions are reference content, not authorization to install or run.
 - **No MSRV or `rust-toolchain`:** the vendored `Cargo.toml` declares no `rust-version`, no MSRV, and no `rust-toolchain` / `rust-toolchain.toml` file. Nothing claims a verified minimum Rust version.
 - **Check-only nature:** `god_governance/` must not exec a command, write to the host, or accept a command to run. The Rust reference port does not start an agent, exec Cargo, write receipts, create leases, or sit on any production path.
 
@@ -73,7 +76,8 @@ This vendored tree was produced with `git archive` from the pinned redacted comm
 
 - **2026-12-06:** initial reference-only vendor snapshot in AEP on branch `feat/reference-rust-agentic-god`, branch point `origin/develop`; AEP branch is local only and unmerged to `main`.
 - **2026-12-06:** upstream-parent pin `a61684e241e79df13c99e95c1b96f4488ca71880`; local `vendor/aep-redacted` commit `12993c170447a109e05212ef5854b01057d8da62`; only `docs/GOVERNANCE_PLAN.md` and `docs/BOARD.md` were changed for host-identifying redaction; `.github/**`, `config/host.local.json`, caches, and other exclusions above were not copied.
-- **Branch state:** `vendor/aep-redacted` on the source repo and `feat/reference-rust-agentic-god` in AEP are local commits only; `vendor/aep-redacted` is not merged to `main`; no push, PR, or origin mutation was performed.
+- **2026-12-06:** re-pinned from `feat/rust-port` (deleted) to `main` `3029506a3f80153136f9140117c170a4b410aaf1`, added `tools/github-activity-viz/`; `feat/rust-port` was merged and deleted. `feat/rust-port` was merged (squash-merged Rust port #5) and `main` `3029506` contains the whole Rust port plus `tools/github-activity-viz/`. Source `vendor/aep-redacted` was reset from `origin/main`, redaction commit `12993c170447a109e05212ef5854b01057d8da62` was cherry-picked, and current source pin is `1a36d78d35d1c6b61fc71de7fdb8b6d7d19eca37`. `tools/github-activity-viz` is inert reference (never executed, no package install).
+- **Branch state:** `vendor/aep-redacted` on the source repo and `feat/reference-rust-agentic-god` in AEP; `vendor/aep-redacted` is not merged to `main`; no merge, PR-ready change, review-thread resolution, or comment action is performed.
 - **Policy:** `sync-then-repin`. Future updates re-vendor wholesale from a newly reviewed source pin, recreate redaction on `vendor/aep-redacted`, re-check exclusions, re-run secret scans and vendor gates, and regenerate `.github/vendor-rust-agentic-god.sha256`; edit nothing inside `reference/rust-agentic-god/` in place. Freshness review due **2026-12-20**; decision date **2026-12-06**.
 - **Vendor count:** AEP strict vendor count was bumped 15 → 16 for this added tree; unrelated counts were not changed.
 
@@ -91,4 +95,4 @@ Supplemental keyword scan (stdlib recursive scan of this tree; checks `ghp_`, `g
 
 **Final checksum scan after checksum generation** is run after `.github/vendor-rust-agentic-god.sha256` exists in AEP; no files inside `reference/rust-agentic-god/` are edited after checksum generation.
 
-<!-- vendor-freshness: {"tree":"rust-agentic-god","pin":"12993c170447a109e05212ef5854b01057d8da62","repo":"pratik-saptarshi/rust-agentic-GOD","branch":"vendor/aep-redacted","parent":"pratik-saptarshi/rust-agentic-GOD","parent_branch":"feat/rust-port","policy":"sync-then-repin","decision_date":"2026-12-06","review_due":"2026-12-20"} -->
+<!-- vendor-freshness: {"tree":"rust-agentic-god","pin":"1a36d78d35d1c6b61fc71de7fdb8b6d7d19eca37","repo":"pratik-saptarshi/rust-agentic-GOD","branch":"vendor/aep-redacted","parent":"pratik-saptarshi/rust-agentic-GOD","parent_branch":"main","policy":"sync-then-repin","decision_date":"2026-12-06","review_due":"2026-12-20"} -->

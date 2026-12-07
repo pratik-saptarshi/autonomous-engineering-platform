@@ -13,6 +13,7 @@ Nothing here is deployed software. `god_governance/` is a check-only reference p
 | `docs/GOVERNANCE_PLAN.md` | the plan, capability tree, gap register and evidence log |
 | `docs/BOARD.md` | the GitHub Projects V2 board that mirrors the plan, and how to sync it |
 | `tools/plan_to_project.py` | dry-run-first sync of the plan to the board (stdlib only) |
+| `tools/github-activity-viz/` | reusable account & repository GitHub activity exporter and HTML dashboard (stdlib only) |
 | `docs/ANALYSIS_INSTALLED_SCRIPTS.md` | inventory of the installed scripts, adapt/defer/exclude decisions, findings and deliberate differences |
 | `god_governance/` | check-only Python reference port: config, admission, dispatch policy, routing |
 | `src/` | check-only Rust reference port: config, admission, dispatch policy, routing, JSON and SHA-256 |
