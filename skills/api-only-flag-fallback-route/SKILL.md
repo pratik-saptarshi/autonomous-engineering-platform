@@ -69,26 +69,40 @@ runtime flag.
    and unresolved-thread count from API reads. Re-confirm every
    premise of the finding or fix against API-fetched file contents at
    the pinned head.
-2. **Construct via the git-data API.** Every commit is built as
-   blob → tree → commit → ref update, with the explicit commit
-   identity the repo's rules require. No local clone, worktree, or
-   git operation touches the repository. Keep the request payloads
-   and returned SHAs in the run record. Together with the check that
-   each pushed blob's hash equals the constructed file's hash, they
-   are the construction proof.
+2. **Construct via the git-data API — publication withheld.** Every
+   commit is built as blob → tree → commit, with the explicit commit
+   identity the repo's rules require — and construction stops at the
+   commit object: no ref update happens in this step. The
+   constructed head is recorded by SHA and held on a staging ref
+   (`staging/<pr>-<shortsha>`) so the judge and CI can address it;
+   the staging ref is not the PR branch, and the PR branch does not
+   move. No local clone, worktree, or git operation touches the
+   repository. Keep the request payloads and returned SHAs in the
+   run record. Together with the check that each pushed blob's hash
+   equals the constructed file's hash, they are the construction
+   proof.
 3. **Judge on API evidence.** Panel and supreme-judge seats receive
-   API-fetched texts and diffs, never a local checkout of the flagged
-   tree. State the evidence ceiling explicitly in the record (what
-   the seats could and could not see).
+   API-fetched texts and diffs of the staging head, never a local
+   checkout of the flagged tree. State the evidence ceiling
+   explicitly in the record (what the seats could and could not
+   see).
 4. **Discharge execution through CI.** Tests do not run locally; CI
-   at the constructed head is the execution discharge. Before
+   at the staging head is the execution discharge. Before
    constructing, establish that CI exercises the changed
-   surface (which job runs it, on which triggers). If CI does not
-   exercise it, the discharge is void — say so and stop for the owner.
+   surface (which job runs it, on which triggers, and how a run is
+   fired at the staging head). If CI does not exercise it, the
+   discharge is void — say so and stop for the owner.
 5. **Verify identity at every gate.** Head SHA and tree hash are
    re-read via API at each gate boundary — before judging, before
    pushing, before arming — and compared against the record.
-6. **Disposition via GraphQL.** Thread replies — and any PR-body
+6. **Publish — the gated ref update.** Only after the judge has
+   returned PASS and CI is green at the staging head, update the
+   PR-branch ref to the staging head in a single ref update. This
+   update is the step the remediation-cycle's no-push-until-PASS
+   gate governs; it never appears inside construction. Re-read the
+   branch head SHA and tree hash via API after the update and
+   compare against the record before disposition.
+7. **Disposition via GraphQL.** Thread replies — and any PR-body
    correction the cycle makes — go through the outgoing-text gate,
    with fixed@<sha> receipts in the finding's own thread; resolutions
    via GraphQL mutations; the unresolved count is re-listed via API
