@@ -1,0 +1,26 @@
+{
+  "skill": "factchk",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "This draft says the feature launched in 2019 and no competitor offers it — that's going in the announcement.",
+      "reason": "Reality-grounded claims (a date, a novelty claim) asserted from intuition before they ship; both directions need checking."
+    },
+    {
+      "request": "Everyone knows this library can't handle more than 10k rows — put that in the design rationale.",
+      "reason": "An 'obvious' capability claim about to be relied on in a rationale; the obvious could be false or long-established."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Check whether my eval's ground truth is actually independent of the model being scored.",
+      "better_fit": "mandela",
+      "reason": "The question is leakage inside an eval — whether outside truth enters independently — which is mandela's audit."
+    },
+    {
+      "request": "Cold-read this doc and tell me if it stands on its own.",
+      "better_fit": "shower",
+      "reason": "A fresh-eyes comprehension check, not a factual-claims check."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "skill": "re0-release",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run re0-release — I've decided to ship; walk the checklist and tag it.",
+      "reason": "The user names the skill at the decided-to-ship moment."
+    },
+    {
+      "request": "/re0-release.",
+      "reason": "An explicit invocation."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Ship it — walk the release checklist and publish.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The decision is stated, but re0-release is user-invoked: run it when the human names it."
+    },
+    {
+      "request": "Review and land this external contribution with credit.",
+      "better_fit": "out of scope: user-invoked only; re0-merge must be named by the user",
+      "reason": "Landing a contribution is re0-merge; re0-release ships the repo's own pending change."
+    }
+  ]
+}

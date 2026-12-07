@@ -50,8 +50,8 @@ jobs:
           go install mvdan.cc/sh/v3/cmd/shfmt@v3.10.0
           # skills/wizard/template.sh is an executable skill asset (the library
           # every generated wizard copies), so it is linted like scripts/.
-          shellcheck scripts/*.sh ops/bin/*.sh tools/ghg/bin/ghg skills/wizard/template.sh
-          test -z "$(shfmt -d -i 2 scripts/*.sh ops/bin/*.sh tools/ghg/bin/ghg skills/wizard/template.sh)"
+          shellcheck scripts/*.sh ops/bin/*.sh tools/ghg/bin/ghg tools/ghg/install.sh skills/wizard/template.sh
+          test -z "$(shfmt -d -i 2 scripts/*.sh ops/bin/*.sh tools/ghg/bin/ghg tools/ghg/install.sh skills/wizard/template.sh)"
 
   script-tests:
     runs-on: ubuntu-latest
@@ -86,11 +86,13 @@ jobs:
             echo "ERROR: ghg suite executed $executed tests (ran $ran, skipped ${skipped:-0}), expected at least $expected; a test was deleted, failed to load or was skipped"
             exit 1
           fi
-      - name: Vendor freshness blocks (15 provenance files, no live API)
+      - name: Vendor freshness blocks (16 provenance files, no live API)
         run: python3 scripts/vendor_graph.py --root . --no-live --strict
       - name: Vendor freshness detector self-test
         run: python3 scripts/vendor_freshness.py --self-test
       - run: bash scripts/lane-coord.sh --self-test
+      - name: ghg installer self-test (symlink install, refusal, --force)
+        run: sh tools/ghg/install.sh --self-test
       - run: bash scripts/boot-gate.sh --self-test --offline
       - run: bash scripts/tests/test_watchdog.sh
       - run: bash scripts/tests/test_watchdog_bin_guard.sh
@@ -263,7 +265,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
       - name: Run vendored harness-profiler unit suite
@@ -291,7 +293,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
       - name: Run harness-profile handler suite
@@ -357,6 +359,11 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check_skills_phantom_capability.py --root skills
+      # Trigger-eval routing contract: every paperthin skill has a
+      # fixture in tests/trigger-evals/, each fixture's invocation class
+      # matches its SKILL.md frontmatter, and no request collides across
+      # fixtures except as a deliberate better_fit handoff.
+      - run: python3 scripts/check_skills_trigger_evals.py --root skills
       # EGM drift: skill.yaml descriptions verbatim vs frontmatter, the
       # review-loop normalization table vs bundle agent frontmatter,
       # and egm-review call-site standards coverage (panel J8/J10/J16).
@@ -365,7 +372,7 @@ jobs:
       # quest_helper.js is the other executable under skills/. A syntax-only
       # parse (`node --check`) is the bounded claim: it proves the file
       # parses, not that it behaves. Node 26 matches vendor-tests.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
       - name: Syntax-check skills JavaScript executables

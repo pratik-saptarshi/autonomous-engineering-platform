@@ -1,0 +1,26 @@
+{
+  "skill": "re0-git",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run re0-git on the commit I just made.",
+      "reason": "The user names the skill after a commit: rewrite the message so git log alone hands off."
+    },
+    {
+      "request": "/re0-git — rewrite that commit message in our log style.",
+      "reason": "An explicit invocation."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Rewrite the message of my last commit into a clean handoff form.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The task matches, but re0-git is user-invoked: run it when the human names it after a commit."
+    },
+    {
+      "request": "Refresh this artifact into a clean v0.",
+      "better_fit": "re0",
+      "reason": "Artifact refresh is re0; re0-git touches only commit messages."
+    }
+  ]
+}
