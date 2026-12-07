@@ -92,8 +92,14 @@ def build(root, findings=False, live=True):
                 })
             if e.get("parent"):
                 owner = repo.split("/")[0]
+                # A snapshot can sit on a branch of the same repository as its
+                # upstream (a redacted or vendor branch rather than a distinct
+                # fork). GitHub rejects the cross-repo "owner:branch" head form
+                # inside one repository, so compare the plain branch there.
+                same_repo = e["parent"].lower() == repo.lower()
+                head_ref = branch if same_repo else f"{owner}:{branch}"
                 e["fork_vs_upstream"] = _compare(
-                    e["parent"], e["parent_branch"], f"{owner}:{branch}"
+                    e["parent"], e["parent_branch"], head_ref
                 )
                 if "error" in e["fork_vs_upstream"]:
                     problems.append({
