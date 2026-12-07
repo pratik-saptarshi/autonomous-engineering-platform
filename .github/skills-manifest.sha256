@@ -201,7 +201,7 @@ dcfb6c8eccd08bd7ce4b9fc1928cd4c3a6794b49a512e0afa1aea87e1e332195  ./archify/scri
 f6ec68d16b8b2a8a1c55b3e5cbb121a8557b86a5c59a6a0503e798db9c0e75ee  ./archify/scripts/generate-validators.mjs
 c2c99c4153cf21f0526cf3f041c1d81716017be182d404173f8961fa494e8c8c  ./archify/scripts/render-examples.mjs
 1ea25551e0359e547267d40e83812ffd1a7bdf7398826b65f2a2fcf1a11ba596  ./archify/skill-release.json
-d6a72865d5aa92db4ab1087b9f40ea5f787c90e3632bd8699a1d7eff74e22866  ./authorization-currency-check/SKILL.md
+d663b3899a0a1391df202fb8691dc3aeade62091abc0f38bad43a86512423090  ./authorization-currency-check/SKILL.md
 85639c97515eb1029fb09c01e48fa77bc71d0f9fadbf7606e382bf6e5ebb52a4  ./auto-merge-tripwire/SKILL.md
 b3dd527a9d0f8990fcc6be530513db02093fc5c659148d16b1da682223ea7a4a  ./autobahn/SKILL.md
 4906691fc700d49bcade774f4b3b93cce600eb9556070831c5034bc79a7b041d  ./brainstorming/FORK.md

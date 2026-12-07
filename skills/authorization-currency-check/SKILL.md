@@ -82,14 +82,14 @@ The steps above run when an authorization is received or taken up. This limb run
 
 ### Procedure
 
-1. **Re-verify the live head and diff identity.** Read the live head SHA first-hand and compare both the SHA and the diff (tree or patch identity) against the authorized pin — the head and diff the verdict, CI run, or ruling actually covered. A matching title, branch name, or commit message is not identity.
+1. **Re-verify the live head and tree identity.** Read the live head SHA first-hand and compare both the SHA and the tree hash against the authorized pin — the head and tree the verdict, CI run, or ruling actually covered. Patch identity is not identity: an equal patch-id or an equal-looking diff can sit on a different tree, and a verdict that covered one tree does not cover another. A matching title, branch name, or commit message is not identity either.
 2. **If head and diff match the pin:** proceed with the authorized step, and state in the execution report that the execution-time re-verification ran and matched.
 3. **If the head has moved, test for a parallel hand before treating it as drift.** A moved head may be the owner's own work — a merge taken in the GitHub UI, a merge-up pushed minutes before the merge tap — or another lane's. Establish who moved it and what the new head contains; do not assume either malice or equivalence.
-4. **Verify the parallel hand's work byte-for-byte against the verified pin.** Compare the parallel head's diff or tree against the CI-verified / judged pin, not against a summary of it.
-   - **Identical:** proceed with the remaining authorized work. Report the parallel hand honestly in the execution report — what the parallel hand did, at which head, and that its work was verified byte-identical to the pin before the lane proceeded. Do not claim the parallel work as the lane's own, and do not re-do it.
-   - **Different:** stop and surface the delta to the owner. Never duplicate the parallel work, override it, or silently absorb it into the authorized verdict — a verdict, CI result, or ruling that covered the pin does not cover a different diff, however close.
+4. **Verify the parallel hand's work by tree identity against the verified pin.** Compare the parallel head's tree hash against the CI-verified / judged pin's tree hash, not against a summary of it and not by patch identity.
+   - **Identical:** the tree hashes match — proceed with the remaining authorized work. Report the parallel hand honestly in the execution report — what the parallel hand did, at which head, and that its work was verified tree-identical to the pin before the lane proceeded. Do not claim the parallel work as the lane's own, and do not re-do it.
+   - **Different:** the tree hashes differ — including the case where the patch or diff looks identical but the tree does not — stop and surface the delta to the owner. Never duplicate the parallel work, override it, or silently absorb it into the authorized verdict — a verdict, CI result, or ruling that covered the pin does not cover a different tree, however close the diff looks.
 
-- **Stop condition:** the parallel head cannot be compared byte-for-byte to the pin, or its provenance cannot be established. Unverifiable is not identical; stop and report what could not be compared.
+- **Stop condition:** the parallel head's tree hash cannot be compared to the pin's, or its provenance cannot be established. Unverifiable is not identical; stop and report what could not be compared.
 
 ### Worked examples
 
