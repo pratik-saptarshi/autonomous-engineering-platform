@@ -359,6 +359,11 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check_skills_phantom_capability.py --root skills
+      # Trigger-eval routing contract: every paperthin skill has a
+      # fixture in tests/trigger-evals/, each fixture's invocation class
+      # matches its SKILL.md frontmatter, and no request collides across
+      # fixtures except as a deliberate better_fit handoff.
+      - run: python3 scripts/check_skills_trigger_evals.py --root skills
       # EGM drift: skill.yaml descriptions verbatim vs frontmatter, the
       # review-loop normalization table vs bundle agent frontmatter,
       # and egm-review call-site standards coverage (panel J8/J10/J16).
