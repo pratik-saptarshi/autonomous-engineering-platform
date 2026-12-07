@@ -160,11 +160,46 @@ class VendorGraphTest(unittest.TestCase):
                 vendor_graph.main()
         self.assertEqual(cm.exception.code, 1)
 
+    def test_same_repo_parent_compares_branch_without_owner_prefix(self):
+        # A redacted snapshot can live on a non-default branch of the same
+        # repository as its upstream, rather than on a distinct fork. GitHub's
+        # compare API rejects the cross-repo "owner:branch" form inside one
+        # repository, so same-repo entries must compare the plain branch name.
+        d = self.root / "reference" / "same-repo"
+        d.mkdir(parents=True)
+        block = {"tree": "same-repo", "pin": "deadbeef",
+                 "repo": "pratik-saptarshi/same-repo", "branch": "vendor/redacted",
+                 "parent": "pratik-saptarshi/same-repo", "parent_branch": "feat/port",
+                 "policy": "sync-then-repin",
+                 "decision_date": "2026-11-19", "review_due": "2026-12-19"}
+        (d / "PROVENANCE.md").write_text(
+            "# Provenance\n\npinned at deadbeef\n\n"
+            + BLOCK.format(payload=json.dumps(block)) + "\n",
+            encoding="utf-8",
+        )
+        calls = []
+
+        def record(*args, **kwargs):
+            calls.append(args)
+            return json.dumps({"ahead_by": 0, "behind_by": 0, "status": "identical"})
+
+        with mock.patch.object(vendor_graph, "run_gh", side_effect=record):
+            vendor_graph.build(self.root, findings=True)
+        compares = [a[1] for a in calls if "compare" in a[1]]
+        self.assertIn(
+            "repos/pratik-saptarshi/same-repo/compare/feat/port...vendor/redacted",
+            compares,
+        )
+        self.assertFalse(
+            any("pratik-saptarshi:vendor/redacted" in c for c in compares),
+            compares,
+        )
+
     def test_test_count_asserted(self):
         # Count assertion mirrors the repo's CI gate: deleting a test fails this.
         src = Path(__file__).read_text(encoding="utf-8")
         needle = "    def " + "test_"
-        self.assertEqual(src.count(needle), 11)
+        self.assertEqual(src.count(needle), 12)
 
 
 if __name__ == "__main__":
