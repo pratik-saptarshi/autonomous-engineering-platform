@@ -1,0 +1,26 @@
+{
+  "skill": "shower",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "I've been in this session for hours — cold-read this doc with fresh eyes and tell me if it stands alone.",
+      "reason": "Accumulated session bias has worn away the author's fresh eyes; a zero-context cold read is the request."
+    },
+    {
+      "request": "Before I hand this off, have a zero-context reviewer check whether it makes sense cold.",
+      "reason": "A clean-room comprehension smoke test before a handoff."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Taste-test the skill I just wrote with our own checks before I call it done.",
+      "better_fit": "sip",
+      "reason": "Running our own skills over a just-changed artifact is sip; shower only diagnoses comprehension, it does not run the suite."
+    },
+    {
+      "request": "Verify the factual claims in this draft before it ships.",
+      "better_fit": "factchk",
+      "reason": "Claim verification against sources is factchk, not a comprehension cold read."
+    }
+  ]
+}
