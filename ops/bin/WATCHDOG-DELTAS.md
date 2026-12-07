@@ -17,7 +17,7 @@ Canonical watchdog source: `~/workspace/neurostrata/bin/watchdog-backup.sh`
   (339 lines, landed in PR #163 as commit `f9dcd636`).
 - Delta F sha256: `f6ee0938d9268a4f931f73100d2ac8adbb3542d0c8494b2c6eaa91a7771ec164`
   (438 lines, issue #21 phase 1).
-- Current sha256 after Delta H: `a0831cd79f12fe3ecca1891f1ef6c132391fa1565e572c0c546c071da884eeba`
+- Sha256 after Delta H: `a0831cd79f12fe3ecca1891f1ef6c132391fa1565e572c0c546c071da884eeba`
   (631 lines, review follow-up: activity-aware idle gate, capture retry, health
   phrase parity, restart-race evidence, owner-only rotated logs; plus the
   PR #236 death-classification fix: an empty recreated daemon.log no longer
