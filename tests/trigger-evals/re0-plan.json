@@ -1,0 +1,26 @@
+{
+  "skill": "re0-plan",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run re0-plan to open the casebook for a new iteration.",
+      "reason": "The user names the skill: open the iteration folder seeded with real content before re0-loop's first turn."
+    },
+    {
+      "request": "/re0-plan — seed the iteration folder.",
+      "reason": "An explicit invocation."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Open a new build cycle and run the build, QA loop.",
+      "better_fit": "re0-loop",
+      "reason": "Running the cycles is re0-loop; re0-plan is the casebook opened before its first turn."
+    },
+    {
+      "request": "Set up a fresh iteration folder with DESIGN, WORKFLOW, and EVIDENCE files.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The setup matches re0-plan, but it is user-invoked, paperthin-only, and fires only when named."
+    }
+  ]
+}

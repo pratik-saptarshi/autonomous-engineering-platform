@@ -1,0 +1,30 @@
+{
+  "skill": "catchup",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "I've been away two weeks — what happened on this project?",
+      "reason": "The human returns after a gap and asks what happened; catchup rebuilds context from live state, read-only."
+    },
+    {
+      "request": "I can't follow this anymore. What does 'the coil' mean here, and what needs me?",
+      "reason": "A stale mental model plus a vocabulary question: what needs them, what changed, what new words mean."
+    },
+    {
+      "request": "Catch me up: what changed since I last looked at this?",
+      "reason": "An explicit catch-up request after time away; a briefing, not an action."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Catch up the branch with main and resolve the conflicts.",
+      "better_fit": "out of scope: git operation",
+      "reason": "Same words, different act: this asks for a git merge, and catchup briefs — it does not act."
+    },
+    {
+      "request": "I've tracked everything closely; just tell me the single next best action.",
+      "better_fit": "nba",
+      "reason": "No context is lost; the ask is for one next action from live cycle state."
+    }
+  ]
+}

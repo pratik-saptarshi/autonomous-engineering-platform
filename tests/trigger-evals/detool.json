@@ -1,0 +1,26 @@
+{
+  "skill": "detool",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "This design doc names three vendors and two CLIs — make it portable so it still reads true if we switch stacks.",
+      "reason": "A durable artifact full of incidental stack nouns to replace with the mechanisms they mean."
+    },
+    {
+      "request": "Rewrite this architecture note so it describes the mechanism, not the product names.",
+      "reason": "Portability of a durable artifact is detool's exact remit."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Update the runbook with the exact kubectl command for the rollback.",
+      "better_fit": "out of scope: runbook step; tool-subject claims stay concrete",
+      "reason": "Runbooks and tool-subject claims keep concrete nouns by detool's own rule; only incidental nouns are replaced."
+    },
+    {
+      "request": "This paragraph is correct but bloated with padding — tighten it.",
+      "better_fit": "out of scope: user-invoked only; debloat must be named by the user",
+      "reason": "The complaint is verbosity, not stack nouns; compression is debloat's remit."
+    }
+  ]
+}
