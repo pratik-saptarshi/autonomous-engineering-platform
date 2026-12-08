@@ -26,7 +26,7 @@ Fleet note: AEP is the canonical version-of-record for skills; this live copy ta
 Required unless marked conditional. Per-section guidance is the recipe; `templates/README.template.md` is the fill-in skeleton.
 
 | # | Section | Required? | Guidance |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Hero | Required | Project name, one-line pitch (what + how + differentiator in one sentence), a tight badge row (license, status, core tech — 3–5 badges, each true), then an honest-status banner in a blockquote when the project is not yet shipped. |
 | 2 | Why this exists | Required | The problem as lived today (fragmented, manual, untrustworthy), then what this project replaces it with — as outcome bullets, not feature bullets. |
 | 3 | Surfaces / who it's for | Required | Table: surface or entry point × audience × what it does. One row per real audience. |
@@ -86,7 +86,7 @@ Any mismatch: the repo state wins, the README is fixed in the same pass — neve
 ## Anti-patterns
 
 | Anti-pattern | Why it fails |
-|---|---|
+| --- | --- |
 | Badge spam (10+ shields, vanity metrics) | Each badge is a claim; spam destroys the credibility the true ones build. |
 | Feature list for unbuilt features, unlabelled | The single most common overclaim. Planned items live under Planned / design-target labels, or not at all. |
 | Roadmap table frozen at launch | States rot silently; the drift check exists because this always happens. |

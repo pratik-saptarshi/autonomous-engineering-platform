@@ -1,5 +1,6 @@
 # {{Project Name}}
 
+<!-- markdownlint-disable-next-line MD001 -->
 ### {{One-line pitch: what it is + how it works + the differentiator, in one sentence.}}
 
 <!-- Badge row: 3–5 badges, every one factually true (license, status, core tech).
@@ -25,7 +26,7 @@
 <!-- One row per real audience or entry point. -->
 
 | Surface | Who it's for | What it does |
-|---|---|---|
+| --- | --- | --- |
 | {{…}} | {{…}} | {{…}} |
 
 ## Architecture at a glance
@@ -50,7 +51,7 @@ link the condensed brief, e.g. `docs/ARCHITECTURE.md`, when one exists.}}
 <!-- Only positions actually adopted. This section is the credibility engine. -->
 
 | Decision | Position | Why |
-|---|---|---|
+| --- | --- | --- |
 | {{…}} | {{…}} | {{…}} |
 
 <!-- CONDITIONAL — an adopted architecture/design brief exists:
@@ -86,7 +87,7 @@ flowchart LR
 ```
 
 | Release / Milestone | Outcome | Exit criteria (flavour) |
-|---|---|---|
+| --- | --- | --- |
 | {{…}} | {{…}} | {{…}} |
 
 <!-- CONDITIONAL — a real design/review process exists:
@@ -101,7 +102,7 @@ alternatives rejected, with reasons. Never invent a process.}}
 <!-- MANDATORY. Fill this in BEFORE writing feature prose anywhere above. -->
 
 | | |
-|---|---|
+| --- | --- |
 | **Real today** | {{…}} |
 | **In progress** | {{…}} |
 | **Planned (design targets)** | {{…}} |
