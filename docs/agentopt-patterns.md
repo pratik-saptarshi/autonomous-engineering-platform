@@ -95,10 +95,13 @@ A local validation gate is asked four questions:
 ### Repeated selection is priced — and the caveat that travels with it
 
 Under α-spending, the k-th selection made on the same CONFIRM set must
-clear z ≥ Φ⁻¹(1 − α_c/k), where α_c derives from the base threshold. Each
-successive selection faces a higher bar, which converts reuse of one
-held-out set from silent multiple-comparison inflation into an explicitly
-priced budget.
+clear z ≥ Φ⁻¹(1 − α_c/[k(k+1)]), where α_c derives from the base
+threshold. The schedule is summable: since 1/[k(k+1)] = 1/k − 1/(k+1),
+the allocations telescope, and the spend over the first n selections
+totals α_c(1 − 1/(n+1)) — at most α_c however many selections are made.
+The first selection is allocated α_c/2. Each successive selection faces
+a higher bar, which converts reuse of one held-out set from silent
+multiple-comparison inflation into an explicitly priced budget.
 
 The caveat, recorded during the evaluation as divergence D-EO1: in
 EvalOpt's own code this correction is a default, not an invariant. A
