@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan: land the readme-forge skill in AEP</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; color: #1a1a1a; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; margin-top: 1.8rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #ccc; padding: 0.3rem 0.6rem; text-align: left; }
+  .meta { color: #555; }
+</style>
+</head>
+<body>
+<h1>Plan: land the readme-forge skill in AEP</h1>
+<p class="meta">Date: 2026-12-08 &middot; Branch: <code>chore/skills-add-readme-forge</code> &middot; Base: <code>develop</code> &middot; Directed by the repo owner, 2026-12-08.</p>
+
+<h2>Goal</h2>
+<p>Add the <code>readme-forge</code> skill to the AEP synced skill library, following the same shape as
+PR #217 (shape_assumption_audit) and PR #218 (egm-lite). The skill is an original work from the owner's
+own authorship lineage, distilled from the autonomous-security-platform README work and authored under
+the writing-skills discipline with a RED/GREEN test. It is a recipe skill for creating, rewriting, and
+auditing repository READMEs under a market-without-overclaiming rule: a mandatory honesty table
+(Real today / In progress / Planned / Not authorized / Not claimed) and claim traceability to repo state
+or adopted documents. The live working copy at <code>~/workspace/custom-skills/readme-forge/</code> is
+already tested and in effect; this PR makes AEP the version of record for it, per the fleet rule that
+AEP is canonical and a live change is a draft until it lands via the sync-PR flow.</p>
+
+<h2>Global constraints</h2>
+<ul>
+  <li>All PRs target <code>develop</code>; Conventional Commit subjects; never bypass branch protection.</li>
+  <li>All GitHub calls go through the <code>ghg</code> gateway; push and PR-create are pre-flighted with <code>ghg check</code>.</li>
+  <li>The repo copies under <code>skills/readme-forge/</code> are byte-identical to the live working copy;
+  no adaptation, no <code>FORK.md</code> (original skill, not a fork).</li>
+  <li>Merging is not part of this plan; the PR stops at merge-ready for the owner's per-PR call.</li>
+</ul>
+
+<h2>Tasks</h2>
+<table>
+  <tr><th>#</th><th>Task</th><th>Check</th></tr>
+  <tr><td>1</td><td>Copy <code>skills/readme-forge/SKILL.md</code> and
+  <code>skills/readme-forge/templates/README.template.md</code> byte-identical from the live tree.
+  (The live directory carries no <code>skill.yaml</code>; none is added.)</td>
+  <td><code>sha256sum</code> of both repo files equals the live files' hashes.</td></tr>
+  <tr><td>2</td><td>Add <code>readme-forge</code> to <code>.github/skills-sync-scope.txt</code> [skills],
+  alphabetically (after <code>readchk</code>, before <code>receiving-code-review</code>).</td>
+  <td>Scope diff is exactly one added line.</td></tr>
+  <tr><td>3</td><td>Regenerate <code>.github/skills-manifest.sha256</code> with
+  <code>scripts/check_skills_manifest.py --root skills --write</code> (the PR #217 method).</td>
+  <td><code>--check</code> passes; manifest diff is only the two new <code>./readme-forge/</code> entries.</td></tr>
+  <tr><td>4</td><td>Ship this plan in the PR under <code>docs/plans/</code>.</td>
+  <td>File present in the branch diff.</td></tr>
+  <tr><td>5</td><td>Run <code>scripts/check_policy_delta.py diff</code> between base and head; carry the
+  printed <code>policy-delta-sha256:</code> token in the PR body (skill additions register a power delta,
+  as in PRs #217/#218).</td>
+  <td>Token in the PR body matches the script output for the final head.</td></tr>
+</table>
+
+<h2>Verification</h2>
+<p>The manifest checker's own <code>--check</code> passes on the finished tree, both copied files verify
+byte-identical against the live tree by sha256, and the PR gate is the standard one: CI green on the
+final head, zero unresolved review threads, and a clean Codex receipt naming the final head. Re-running
+the manifest <code>--write</code> on the finished tree produces no further diff (idempotent).</p>
+</body>
+</html>
