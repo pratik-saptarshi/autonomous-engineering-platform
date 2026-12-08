@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan: ghg reserve-lock hardening — patience, serialization, fail-closed mutations</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; color: #1a1a1a; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; margin-top: 1.8rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #ccc; padding: 0.3rem 0.6rem; text-align: left; vertical-align: top; }
+  .meta { color: #555; }
+</style>
+</head>
+<body>
+<h1>Plan: ghg reserve-lock hardening — patience, serialization, fail-closed mutations</h1>
+<p class="meta">Date: 2026-12-08 &middot; Branch: <code>fix/ghg-reserve-lock-hardening</code> &middot; Base: <code>develop</code> (<code>cb63a9e2</code>) &middot; Directed by the repo owner, 2026-12-08 (adopted fix menu, steps 2&ndash;4; step 1, staggering the panel-trigger polls, was applied separately). Merging is the owner&rsquo;s per-PR call; this plan stops at a gate-clean, merge-ready PR.</p>
+
+<h2>Goal</h2>
+<p>Stop the ghg budget gateway from failing open under lock contention, and stop it from
+ever passing a <em>mutating</em> call ungated when the gate is broken. Every ghg call reserves
+budget in one shared SQLite ledger (<code>$GHG_STATE_DIR/ghg.db</code>) via
+<code>BEGIN IMMEDIATE &hellip; INSERT &hellip; COMMIT</code> &mdash; one writer at a time.
+<code>open_db</code> already sets WAL + <code>busy_timeout=5000</code>, and
+<code>Ledger.reserve_all</code> retries a busy <code>BEGIN IMMEDIATE</code> only 8&times; with
+~0.1&ndash;0.2&nbsp;s jitter. Under synchronized bursts (the two 15-minute panel triggers firing
+<code>pr list</code> polls in the same second) that patience exhausts, <code>reserve_all</code>
+raises <code>GateBroken</code>, and <code>_gated</code> fails <em>open</em>: the call executes
+ungated, is logged to <code>fallback.log</code>, and is counted in <code>ungated_errors</code>.
+The 2026-12-08 <code>fallback.log</code> shows the failure is not hypothetical and not
+read-only-only: a <code>project item-create</code> &mdash; a mutation &mdash; passed ungated
+at 1796715302 alongside the read-only poll traffic.</p>
+
+<h2>Global constraints</h2>
+<ul>
+  <li>All PRs target <code>develop</code>; Conventional Commit subjects and PR title; never bypass branch protection.</li>
+  <li>All GitHub calls go through <code>ghg</code> itself (<code>GHG_ACTOR=ghg-lock-fix</code>); every gated publish step is pre-flighted with <code>ghg check</code> before step 1 of the publish flow. On exit 75: stop and report the stage; never retry around the gate.</li>
+  <li>Python 3 standard library only (pinned by the existing <code>test_f_only_stdlib_imports</code>).</li>
+  <li><code>tools/ghg/ghg.py</code> is a policy-delta-modelled artefact: <code>DEFAULT_LIMITS</code> and the mutating-classification sets may be bound <em>only</em> by top-level literals, and the modelled tables must never be mutated at runtime (the checker&rsquo;s AST census refuses it). Any new classification set is a top-level literal. The PR body carries the <code>policy-delta-sha256:</code> token from <code>scripts/check_policy_delta.py diff</code>; new commits void the token, so it is regenerated after the final push.</li>
+  <li>CI asserts an executed-test floor for the ghg suite (<code>expected=151</code> in <code>ci.yml</code>, &ldquo;raise when tests are added&rdquo;): raise it by exactly the net number of new executed tests. Any <code>.github/workflows/**</code> change is followed by a local <code>./scripts/actionlint.sh</code> run before push.</li>
+  <li>The existing suite stays green. The one deliberate behaviour change to a pinned test: <code>test_reaper_path_under_lock_raises_gatebroken</code> keeps its assertions (GateBroken, no <code>denied</code> row) but pins a short reserve patience via the new env knob so the suite does not pay the production patience on every run.</li>
+  <li>Charging semantics do not change: <code>classify()</code> output for every argv is byte-identical before and after. The fail-closed classification is a <em>separate</em> predicate used only on the gate-broken path.</li>
+</ul>
+
+<h2>Design</h2>
+
+<h3>(a) Reserve-path patience</h3>
+<p>Replace the fixed 8&times; short-jitter retry in <code>reserve_all</code> with a single
+deadline-based loop covering all three busy surfaces on the reserve path: the
+<code>reap_abandoned</code> entry update, <code>BEGIN IMMEDIATE</code>, and the in-transaction
+body. One deadline governs the whole attempt sequence: <code>GHG_RESERVE_PATIENCE_S</code>
+(float, default <strong>12&nbsp;s</strong>; accepted range (0,&nbsp;120], anything else falls
+back to the default with the same warning idiom as <code>GHG_LIMITS_JSON</code>). Sleeps are
+exponential backoff with jitter: base 0.05&nbsp;s doubling to a 1&nbsp;s cap, multiplied by
+0.5&ndash;1.5. A busy error at or past the deadline raises <code>GateBroken</code>, exactly as
+today &mdash; only the patience changes. <code>reap_abandoned</code> called standalone (watch
+housekeeping, <code>ghg check</code>/<code>status</code>) keeps its single-shot
+GateBroken-on-lock contract; only the call inside <code>reserve_all</code> joins the retry loop.</p>
+
+<h3>(b) Cross-process serialization: flock now, daemon documented</h3>
+<p><code>reserve_all</code> holds an exclusive <code>flock(2)</code> on a lock file beside the
+database (<code>&lt;db&gt;.lock</code>, created 0600) for its whole critical section (reap +
+reserve transaction). Contenders queue on the lock instead of colliding on SQLite&rsquo;s
+single-writer lock; acquisition itself waits inside the same patience deadline
+(non-blocking attempts + the same backoff), and a deadline expiry raises
+<code>GateBroken</code>. The DB file path is taken from <code>PRAGMA database_list</code>, so
+ledgers built on a caller-supplied connection (the watcher) lock the same file as ledgers
+built from a path; <code>:memory:</code> ledgers skip the lock. <code>fcntl</code> is imported
+under a guard &mdash; on a platform without it the lock is a no-op and the patience in (a)
+still applies. Crash safety: the lock is an open-file-description lock, released by the OS
+when the holder&rsquo;s fd closes, including on kill &mdash; there is no stale-lock state to
+reap, ever.</p>
+<p><em>Daemon comparison (the documented next step).</em> A small ledger daemon (one process
+owning the DB, clients over a Unix socket) would remove cross-process contention entirely
+and could batch reservations, but it adds a lifecycle surface this change deliberately
+avoids: daemon startup/restart semantics for a CLI invoked from cron, hooks and ad-hoc
+shells; a socket protocol and versioning; a new failure mode (daemon down) that is strictly
+worse than a locked DB because it also blocks <em>reads</em> of ledger state
+(<code>ghg status</code>); and a state-dir singleton that must survive VM replacement.
+The flock design keeps every existing property &mdash; serverless, per-call processes,
+state in one directory &mdash; and removes the collision class the log actually shows.
+<strong>Ruling: implement the lockfile; record the daemon as the next step if contention
+outgrows it</strong> (trigger: <code>ungated_errors</code> or gate-broken refusals recurring
+after this change ships, observable in <code>ghg status</code> and <code>fallback.log</code>).</p>
+
+<h3>(c) Snapshot refresh off the reserve critical path</h3>
+<p>Today <code>_gated</code> calls <code>ledger.snapshot()</code> <em>before</em>
+<code>reserve_all</code>: when the cached snapshot is stale, the refresh&rsquo;s
+<code>meta_set</code> writes take the DB write lock ahead of the reservation, and the refresh
+runs even for calls that are then denied. New order: if any cached snapshot exists (fresh
+<em>or</em> stale), reserve first and refresh afterwards (still opportunistic,
+failure-tolerant, and still skipped under the watcher&rsquo;s 1&nbsp;s floor idiom); only when
+<em>no</em> cache exists does the refresh stay before the reserve, because the first-use core
+seed must precede the first reserve decision. Denied calls no longer trigger a refresh at
+all. <code>_denial_line</code> keeps reading the cached snapshot for the core reset, as today.</p>
+
+<h3>(d) Fail-closed for mutations on a broken gate</h3>
+<p>When the gate is broken (ledger open failure or <code>GateBroken</code> from the reserve
+path), <code>_fail_open</code> splits by call class:</p>
+<ul>
+  <li><strong>Read-only calls</strong> keep today&rsquo;s behaviour exactly: exec ungated,
+  warning on stderr, <code>fallback.log</code> line, best-effort <code>ungated_error</code> row.</li>
+  <li><strong>Mutating calls are refused &mdash; not executed.</strong> The refusal prints a
+  clearly labelled stderr line (<code>ghg: GATE BROKEN (&hellip;); refusing to execute a
+  mutating call ungated: &lt;redacted argv&gt;</code>), appends a distinct
+  <code>fallback.log</code> line (<code>REFUSED mutating call (not executed)</code>), and
+  returns exit code <strong>70</strong>.</li>
+</ul>
+<p><em>Exit-code rationale.</em> 75 is budget denial (gate healthy, budget exhausted, retry at
+reset) and must stay unambiguous. 70 is already this codebase&rsquo;s &ldquo;gateway state
+unavailable &mdash; nothing executed&rdquo; code: the shim returns it for
+<code>check</code>/<code>status</code> when ghg.py is broken, <code>cmd_watch</code> returns
+it when the DB cannot open, and <code>_open_ledger</code> returns it for
+<code>check</code>/<code>status</code>/<code>prune</code>. Extending 70 to refused mutations
+keeps one meaning across every verb: the gateway itself is broken, nothing ran, fix the
+gateway &mdash; do not retry blindly. A named constant (<code>GATE_BROKEN_EXIT = 70</code>)
+pins the convention in code.</p>
+<p><em>Classification.</em> A new predicate, <code>mutating_call(argv)</code>, used only on
+the gate-broken path. It is <code>_is_mutating(argv)</code> (the existing charging signal)
+<strong>or</strong> any extended signal below. When in doubt, the extended signals bias to
+mutating: a read-only call wrongly refused costs a retry after the gateway is fixed; a
+mutation wrongly passed is an unbudgeted, unaccounted write. The full table:</p>
+<table>
+  <tr><th>Class</th><th>argv shapes</th><th>Gate-broken behaviour</th></tr>
+  <tr><td>Read-only</td><td><code>pr view|list|checks|status|diff</code>, <code>issue view|list|status</code>, <code>run view|list</code>, <code>workflow list|view</code>, <code>repo view|list</code>, <code>search &hellip;</code>, <code>release view|list|download</code>, <code>gist view|list</code>, <code>project list|view|item-list|item-view|field-list</code>, <code>api</code> with GET semantics (no mutating method, no payload flags), and any argv with no mutating signal</td><td>Fail-open pass-through (unchanged)</td></tr>
+  <tr><td>Mutating &mdash; existing signal</td><td>Subcommand in {create, comment, merge, edit, close, reopen, review, label, upload, delete} for any command; <code>workflow run</code>; <code>api</code> with <code>-X/--method</code> in {POST, PUT, PATCH, DELETE} (separate, <code>=</code>, or attached spelling) or any payload flag (<code>-f</code>, <code>-F</code>, <code>--field</code>, <code>--raw-field</code>, <code>--input</code>, any spelling)</td><td>Refused, exit 70</td></tr>
+  <tr><td>Mutating &mdash; extended exact set</td><td>Subcommand in {ready, pin, unpin, lock, unlock, transfer, rerun, cancel, enable, disable, add, remove, set, unset, archive, unarchive, fork, convert, mark, move, link, unlink, duplicate, restore}</td><td>Refused, exit 70</td></tr>
+  <tr><td>Mutating &mdash; extended suffix rule</td><td>Subcommand whose last dash-segment is in {create, add, edit, delete, remove, archive, close, set} &mdash; covers the compound families the exact sets miss, e.g. <code>project item-create</code> (the mutation observed passing ungated on 2026-12-08), <code>item-add</code>, <code>item-archive</code>, <code>field-create</code></td><td>Refused, exit 70</td></tr>
+  <tr><td>Deliberately not mutating</td><td><code>pr checkout</code>, <code>auth &hellip;</code>, <code>extension &hellip;</code> &mdash; local-state effects only, no GitHub-side write; <code>api --cache &hellip;</code> GET caching</td><td>Fail-open pass-through (unchanged)</td></tr>
+</table>
+<p><em>Adjacent surface, recorded not changed:</em> the <code>bin/ghg</code> shim&rsquo;s own
+degradation path (ghg.py uncompilable / no Python 3) execs <code>run</code> argv ungated
+regardless of class. That is a different failure (the gateway <em>code</em> is broken, not
+its ledger) and a shell-side change with its own drill tests; it is named here so the
+residual is explicit, and it is the first candidate for a follow-up once this change lands.</p>
+
+<h2>Idempotence and crash behaviour</h2>
+<ul>
+  <li><strong>Runs twice:</strong> every change is on the reserve path, which is already
+  re-entrant by design &mdash; a repeated call reserves, executes, and finalizes its own rows;
+  the flock only serializes. End state after two runs equals two clean single runs.</li>
+  <li><strong>Crashes halfway:</strong> a holder killed mid-reserve leaves at most
+  <code>reserved</code> rows, reaped as <code>abandoned</code> after the existing 10-minute
+  TTL &mdash; unchanged from today. The flock itself cannot go stale (fd-bound). A crash
+  between a refused mutation and the caller&rsquo;s retry is a no-op: nothing executed, so
+  the retry is the first execution, never a duplicate.</li>
+</ul>
+
+<h2>Tasks</h2>
+<table>
+  <tr><th>#</th><th>Task</th><th>Check (RED first, in /tmp, never committed)</th></tr>
+  <tr><td>1</td><td>Concurrency stress test, committed as <code>tools/ghg/tests/test_concurrency_stress.py</code>: N worker <em>processes</em> (not threads) with a synchronized start hammer <code>reserve_all</code>/<code>finalize</code> on one shared on-disk DB, including two workers looping <code>pr list</code>-shaped charges; the test counts <code>GateBroken</code> outcomes and asserts zero.</td><td>Run against the unmodified tree first: the test FAILS with a nonzero GateBroken count (RED evidence recorded in the PR description). After all tasks: passes.</td></tr>
+  <tr><td>2</td><td>(a) Deadline-based exponential-backoff retry in <code>reserve_all</code> covering reap + BEGIN + body; <code>GHG_RESERVE_PATIENCE_S</code> knob; the reaper-lock test pins a short patience, assertions unchanged.</td><td>Script: hold the DB with an exclusive lock for ~3 s while a reserve runs with default patience &rarr; reserve succeeds after release (unmodified tree: GateBroken). Full suite green.</td></tr>
+  <tr><td>3</td><td>(b) flock critical section in <code>reserve_all</code> (lock file beside the DB, path via <code>PRAGMA database_list</code>, <code>:memory:</code> skipped, no-fcntl platforms no-op).</td><td>Stress test (Task 1) green; lock file exists beside a file DB after a reserve and is absent for a <code>:memory:</code> ledger; 20-thread race test still exact (5 successes at cap 5).</td></tr>
+  <tr><td>4</td><td>(c) Snapshot reorder in <code>_gated</code>: cache-present &rarr; reserve before refresh, denied calls skip the refresh; no-cache &rarr; refresh (seed) before reserve, as today.</td><td>Script with a stub gh: on a warm-cache DB a gated call&rsquo;s ledger writes order reserve before any <code>rate_limit</code> meta write; a denied call performs no snapshot fetch; a fresh DB still seeds before its first reserve. Existing seeding tests green.</td></tr>
+  <tr><td>5</td><td>(d) <code>mutating_call()</code> predicate (new top-level literal sets) + fail-closed branch in <code>_fail_open</code> (exit 70, labelled stderr + fallback lines, no exec).</td><td>Unit table test over the classification table&rsquo;s rows; CLI test: broken DB + <code>pr create</code> &rarr; exit 70 and the stub gh is never invoked; broken DB + <code>pr view</code> &rarr; still fails open (existing test). <code>classify()</code> outputs unchanged across a probe corpus.</td></tr>
+  <tr><td>6</td><td>Docs: this plan ships in the PR; <code>tools/ghg/README.md</code> / <code>DRIFT-CHECK.md</code> updated only where they describe the changed behaviour (fail-open scope, <code>ungated_errors</code> meaning).</td><td>Docs diff limited to the behaviour paragraphs; markdownlint clean on touched .md files.</td></tr>
+  <tr><td>7</td><td>CI floor: raise the ghg executed-test <code>expected</code> in <code>ci.yml</code> by the net new executed tests; run <code>./scripts/actionlint.sh</code>.</td><td>Local suite&rsquo;s executed count equals the new floor; actionlint clean.</td></tr>
+</table>
+
+<h2>Gate</h2>
+<p>Full ghg suite green locally (executed count asserted) &rarr; independent whole-branch
+review &rarr; scrubbing-public-tree hygiene &rarr; push pre-flighted with <code>ghg check</code>
+&rarr; PR with the policy-delta token &rarr; CI green on the final head and every review
+comment/thread dispositioned (Codex reviewed the final head) &rarr; stop, merge-ready.
+The merge is the owner&rsquo;s tap.</p>
+
+</body>
+</html>
