@@ -2,8 +2,8 @@
 
 - **Source (fork):** https://github.com/pratik-saptarshi/docs-mcp-server
 - **Upstream:** https://github.com/arabold/docs-mcp-server
-- **Pinned commit:** `7e1ed7d` ("test(archive): keep the slow-consumer regression test inside the 100 ms budget (#32)")
-- **Snapshot date:** 2026-12-08 (re-pin; previous pin 2026-12-08 at `f4a569d`, 2026-12-04 at `18f5d99`; earlier 2026-12-04 at `3f4cbfb`, 2026-12-04 at `4369b95`, 2026-11-29 at `014a933`, 2026-11-19 at `5e1ce52`, 2026-11-16 at `506f27b`, 2026-11-09 at `0b6bbee`, first 2026-10-31 at `4e35baa`)
+- **Pinned commit:** `ab21f0a` ("fix(archive): feed gunzip from the read iterator so multi-chunk gzip archives cannot stall (#33)")
+- **Snapshot date:** 2026-12-08 (re-pin; previous pin 2026-12-08 at `7e1ed7d`, 2026-12-08 at `f4a569d`, 2026-12-04 at `18f5d99`; earlier 2026-12-04 at `3f4cbfb`, 2026-12-04 at `4369b95`, 2026-11-29 at `014a933`, 2026-11-19 at `5e1ce52`, 2026-11-16 at `506f27b`, 2026-11-09 at `0b6bbee`, first 2026-10-31 at `4e35baa`)
 - **License:** MIT (copyright 2025 Andre Rabold). `LICENSE` is preserved verbatim in this tree. The license was read from the tree itself, not from the GitHub API.
 - **Excluded from the vendor:** `.git` (history — the snapshot was produced with `git archive`). The source tree contains no symlinks, so nothing else was excluded. Upstream's own `.env.example` template is part of the faithful snapshot and is kept.
 - **Purpose:** reference snapshot of Andre Rabold's docs-mcp-server ("Grounded Docs MCP Server", version 3.5.0 per its `package.json`) — a TypeScript/Node MCP server that fetches documentation from websites, GitHub repositories, npm, PyPI, and local folders, indexes it, and serves version-matched search over MCP, a CLI, and a web UI, so an assistant answers from the documentation for the library versions in use instead of from memory. Studied and built from, not executed from here: nothing in this snapshot is installed, linked, or run, and a live run would execute from a live checkout of the fork, not from `reference/`, the same treatment as the other vendored trees.
@@ -28,7 +28,9 @@ This pin (2026-12-08, `f4a569d`) is four fork commits past `18f5d99`: the fork's
 
 This pin (2026-12-08, `7e1ed7d`) is one fork commit past `f4a569d`: fork PR #32, the fork-first fix for the Codex P1 this re-vendor's own review raised against `src/utils/archive/TarAdapter.test.ts` — the slow-consumer regression test paused 5 ms after each of its 40 entries (217 ms measured), over the 100 ms unit-test budget the tree's AGENTS.md states. The per-entry pause is now 1 ms, with the archive shape and assertion unchanged; verified on the fork that the test still fails against the pre-fix flowing-sniff adapter (8 of 40 entries listed) and passes in 48–76 ms against the current one. Content delta vs the previous snapshot: exactly that one test file.
 
-<!-- vendor-freshness: {"branch": "develop", "decision_date": "2026-12-08", "parent": "arabold/docs-mcp-server", "parent_branch": "main", "pin": "7e1ed7da6f20d432e8b5a88923136aece3ff8107", "policy": "sync-then-repin", "repo": "pratik-saptarshi/docs-mcp-server", "review_due": "2027-01-07", "tree": "docs-mcp-server"} -->
+This pin (2026-12-08, `ab21f0a`) is one fork commit past `7e1ed7d`: fork PR #33, the fork-first fix for the Codex P1 this re-vendor's review raised against `src/utils/archive/TarAdapter.ts` (thread `PRRT_kwDOVM-V987BDk_m`) — `listEntries()` hung indefinitely for gzip archives whose compressed size exceeds 64 KiB. Validated on the fork at `7e1ed7d`: archives at ~80 KiB and ~256 KiB compressed hung (reproduced 2/2, idle-CPU/live-loop stall), while ~162 B and ~40 KiB controls completed in ~10 ms. Mechanism: the adapter pulled the first chunk via the file stream's async iterator, after which `fileStream.pipe(gunzip)` never flowed. The fix feeds gunzip from the read iterator for the whole stream and removes the `pipe()`; post-fix all probed sizes complete in ≤17 ms, the new multi-chunk regression test hangs pre-fix and passes in 39 ms post-fix, the archive suite is 13/13, and lint + typecheck are clean on the fix head. Content delta vs the previous snapshot: 2 files (`src/utils/archive/TarAdapter.ts` and `src/utils/archive/TarAdapter.test.ts`).
+
+<!-- vendor-freshness: {"branch": "develop", "decision_date": "2026-12-08", "parent": "arabold/docs-mcp-server", "parent_branch": "main", "pin": "ab21f0aec2c73f9d90e0d4315e769d14cb0abc7c", "policy": "sync-then-repin", "repo": "pratik-saptarshi/docs-mcp-server", "review_due": "2027-01-07", "tree": "docs-mcp-server"} -->
 
 ## Disposition (2026-11-19 re-vendor)
 
@@ -55,6 +57,11 @@ This pin (2026-12-08, `7e1ed7d`) is one fork commit past `f4a569d`: fork PR #32,
 
 - Same-day refresh of the pin above within PR #272: fork `develop` advanced one commit (fork PR #32) carrying the fork-first fix for the Codex P1 on this PR's review thread — the `TarAdapter.test.ts` slow-consumer pause, 5 ms → 1 ms. The fix was made on the fork, never in place here, so the snapshot stays byte-identical to the pinned fork commit.
 - Content delta vs the `f4a569d` snapshot: 1 file (`src/utils/archive/TarAdapter.test.ts`). No dependency changes; the floor check and residuals from the disposition above carry over unchanged.
+
+## Disposition (2026-12-08 re-vendor refresh for the gzip Codex P1)
+
+- Same-day refresh of the pin above within PR #272: fork `develop` advanced one commit (fork PR #33, squash `ab21f0a`) carrying the fork-first fix for the Codex P1 on this PR's review thread `PRRT_kwDOVM-V987BDk_m` — the multi-chunk gzip `listEntries()` hang in `TarAdapter`. The fix was made on the fork, never in place here, so the snapshot stays byte-identical to the pinned fork commit except this file.
+- Content delta vs the `7e1ed7d` snapshot: 2 files (`src/utils/archive/TarAdapter.ts`, `src/utils/archive/TarAdapter.test.ts`). No dependency changes; the floor check and residuals from the dispositions above carry over unchanged. Fork CI dispatch is stalled, so the execution evidence is the local gate on the fork fix head (regression test red-first both ways, archive suite 13/13, lint + typecheck clean).
 
 ## Freshness
 
