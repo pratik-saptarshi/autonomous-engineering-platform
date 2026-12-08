@@ -129,9 +129,15 @@ entry and fell through to ALLOW, so on a kernel with
 `CONFIG_X86_X32_ABI` a payload could invoke every denied syscall
 through the x32 ABI (validated 2026-12-08: live under the gate plus a
 filter-logic evaluation; Codex P2 on PR #270). The built-binary pin is
-the origin build of the *previous* source and no longer corresponds;
-a fresh build is reported by the installer, as its note already
-provides.
+the origin build of the *previous* source and no longer corresponds
+(builds are toolchain-specific: a rebuild of the previous source under
+this toolchain does not reproduce it, so it cannot be re-recorded
+here; it is re-recorded at the next origin build). Because the pin
+survives a source change, the installer's skip-build branch now also
+requires a build stamp beside the binary recording the source pin it
+was built from — a source-pin change therefore forces a rebuild on
+existing installations instead of leaving the previous source's binary
+in place (Codex P1 on PR #276).
 
 Note: the `bin/sandbox-run` pin above moved with the hogtest log-directory and `runsc --log` diagnostic-channel remediations; the remaining rows are the origin runtime's pins, unchanged.
 

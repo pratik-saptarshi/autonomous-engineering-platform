@@ -970,6 +970,26 @@ int main(void) {
             "install.sh must pin the shipped gate source",
         )
 
+    def test_installer_skip_build_requires_source_stamp(self):
+        # Codex P1 on PR #276: the binary-origin pin survives a source
+        # change, so keying the installer's skip-build branch on it
+        # alone would leave an existing installation running a binary
+        # built from the previous (here: x32-vulnerable) source. The
+        # skip must also require a build stamp recording the CURRENT
+        # source pin, and the build branch must write that stamp.
+        install_text = ISOLATION_INSTALL.read_text()
+        self.assertIn(
+            '"$(cat "$GATE_STAMP")" = "$SHA_gate_source"',
+            install_text,
+            "skip-build must require the stamp to match the current "
+            "source pin",
+        )
+        self.assertIn(
+            "printf '%s\\n' \"$SHA_gate_source\" > \"$GATE_STAMP\"",
+            install_text,
+            "the build branch must write the source stamp",
+        )
+
     @unittest.skipUnless(
         platform.machine() == "x86_64", "the gate is an x86-64 binary"
     )
