@@ -87,6 +87,10 @@ state in one directory &mdash; and removes the collision class the log actually 
 <strong>Ruling: implement the lockfile; record the daemon as the next step if contention
 outgrows it</strong> (trigger: <code>ungated_errors</code> or gate-broken refusals recurring
 after this change ships, observable in <code>ghg status</code> and <code>fallback.log</code>).</p>
+<p><em>Erratum (implementation, 2026-12-08).</em> Refused mutations write no <code>calls</code>
+row, so gate-broken refusals are observable in <code>fallback.log</code> &mdash; counted and
+reported under the drift check&rsquo;s <code>REFUSED</code>-line rule &mdash; not in
+<code>ghg status</code>.</p>
 
 <h3>(c) Snapshot refresh off the reserve critical path</h3>
 <p>Today <code>_gated</code> calls <code>ledger.snapshot()</code> <em>before</em>
