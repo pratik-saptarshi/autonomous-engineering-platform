@@ -1,6 +1,6 @@
 ---
 name: pr-fleet-review
-version: 1.0.1
+version: 1.0.2
 author: pratik-saptarshi
 description: >-
   Batch review of a fleet of open PRs on one repository: pin the inventory
@@ -88,6 +88,7 @@ Stage 6: Re-review  → finding-by-finding on every author fix push
 ### Stage 5 — Landing
 
 - Merges execute only on the owner's separate, per-PR direction. Immediately before each merge, verify the live head still equals the pinned head; a moved head returns that PR to Stage 1.
+- **Execution-time re-verification (fleet context):** in a landing sequence, each PR's head and diff identity is re-verified at its own execution moment, not just at Stage 0 census time — earlier landings, owner actions in the UI, and author pushes can all move a later PR's head after the census. Where a moved head turns out to be a parallel hand (the owner's or another lane's), apply the **Execution-Time Parallel-Hand Verification limb of `authorization-currency-check`**: verify the parallel work byte-for-byte against the verified pin; identical work proceeds with the parallel hand reported honestly, a different diff stops that PR's landing and is surfaced — never duplicated, overridden, or silently absorbed. The limb itself lives in that skill; this stage only invokes it.
 - Execute in the Stage 3 sequence; verify the merge result and the new base head after each landing before starting the next.
 - **Gate:** each merge verified against its pinned head, or the PR is out of the sequence with the reason recorded.
 

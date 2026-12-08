@@ -73,15 +73,17 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 # --- pins (verified first-hand at adoption time, 2026-11-14) ---------------
 
-SHA_sandbox_run="7374076c471053159f8dfb56b9e084b418fe5d9fafd59a50d674c1c1a6f4095d"
+SHA_sandbox_run="67fa05862c8eace56d9c457fc46fbf82807b2f08dd7aaf8f8ec5548eed2d9065"
 SHA_sandbox_run_nsjail="1387caac25e705d29eec152e63b860aa15fe3130214a35b6b63600200582d3be"
 SHA_inner_sh="66de07ba99ad6f50e71c380289ec61dadeed47f8214b746c7cc1558933f63fff"
-SHA_gate_source="d1a9bdea0480d19280c6def5ac7f2145dfc1de9d4706f5a45e37d087b9d716f1"
-# Origin build of the gate (gcc -O2 -static). Informational: if the
-# installed binary matches, the build is skipped; a fresh build's hash
-# is reported, and may differ under a different toolchain.
+SHA_gate_source="886285d9aa224c1ccea585cae5846d01169fee40bf08a5b3c9a9e8061aa0bc04"
+# Origin build of the gate (gcc -O2 -static). Informational: the build
+# is skipped only when the installed binary matches AND the build
+# stamp beside it records this source pin (see install_composite);
+# a fresh build's hash is reported, and may differ under a different
+# toolchain.
 SHA_gate_binary_origin="0e23eb3bd54e660743cfe1c2f0ccc2e2cad5f8e7bff848c6573ff0470ccd9762"
-SHA_probe_reads_tmpl="2c5490304aca06d884e8039d6e8f71bf10c10f3a604bd97604b8b5c189b23cc2"
+SHA_probe_reads_tmpl="9edf01b13a53b9d44d8713f34c09d5232ac9460908e1228ee670d79a3eb98f10"
 SHA_probe_layers="d5b4c521d24d037df8f55dae79d680a76bbf6911bf39fd1160e184521710053b"
 SHA_hog="9cae2de8b9ac786d5368e25187fcd1e5079a1d5a42c2dcc3a57b30138ac29dff"
 SHA_nsjail_cfg_tmpl="ed4204a87ed53e0cc6f478b298dce30e94f362bd6609c2473c7a0690fad99f04"
@@ -253,8 +255,16 @@ install_composite() {
   say "all committed artefacts match their pins"
 
   GATE_BIN="$BIN_DIR/sandbox-gate"
-  if [ -f "$GATE_BIN" ] && [ "$(sha_of "$GATE_BIN")" = "$SHA_gate_binary_origin" ]; then
-    say "sandbox-gate already built and matches the origin build hash; skipping build"
+  # The build stamp records which pinned source the installed binary
+  # was built from. The skip requires it to match the CURRENT source
+  # pin: the binary-origin pin alone survives a source change (it is
+  # re-recorded only at the next origin build), so keying the skip on
+  # it alone would leave an existing installation running a binary
+  # built from the previous source.
+  GATE_STAMP="$BIN_DIR/.sandbox-gate.source-sha256"
+  if [ -f "$GATE_BIN" ] && [ "$(sha_of "$GATE_BIN")" = "$SHA_gate_binary_origin" ] \
+     && [ -f "$GATE_STAMP" ] && [ "$(cat "$GATE_STAMP")" = "$SHA_gate_source" ]; then
+    say "sandbox-gate already built from the pinned source and matches the origin build hash; skipping build"
   else
     cc_bin=""
     for c in gcc cc; do command -v "$c" >/dev/null 2>&1 && { cc_bin="$c"; break; }; done
@@ -266,6 +276,7 @@ install_composite() {
       die "sandbox-gate build failed (a static libc is required for 'gcc -O2 -static')"
     chmod 755 "$tmp_bin"
     mv "$tmp_bin" "$GATE_BIN"
+    printf '%s\n' "$SHA_gate_source" > "$GATE_STAMP"
     say "sandbox-gate built from pinned source (sha256 $(sha_of "$GATE_BIN"); origin build was $SHA_gate_binary_origin)"
   fi
 

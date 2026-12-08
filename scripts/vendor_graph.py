@@ -92,8 +92,14 @@ def build(root, findings=False, live=True):
                 })
             if e.get("parent"):
                 owner = repo.split("/")[0]
+                # A snapshot can sit on a branch of the same repository as its
+                # upstream (a redacted or vendor branch rather than a distinct
+                # fork). GitHub rejects the cross-repo "owner:branch" head form
+                # inside one repository, so compare the plain branch there.
+                same_repo = e["parent"].lower() == repo.lower()
+                head_ref = branch if same_repo else f"{owner}:{branch}"
                 e["fork_vs_upstream"] = _compare(
-                    e["parent"], e["parent_branch"], f"{owner}:{branch}"
+                    e["parent"], e["parent_branch"], head_ref
                 )
                 if "error" in e["fork_vs_upstream"]:
                     problems.append({
@@ -110,12 +116,12 @@ def main():
     ap.add_argument("--root", default=".", help="repository root")
     ap.add_argument("--findings", action="store_true", help="wrap output with findings")
     ap.add_argument("--no-live", action="store_true", help="skip GitHub API calls")
-    ap.add_argument("--strict", action="store_true", help="exit nonzero on findings or != 15 entries")
+    ap.add_argument("--strict", action="store_true", help="exit nonzero on findings or != 16 entries")
     args = ap.parse_args()
     strict_findings = args.findings or args.strict
     result = build(args.root, findings=strict_findings, live=not args.no_live)
     print(json.dumps(result, indent=2, sort_keys=True))
-    if args.strict and (result["findings"] or len(result["entries"]) != 15):
+    if args.strict and (result["findings"] or len(result["entries"]) != 16):
         sys.exit(1)
 
 
