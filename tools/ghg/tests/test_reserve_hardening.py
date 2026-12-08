@@ -10,6 +10,7 @@ Stdlib `unittest` only.
 """
 
 import contextlib
+import fcntl
 import importlib.util
 import io
 import json
@@ -118,6 +119,31 @@ class TestReserveLockFile(ReserveHardeningTestCase):
             ledger.close()
         self.assertFalse(Path(":memory:.lock").exists())
         self.assertEqual(list(self.root.glob("*.lock")), [])
+
+
+class TestReserveLockExpiry(ReserveHardeningTestCase):
+    def test_reserve_raises_gate_broken_when_lock_held_past_patience(self):
+        lock_path = Path(str(self.db_file) + ".lock")
+        fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            # A separate open file description conflicts with the
+            # reserve path's flock even within this one process.
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            os.environ["GHG_RESERVE_PATIENCE_S"] = "0.3"
+            ledger = ghg.Ledger(self.db_file)
+            try:
+                started = time.monotonic()
+                with self.assertRaises(ghg.GateBroken):
+                    ledger.reserve_all([("core", 1)], "tester",
+                                       "pr view 1")
+                elapsed = time.monotonic() - started
+            finally:
+                ledger.close()
+            # The patience deadline, not an unbounded wait, governed.
+            self.assertLess(elapsed, 5)
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
 
 
 class TestReserveWaitsOutExclusiveLock(ReserveHardeningTestCase):

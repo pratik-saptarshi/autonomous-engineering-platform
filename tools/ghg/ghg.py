@@ -837,6 +837,8 @@ def mutating_call(argv):
     unchanged, and a call can be mutating here (e.g. `project
     item-create`) without drawing a `content` charge.
     """
+    if argv and argv[0] == "gh":
+        argv = argv[1:]
     if _is_mutating(argv):
         return True
     positionals = _first_positionals(argv, 2)

@@ -21,6 +21,7 @@ from test_run import RunTestCase, ghg
 
 
 READ_ONLY_ARGV = [
+    ["gh", "pr", "view", "1"],
     ["pr", "view", "1"],
     ["pr", "list"],
     ["pr", "checks", "42"],
@@ -56,6 +57,8 @@ READ_ONLY_ARGV = [
 
 MUTATING_ARGV = [
     # Existing charging signal (_is_mutating).
+    ["gh", "pr", "create"],
+    ["gh", "project", "item-create", "6"],
     ["pr", "create", "--title", "x"],
     ["pr", "merge", "1"],
     ["issue", "comment", "1", "--body", "x"],
