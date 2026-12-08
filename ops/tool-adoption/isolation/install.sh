@@ -76,7 +76,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SHA_sandbox_run="67fa05862c8eace56d9c457fc46fbf82807b2f08dd7aaf8f8ec5548eed2d9065"
 SHA_sandbox_run_nsjail="1387caac25e705d29eec152e63b860aa15fe3130214a35b6b63600200582d3be"
 SHA_inner_sh="66de07ba99ad6f50e71c380289ec61dadeed47f8214b746c7cc1558933f63fff"
-SHA_gate_source="d1a9bdea0480d19280c6def5ac7f2145dfc1de9d4706f5a45e37d087b9d716f1"
+SHA_gate_source="886285d9aa224c1ccea585cae5846d01169fee40bf08a5b3c9a9e8061aa0bc04"
 # Origin build of the gate (gcc -O2 -static). Informational: if the
 # installed binary matches, the build is skipped; a fresh build's hash
 # is reported, and may differ under a different toolchain.

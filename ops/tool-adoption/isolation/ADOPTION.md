@@ -118,8 +118,20 @@ never runs), exact exit-code propagation, clean teardown.
 | --- | --- |
 | `bin/sandbox-run` (this directory) | `7374076c471053159f8dfb56b9e084b418fe5d9fafd59a50d674c1c1a6f4095d` |
 | `bin/inner.sh` | `66de07ba99ad6f50e71c380289ec61dadeed47f8214b746c7cc1558933f63fff` |
-| `gate/sandbox-gate.c` (source pin) | `d1a9bdea0480d19280c6def5ac7f2145dfc1de9d4706f5a45e37d087b9d716f1` |
+| `gate/sandbox-gate.c` (source pin) | `886285d9aa224c1ccea585cae5846d01169fee40bf08a5b3c9a9e8061aa0bc04` |
 | built `sandbox-gate` binary (origin build, `gcc -O2 -static`) | `0e23eb3bd54e660743cfe1c2f0ccc2e2cad5f8e7bff848c6573ff0470ccd9762` |
+
+Pin movement: the gate source pin moved from
+`d1a9bdea0480d19280c6def5ac7f2145dfc1de9d4706f5a45e37d087b9d716f1`
+when the seccomp filter gained the x32-tag rejection — x32-ABI syscall
+numbers (native | `__X32_SYSCALL_BIT`) previously matched no denylist
+entry and fell through to ALLOW, so on a kernel with
+`CONFIG_X86_X32_ABI` a payload could invoke every denied syscall
+through the x32 ABI (validated 2026-12-08: live under the gate plus a
+filter-logic evaluation; Codex P2 on PR #270). The built-binary pin is
+the origin build of the *previous* source and no longer corresponds;
+a fresh build is reported by the installer, as its note already
+provides.
 
 Note: the `bin/sandbox-run` pin above moved with the hogtest log-directory and `runsc --log` diagnostic-channel remediations; the remaining rows are the origin runtime's pins, unchanged.
 
