@@ -447,22 +447,43 @@ def _gated(argv, actor, timeout=None, capture=True, wait=0.0,
                           "ledger open failed: %s" % exc)
     try:
         # With a caller budget (the watcher's deadline), the snapshot
-        # refresh below and the gated read share one shrinking clock
+        # refresh and the gated read share one shrinking clock
         # starting here — not a fresh budget per step.
         started = time.monotonic() if budget_s is not None else None
+
+        def refresh_snapshot():
+            """The opportunistic snapshot refresh, budget-clamped.
+
+            Failure-tolerant by design. With no caller budget the
+            refresh is unbounded; with one it is bounded by
+            min(15, the budget remaining on the shared `started`
+            clock) and skipped once the remainder is at/below the
+            1s floor idiom — gating still enforces from recorded
+            ledger state.
+            """
+            try:
+                if budget_s is None:
+                    ledger.snapshot()  # opportunistic refresh + seed
+                else:
+                    remaining = budget_s - (time.monotonic() - started)
+                    if remaining > 1:
+                        ledger.snapshot(timeout=min(15, remaining))
+            except Exception:
+                pass  # snapshot is failure-tolerant by design
+
+        # Snapshot refresh off the reserve critical path: with any
+        # cached snapshot (fresh or stale) the reserve decision comes
+        # first and the refresh runs only after a successful
+        # reservation — a denied call triggers no refresh at all.
+        # With no cache, the refresh stays before the reserve,
+        # because the first-use core seed must precede the first
+        # reserve decision.
         try:
-            if budget_s is None:
-                ledger.snapshot()  # opportunistic refresh + seed
-            elif budget_s > 1:
-                # Bound the refresh by the caller's remaining budget
-                # (the watcher's deadline); the fetch's own 15s cap
-                # still applies when the budget is larger.
-                ledger.snapshot(timeout=min(15, budget_s))
-            # else: budget at/below the 1s floor idiom — skip the
-            # refresh for this call. It is opportunistic by design;
-            # gating still enforces from recorded ledger state.
+            warm_cache = ledger.has_cached_snapshot()
         except Exception:
-            pass  # snapshot is failure-tolerant by design
+            warm_cache = False
+        if not warm_cache:
+            refresh_snapshot()
         charges = classify(argv)
         deadline = time.monotonic() + wait if wait else None
         while True:
@@ -478,6 +499,10 @@ def _gated(argv, actor, timeout=None, capture=True, wait=0.0,
                 _record_gate_verdict("denied")
                 return 75, _denial_line(ledger)
             time.sleep(min(30.0, max(0.0, deadline - time.monotonic())))
+        if warm_cache:
+            # Reserved: now the opportunistic refresh runs, still on
+            # the shared shrinking budget clock.
+            refresh_snapshot()
         exec_timeout = timeout
         if budget_s is not None:
             # Clamp to what remains of the budget after the snapshot
@@ -871,7 +896,7 @@ def reserve_patience_s():
     GHG_LIMITS_JSON warning in load_limits().
     """
     raw = os.environ.get("GHG_RESERVE_PATIENCE_S")
-    if raw:
+    if raw is not None:
         try:
             value = float(raw)
             if not 0 < value <= 120:
@@ -1026,6 +1051,15 @@ class Ledger:
         self.conn.execute(
             "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
             (key, str(value)))
+
+    def has_cached_snapshot(self):
+        """True when a cached `rate_limit` snapshot exists.
+
+        Fresh or stale — presence is all the caller (the `_gated`
+        refresh reorder) needs. A plain meta read: no fetch is
+        triggered and nothing is written.
+        """
+        return self.meta_get("rate_limit") is not None
 
     # -- spend ----------------------------------------------------------
 
