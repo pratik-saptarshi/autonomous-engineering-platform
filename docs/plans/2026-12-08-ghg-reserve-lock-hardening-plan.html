@@ -69,6 +69,12 @@ under a guard &mdash; on a platform without it the lock is a no-op and the patie
 still applies. Crash safety: the lock is an open-file-description lock, released by the OS
 when the holder&rsquo;s fd closes, including on kill &mdash; there is no stale-lock state to
 reap, ever.</p>
+<p><em>Erratum (implementation, 2026-12-08).</em> As implemented, flock acquisition polls at
+the base backoff step (25&ndash;75&nbsp;ms jittered) rather than the growing exponential
+schedule described above, because instrumented stress runs showed growing sleeps starve
+waiters (waits p99 11.1&nbsp;s against the 12&nbsp;s deadline; base-step polling: 300/300
+reserves, max wait ~7.3&nbsp;s). The shared deadline and GateBroken-on-expiry semantics
+are unchanged.</p>
 <p><em>Daemon comparison (the documented next step).</em> A small ledger daemon (one process
 owning the DB, clients over a Unix socket) would remove cross-process contention entirely
 and could batch reservations, but it adds a lifecycle surface this change deliberately
