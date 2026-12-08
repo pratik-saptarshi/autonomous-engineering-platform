@@ -42,6 +42,11 @@ try:
 except Exception:  # optional dependency of the module layout; absence is a no-op
     _telemetry = None
 
+try:
+    import fcntl
+except ImportError:  # platform without flock: the reserve lock is a no-op
+    fcntl = None
+
 DEFAULT_INTERVAL_FLOOR = 45
 DEFAULT_TIMEOUT = 1800
 
@@ -852,6 +857,123 @@ def redact_argv(argv):
 
 # --------------------------------------------------------------- ledger
 
+# ------------------------------------------------------- reserve path
+
+DEFAULT_RESERVE_PATIENCE_S = 12.0
+
+
+def reserve_patience_s():
+    """Seconds `reserve_all` tolerates lock contention before GateBroken.
+
+    Overridable via GHG_RESERVE_PATIENCE_S (float, accepted range
+    (0, 120]); an invalid or out-of-range value falls back to the
+    default with a stderr warning, in the same idiom as the
+    GHG_LIMITS_JSON warning in load_limits().
+    """
+    raw = os.environ.get("GHG_RESERVE_PATIENCE_S")
+    if raw:
+        try:
+            value = float(raw)
+            if not 0 < value <= 120:
+                raise ValueError("value %r is outside (0, 120]" % (raw,))
+            return value
+        except (ValueError, TypeError) as exc:
+            print("ghg: WARNING ignoring GHG_RESERVE_PATIENCE_S (%s);"
+                  " using default reserve patience" % exc,
+                  file=sys.stderr)
+    return DEFAULT_RESERVE_PATIENCE_S
+
+
+def _backoff_sleep(attempt, deadline):
+    """Sleep one backoff step toward `deadline` (monotonic clock).
+
+    Exponential backoff with jitter: base 0.05 s doubling to a 1 s
+    cap, scaled by 0.5-1.5, clamped to the time remaining. Returns
+    False when the deadline has passed — the caller must stop
+    retrying and surface the failure.
+    """
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return False
+    delay = min(0.05 * 2 ** min(attempt, 20), 1.0) \
+        * (0.5 + random.random())
+    time.sleep(min(delay, remaining))
+    return True
+
+
+class _ReserveLock:
+    """Exclusive flock(2) on `<db>.lock` beside the ledger DB.
+
+    Serializes reserve_all's critical section (reap + reserve
+    transaction) across processes: contenders queue on the lock file
+    instead of colliding on SQLite's single-writer lock. The DB path
+    comes from PRAGMA database_list, so ledgers built on a
+    caller-supplied connection lock the same file as ledgers built
+    from a path. No-op when fcntl is unavailable or the DB is
+    :memory:. The lock is an open-file-description lock — the OS
+    releases it when the fd closes, including on kill — so it can
+    never go stale. Acquisition waits inside the caller's patience
+    deadline; expiry raises GateBroken. Held across reap + reserve
+    only, never across finalize or exec.
+    """
+
+    def __init__(self, conn, deadline):
+        self._conn = conn
+        self._deadline = deadline
+        self._fd = None
+
+    def __enter__(self):
+        if fcntl is None:
+            return self
+        db_file = None
+        for row in self._conn.execute("PRAGMA database_list"):
+            if row[1] == "main":
+                db_file = row[2]
+                break
+        if not db_file:
+            return self
+        try:
+            fd = os.open(db_file + ".lock",
+                         os.O_CREAT | os.O_RDWR, 0o600)
+        except OSError as exc:
+            raise GateBroken(str(exc)) from exc
+        try:
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError as exc:
+                    # Poll at the backoff base step (attempt=0: a
+                    # jittered 25-75 ms sleep), NOT with growing
+                    # exponential sleeps. This is a queue, not a
+                    # collision: measured under the stress burst,
+                    # critical sections are ~0.1 s while growers'
+                    # waits hit the 12 s deadline — a waiter asleep
+                    # for 0.5-1.5 s is barged past by every fresh
+                    # arrival whose first attempt is immediate, and
+                    # starves. A steady poll rate keeps every waiter
+                    # in the running for each release.
+                    if not _backoff_sleep(0, self._deadline):
+                        raise GateBroken(
+                            "reserve lock %s.lock stayed locked past"
+                            " the reserve patience deadline"
+                            % db_file) from exc
+        except BaseException:
+            os.close(fd)
+            raise
+        self._fd = fd
+        return self
+
+    def __exit__(self, *exc_info):
+        if self._fd is not None:
+            try:
+                fcntl.flock(self._fd, fcntl.LOCK_UN)
+            finally:
+                os.close(self._fd)
+                self._fd = None
+        return False
+
+
 class Ledger:
     """The slim call ledger over the shared ghg DB (Task 1 helper)."""
 
@@ -992,72 +1114,100 @@ class Ledger:
         Returns the reserved row ids, or None on denial (exactly one
         `denied` row, cost 0, is written for the denying bucket).
         Raises GateBroken on DB/lock failure — never a denial.
+
+        The whole attempt sequence — the entry reap, BEGIN IMMEDIATE,
+        and the in-transaction body — retries busy errors under one
+        deadline (GHG_RESERVE_PATIENCE_S, default 12 s) with
+        exponential backoff, and runs inside the _ReserveLock flock
+        so cross-process contenders queue instead of colliding on
+        SQLite's single-writer lock. A busy error at or past the
+        deadline raises GateBroken, exactly as the old fixed retry
+        did — only the patience changed.
         """
         now = int(time.time()) if now is None else int(now)
         argv_text = argv if isinstance(argv, str) \
             else redact_argv(list(argv))
         charges = [(str(b), int(c)) for b, c in charges]
-        self.reap_abandoned(now=now)
-        for attempt in range(8):
-            try:
-                self.conn.execute("BEGIN IMMEDIATE")
-            except sqlite3.OperationalError as exc:
-                if _is_busy(exc) and attempt < 7:
-                    time.sleep(0.1 + random.uniform(0, 0.1))
-                    continue
-                raise GateBroken(str(exc)) from exc
-            try:
-                added = {}
-                denial = None
-                for bucket, cost in charges:
-                    for window_s, cap in self.limits.get(bucket, []):
-                        used = self.spend(bucket, window_s, now=now) \
-                            + self.in_flight(bucket, window_s, now=now) \
-                            + added.get(bucket, 0)
-                        if used + cost > cap:
-                            denial = (bucket, window_s, cap)
+        deadline = time.monotonic() + reserve_patience_s()
+        with _ReserveLock(self.conn, deadline):
+            attempt = 0
+            while True:
+                try:
+                    self.reap_abandoned(now=now)
+                except GateBroken as exc:
+                    # Only a busy-ish reaper failure joins the retry
+                    # loop; reap_abandoned standalone (watch
+                    # housekeeping) keeps its single-shot contract —
+                    # this catch lives only on the reserve path. A
+                    # non-busy GateBroken propagates immediately.
+                    if _is_busy(exc) \
+                            and _backoff_sleep(attempt, deadline):
+                        attempt += 1
+                        continue
+                    raise
+                try:
+                    self.conn.execute("BEGIN IMMEDIATE")
+                except sqlite3.OperationalError as exc:
+                    if _is_busy(exc) \
+                            and _backoff_sleep(attempt, deadline):
+                        attempt += 1
+                        continue
+                    raise GateBroken(str(exc)) from exc
+                try:
+                    added = {}
+                    denial = None
+                    for bucket, cost in charges:
+                        for window_s, cap in self.limits.get(bucket, []):
+                            used = self.spend(bucket, window_s,
+                                              now=now) \
+                                + self.in_flight(bucket, window_s,
+                                                  now=now) \
+                                + added.get(bucket, 0)
+                            if used + cost > cap:
+                                denial = (bucket, window_s, cap)
+                                break
+                        if denial is not None:
                             break
+                        added[bucket] = added.get(bucket, 0) + cost
                     if denial is not None:
-                        break
-                    added[bucket] = added.get(bucket, 0) + cost
-                if denial is not None:
-                    bucket, window_s, cap = denial
-                    self.conn.execute(
-                        "INSERT INTO calls"
-                        " (ts, actor, bucket, cost, argv, outcome)"
-                        " VALUES (?, ?, ?, 0, ?, 'denied')",
-                        (now, actor, bucket, argv_text))
+                        bucket, window_s, cap = denial
+                        self.conn.execute(
+                            "INSERT INTO calls"
+                            " (ts, actor, bucket, cost, argv, outcome)"
+                            " VALUES (?, ?, ?, 0, ?, 'denied')",
+                            (now, actor, bucket, argv_text))
+                        self.conn.execute("COMMIT")
+                        self.last_denial = {
+                            "bucket": bucket, "window_s": window_s,
+                            "cap": cap, "reset": now + window_s}
+                        return None
+                    ids = []
+                    for bucket, cost in charges:
+                        cur = self.conn.execute(
+                            "INSERT INTO calls"
+                            " (ts, actor, bucket, cost, argv, outcome)"
+                            " VALUES (?, ?, ?, ?, ?, 'reserved')",
+                            (now, actor, bucket, cost, argv_text))
+                        ids.append(cur.lastrowid)
                     self.conn.execute("COMMIT")
-                    self.last_denial = {
-                        "bucket": bucket, "window_s": window_s,
-                        "cap": cap, "reset": now + window_s}
-                    return None
-                ids = []
-                for bucket, cost in charges:
-                    cur = self.conn.execute(
-                        "INSERT INTO calls"
-                        " (ts, actor, bucket, cost, argv, outcome)"
-                        " VALUES (?, ?, ?, ?, ?, 'reserved')",
-                        (now, actor, bucket, cost, argv_text))
-                    ids.append(cur.lastrowid)
-                self.conn.execute("COMMIT")
-                self.last_denial = None
-                return ids
-            except sqlite3.OperationalError as exc:
-                try:
-                    self.conn.execute("ROLLBACK")
-                except sqlite3.OperationalError:
-                    pass
-                if _is_busy(exc) and attempt < 7:
-                    time.sleep(0.1 + random.uniform(0, 0.1))
-                    continue
-                raise GateBroken(str(exc)) from exc
-            except Exception:
-                try:
-                    self.conn.execute("ROLLBACK")
-                except sqlite3.OperationalError:
-                    pass
-                raise
+                    self.last_denial = None
+                    return ids
+                except sqlite3.OperationalError as exc:
+                    try:
+                        self.conn.execute("ROLLBACK")
+                    except sqlite3.OperationalError:
+                        pass
+                    if _is_busy(exc) \
+                            and _backoff_sleep(attempt, deadline):
+                        attempt += 1
+                        continue
+                    raise GateBroken(str(exc)) from exc
+                except Exception:
+                    try:
+                        self.conn.execute("ROLLBACK")
+                    except sqlite3.OperationalError:
+                        pass
+                    raise
 
     def finalize(self, row_ids, outcome):
         """Move reserved rows to a terminal outcome."""
