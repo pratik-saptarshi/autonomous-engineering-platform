@@ -585,5 +585,124 @@ class ProbeReadsDefaultRouteTests(unittest.TestCase):
         self.assertEqual(self.default_routes(self._table("", "eth0")), [])
 
 
+class SandboxRunCleanupTraversalTests(unittest.TestCase):
+    """Codex PR #270 P2: cleanup must not delete outside the runs area.
+
+    run_dir_for() interpolated the run-id into $RUNS/<id> with no
+    validation, and cmd_cleanup() rm -rf'd the resolved path after
+    only an existence check, so `sandbox-run cleanup ../victim`
+    deleted a sibling of the runs area (reproduced red-first
+    2026-12-08). The fix validates the run-id inside run_dir_for —
+    the one function every subcommand resolves its run dir through —
+    and every caller refuses loudly when resolution fails.
+
+    The end-to-end cases run the shipped script itself under a fake
+    HOME (the script derives $PILOT from $HOME): exactly the
+    validation reproduction, plus the legitimate-cleanup happy path.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sandbox_text = SANDBOX_RUN.read_text()
+        cls.run_dir_for_text = _extract_function(
+            cls.sandbox_text, "run_dir_for"
+        )
+        try:
+            cls.valid_run_id_text = _extract_function(
+                cls.sandbox_text, "valid_run_id"
+            )
+        except AssertionError:
+            # Pre-fix tree: no validator exists yet; the refusal cases
+            # below must fail against the bare run_dir_for.
+            cls.valid_run_id_text = ""
+
+    def _resolve(self, run_id):
+        """Run the shipped run_dir_for under stubs.
+
+        Prints RD:<path> and exits 0 when the id resolves; exits 42
+        (after printing REFUSED) when the caller-side `|| die` guard
+        fires.
+        """
+        body = (
+            "RUNS=/pilot/runs\n"
+            'die() { printf \'%s\\n\' "DIE: $*" >&2; exit 99; }\n'
+            + self.valid_run_id_text
+            + self.run_dir_for_text
+            + "rd=$(run_dir_for "
+            + shlex.quote(run_id)
+            + ') || { printf \'REFUSED\\n\'; exit 42; }\n'
+            + "printf 'RD:%s\\n' \"$rd\"\n"
+        )
+        return subprocess.run(
+            ["/bin/bash", "-c", body], capture_output=True, text=True
+        )
+
+    def test_valid_run_id_resolves_under_runs(self):
+        result = self._resolve("run-2026-12-07.1")
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertIn("RD:/pilot/runs/run-2026-12-07.1", output)
+
+    def test_traversal_run_ids_are_refused(self):
+        for bad in (
+            "../victim",
+            "..",
+            ".",
+            "a/b",
+            "/abs/path",
+            "",
+            "a\\b",
+            "white space",
+        ):
+            with self.subTest(run_id=bad):
+                result = self._resolve(bad)
+                output = result.stdout + result.stderr
+                self.assertNotEqual(result.returncode, 0, output)
+                self.assertNotIn("RD:", output)
+
+    def _run_cleanup(self, home, run_id):
+        env = dict(os.environ)
+        env["HOME"] = str(home)
+        return subprocess.run(
+            ["/bin/bash", str(SANDBOX_RUN), "cleanup", run_id],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=60,
+        )
+
+    def test_cleanup_refuses_traversal_and_victim_survives(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            pilot = home / "workspace" / "isolation-pilot"
+            (pilot / "runs").mkdir(parents=True)
+            victim = pilot / "victim"
+            victim.mkdir()
+            keep = victim / "keep.txt"
+            keep.write_text("do not delete\n")
+
+            result = self._run_cleanup(home, "../victim")
+            output = result.stdout + result.stderr
+            self.assertNotEqual(result.returncode, 0, output)
+            self.assertIn("REFUSED", output)
+            self.assertTrue(
+                keep.is_file(), "victim file was deleted: " + output
+            )
+
+    def test_cleanup_removes_legitimate_run_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            pilot = home / "workspace" / "isolation-pilot"
+            run_dir = pilot / "runs" / "run1"
+            run_dir.mkdir(parents=True)
+            (run_dir / "marker.txt").write_text("run state\n")
+
+            result = self._run_cleanup(home, "run1")
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, output)
+            self.assertIn("OK  run dir removed", output)
+            self.assertFalse(run_dir.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
