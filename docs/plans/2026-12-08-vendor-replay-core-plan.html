@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan: vendor replay-core into AEP as a reference tree</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; color: #1a1a1a; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; margin-top: 1.8rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #ccc; padding: 0.3rem 0.6rem; text-align: left; vertical-align: top; }
+  .meta { color: #555; }
+</style>
+</head>
+<body>
+<h1>Plan: vendor replay-core into AEP as a reference tree</h1>
+<p class="meta">Date: 2026-12-08 &middot; Branch: <code>chore/vendor-replay-core</code> &middot; Base: <code>develop</code> &middot; Approved by the repo owner, 2026-12-08, on the governing evaluation (<code>~/workspace/Git-SCM/research/replay-core-vendoring/evaluation-report.html</code>, &sect;6).</p>
+
+<h2>Purpose</h2>
+<p>Add <code>pratik-saptarshi/replay-core</code> — the owner's own native-Go execution-store
+library (record a run's effects by value, replay them by digest) — to AEP as a vendored
+reference tree under <code>reference/replay-core/</code>, following the fleet's established
+vendoring pattern. A vendored tree is inert reference: it is never executed from
+<code>reference/</code>, and vendoring does not make AEP consume replay-core. The separate
+first-consumer decision (D3) is out of scope and remains the owner's.</p>
+
+<h2>Pin</h2>
+<p><code>87f7703729b0e92e0cfec66fd169b517ae681a64</code> — the tip of replay-core's
+<code>main</code> branch, verified against the GitHub API at build time. The pin carries the
+merged MIT LICENSE (replay-core PR #12, merged 2026-12-08). The source has no releases or
+tags, so a commit pin is the only option. Snapshot: 151 tracked files, byte-exact via
+<code>git archive</code> of the pinned commit — never a working-tree copy, and the snapshot
+itself is never annotated or edited.</p>
+
+<h2>File set</h2>
+<table>
+  <tr><th>Path</th><th>Content</th></tr>
+  <tr><td><code>reference/replay-core/</code></td><td>The 151-file snapshot, plus <code>PROVENANCE.md</code> written AEP-side (152 files total).</td></tr>
+  <tr><td><code>.github/vendor-replay-core.sha256</code></td><td>Manifest in the fleet format (sha256sum lines, <code>./</code>-prefixed, sorted, including <code>./PROVENANCE.md</code>): 152 entries.</td></tr>
+  <tr><td><code>scripts/vendor_graph.py</code></td><td>Strict expected-tree count 16 &rarr; 17; nothing else changes in the file.</td></tr>
+  <tr><td><code>docs/replay-core-reference.md</code></td><td>The fleet-pattern docs page: accurate status as its opening fact, the C1 caveats in its status section, the C2 re-pin triggers.</td></tr>
+  <tr><td><code>docs/plans/2026-12-08-vendor-replay-core-plan.html</code></td><td>This plan.</td></tr>
+</table>
+
+<h2>Conditions (from the evaluation, &sect;6)</h2>
+<ul>
+  <li><strong>C1 — Annotate the frozen open questions, AEP-side only.</strong>
+  <code>PROVENANCE.md</code> and the docs page name replay-core issues #3 (identity law
+  undecided — the snapshot freezes the current global intent-ID semantics) and #8
+  (settlement preflight defect) as predating their resolution, so no reader mistakes the
+  frozen copy for settled law. The snapshot itself stays byte-exact.</li>
+  <li><strong>C2 — Name the re-pin triggers in advance.</strong> The provenance
+  <code>vendor-freshness</code> block sets policy <code>repin</code> with a review-due date on
+  the fleet cadence; the docs page names the event triggers — resolution of issue #3, a fix
+  for issue #8, or the first release tag, whichever comes first — as occasions for an
+  immediate re-pin.</li>
+  <li><strong>C3 — Carry the phase-status correction on the AEP side.</strong> The
+  snapshot's README is stale (it claims Phase 0 is current and no runtime exists; Phases
+  0&ndash;2 are in fact complete). The docs page states the accurate status as its opening
+  fact, and <code>PROVENANCE.md</code> flags the README staleness as a known source-side
+  defect.</li>
+</ul>
+
+<h2>Global constraints</h2>
+<ul>
+  <li>All PRs target <code>develop</code>; Conventional Commit subjects; never bypass branch protection.</li>
+  <li>All GitHub calls go through the <code>ghg</code> gateway; gated publish steps are pre-flighted with <code>ghg check</code>.</li>
+  <li>The snapshot must contain zero occurrences of the barred provenance name; verified on the archived tree before committing.</li>
+  <li>Merging is not part of this plan; the PR stops at merge-ready for the owner's per-PR call, with auto-merge unarmed.</li>
+</ul>
+
+<h2>Gate</h2>
+<p><code>scripts/check_vendor_integrity.py</code> clean; <code>scripts/vendor_graph.py --strict</code>
+passing at 17 trees; freshness self-test passing; full CI green on the final head; the Codex
+receipt clean on that exact head; zero unresolved review threads; the post-push
+review-comment loop run per standing practice. Then stop and report.</p>
+
+<h2>Commits</h2>
+<ol>
+  <li><code>docs(plans): plan for vendoring replay-core as a reference tree</code> — this document.</li>
+  <li><code>chore(vendor): vendor replay-core at 87f77037 as a reference tree</code> — snapshot, provenance, manifest, vendor-graph count, docs page.</li>
+</ol>
+
+</body>
+</html>
