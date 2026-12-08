@@ -17,7 +17,7 @@ It is an open-source alternative to Context7, Nia and Ref.Tools.
 
 ## Quick Start
 
-You need Node.js 22 or later, or Docker. [Installation](docs/setup/installation.md) covers both in detail, along with Docker Compose and running the server inside your AI client.
+You need Node.js 22.14 or later, or Docker. [Installation](docs/setup/installation.md) covers both in detail, along with Docker Compose and running the server inside your AI client.
 
 ### 1. Start the server
 
@@ -43,7 +43,15 @@ Without an embedding model, search uses full-text matching. Vector search also f
 OPENAI_API_KEY="sk-proj-..." npx @arabold/docs-mcp-server@latest
 ```
 
-With Docker, add `-e OPENAI_API_KEY="sk-proj-..."`. [Embedding Models](docs/guides/embedding-models.md) covers Ollama, Gemini, Azure OpenAI and other providers.
+If you have an existing proxy, local endpoint (such as Ollama or LM Studio), or direct API requiring no API key, you can provide `OPENAI_BASE_URL` (or `OPENAI_API_BASE` / `DOCS_MCP_DIRECT_API=true`) without setting `OPENAI_API_KEY`. For local models, pull the model first (e.g., `ollama pull nomic-embed-text`) and specify it with `DOCS_MCP_EMBEDDING_MODEL`:
+
+```bash
+OPENAI_BASE_URL="http://localhost:11434/v1" \
+DOCS_MCP_EMBEDDING_MODEL="nomic-embed-text:latest" \
+npx @arabold/docs-mcp-server@latest
+```
+
+With Docker, add `-e OPENAI_API_KEY="sk-proj-..."` or `-e OPENAI_BASE_URL="http://host.docker.internal:11434/v1" -e DOCS_MCP_EMBEDDING_MODEL="nomic-embed-text:latest"`. [Embedding Models](docs/guides/embedding-models.md) covers Ollama, Gemini, Azure OpenAI and other providers.
 
 Do this before you add documentation. Embeddings are computed when a page is indexed, so documentation indexed without a model gets no vectors until you scrape it again with `--replace`.
 
@@ -88,6 +96,7 @@ npx @arabold/docs-mcp-server@latest fetch-url https://react.dev/reference/react/
 
 - Before it crawls a website, a scrape or refresh looks for an `llms.txt` file in the start URL's directory and at the site root. The links listed there become extra starting points, and for those pages the scraper first tries the Markdown version of the URL, such as `/guide/index.html.md` or `/page.html.md`.
 - Requests ask for HTML first, like a browser. Markdown that a server converts on request leaves out the site's navigation, so a crawl would miss most pages. The scraper uses Markdown where the site publishes it: pages listed in `llms.txt` and links to `.md` files. A custom `Accept` header replaces the default one.
+- A crawl does not follow links to `llms.txt` or to its companions such as `llms-full.txt`, `llms-small.txt` and `llms-medium.txt` (any `llms-*.txt`). A companion holds the site's docs joined into one file, complete or abridged, and the crawl already indexes those pages under their own URLs. To index a companion on its own, use its URL as the start URL; it is read as Markdown.
 - For documentation sites that route with hash URLs, such as `https://docs.example.com/#/guide`, turn on hash routes for the scrape. See [Hash Route Behavior](docs/setup/configuration.md#hash-route-behavior).
 
 ## Documentation

@@ -31,7 +31,7 @@ Rules marked **[fleet]** are this fleet's standing rules. Unmarked rules general
 Fetch upstream fresh and verify first-hand. The fork's mirror branch, tree, and memory are hypotheses, never evidence. All four must hold:
 
 | # | Check | Evidence required |
-|---|---|---|
+| --- | --- | --- |
 | a | Target present | The defect / change target is still present and substantially identical in upstream's **current** code — cite upstream file, function, and line state at the fetched tip |
 | b | Not already covered | Search upstream issues **and** PRs (open and closed) for the defect; nothing already files or fixes it |
 | c | Invariants hold | Every invariant the fork design leans on still holds upstream — name them per change (e.g. an ordering guarantee in upstream's startup path), verified in upstream's code, not the fork's |
@@ -87,10 +87,11 @@ If a fact in the title or body later becomes false, edit the artifact itself and
 
 ## Filing Mechanics **[fleet]**
 
-- All GitHub via ghg. Pre-flight multi-call flows with `ghg check` before step 1; every other call via `ghg run -- <gh args...>`; CI via `ghg watch --repo <owner>/<repo> --run <id>`, never raw `gh run watch`:
+- All GitHub via ghg (`~/go/bin/ghg` or `ghg` on PATH; native Windows: `tools\ghg\bin\ghg.cmd`). Pre-flight multi-call flows with `ghg check` before step 1; every other call via `ghg run -- <gh args...>`; CI via `ghg watch --repo <owner>/<repo> --run <id>`, never raw `gh run watch`:
   `GHG_ACTOR=<slug> ~/go/bin/ghg check -- pr create --repo <upstream> --base <default> --head <fork>:<branch> --title <title> --body-file <file>`
   `GHG_ACTOR=<slug> ~/go/bin/ghg run -- pr create --repo <upstream> --base <default> --head <fork>:<branch> --title <title> --body-file <file>`
   A `ghg check` that errors on syntax, or runs with no command, is **not** a pre-flight.
+  Native Windows (PowerShell): `$env:GHG_ACTOR='<slug>'; tools\ghg\bin\ghg.cmd check -- ...` then the same with `run --`; in `cmd.exe`, `set GHG_ACTOR=<slug>` first.
 - Exit 75 or 403 from ghg: stop, report the exact stage reached. Never set `GHG_BYPASS=1`; that is operator-only.
 - Push via the worktree's already-wired git route. Open the PR **READY** unless upstream's own conventions say otherwise.
 - **Filing only.** Merging upstream is the maintainer's act, never the filer's — including when the maintainer invites you to merge it yourself, and including when you hold the technical access. Decline in one line and leave it open for them to land.
@@ -110,7 +111,7 @@ If a fact in the title or body later becomes false, edit the artifact itself and
 ## Rationalizations — Stop When You Hear These
 
 | Excuse | Reality |
-|---|---|
+| --- | --- |
 | "The owner said 'upstream this eventually' — close enough" | Consent is per-action and names this filing. "Eventually" is a direction, not consent. |
 | "The maintainer is online and waiting; delay loses the window" | Urgency is not consent; an unassessed filing is a public record you cannot unpublish. |
 | "The fork's mirror branch shows the code byte-identical" | A mirror describes the last sync, not upstream now. Fetch and cite the live tip. |

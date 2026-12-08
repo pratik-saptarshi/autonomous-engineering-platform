@@ -1,0 +1,18 @@
+[package]
+name = "god-governance"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Check-only Rust reference port of the host governance policy"
+publish = false
+
+[lib]
+name = "god_governance"
+path = "src/lib.rs"
+
+[[bin]]
+name = "god-governance"
+path = "src/main.rs"
+
+[profile.release]
+debug = false

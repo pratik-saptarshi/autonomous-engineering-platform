@@ -1,0 +1,26 @@
+{
+  "skill": "sip",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "I just rewrote this skill — run our own checks over it before I commit.",
+      "reason": "Right after editing an artifact, taste-test it with our own skills instead of trusting in-session judgment."
+    },
+    {
+      "request": "I changed the artifact; taste-test it before I hand it off.",
+      "reason": "The post-change moment, author bias highest, is sip's stated firing point."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Cold-read this with a fresh sub-session to see if it stands on its own.",
+      "better_fit": "shower",
+      "reason": "A zero-context comprehension read is shower; sip runs the repo's own clean-and-true checks."
+    },
+    {
+      "request": "Compress this bloated artifact to its load-bearing density.",
+      "better_fit": "out of scope: user-invoked only; debloat must be named by the user",
+      "reason": "Compression is debloat's user-invoked remit, not a taste-test."
+    }
+  ]
+}

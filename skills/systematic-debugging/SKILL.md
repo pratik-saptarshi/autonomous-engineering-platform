@@ -13,7 +13,7 @@ description: Use when encountering any bug, test failure, or unexpected behavior
 
 ## The Iron Law
 
-```
+```text
 NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST
 ```
 
@@ -22,6 +22,7 @@ If you haven't completed Phase 1, you cannot propose fixes.
 ## When to Use
 
 Use for ANY technical issue:
+
 - Test failures
 - Bugs in production
 - Unexpected behavior
@@ -30,6 +31,7 @@ Use for ANY technical issue:
 - Integration issues
 
 **Use this ESPECIALLY when:**
+
 - Under time pressure (emergencies make guessing tempting)
 - "Just one quick fix" seems obvious
 - You've already tried multiple fixes
@@ -37,6 +39,7 @@ Use for ANY technical issue:
 - You don't fully understand the issue
 
 **Don't skip when:**
+
 - Issue seems simple (simple bugs have root causes too)
 - You're in a hurry (rushing guarantees rework)
 - Manager wants it fixed NOW (systematic is faster than thrashing)
@@ -66,13 +69,15 @@ You MUST complete each phase before proceeding to the next.
    - Git diff, recent commits
    - New dependencies, config changes
    - Environmental differences
+   - If the failure arrived with a dependency bump, do not bisect your own commits — switch to **Dependency Bisect and Upstream Attribution** (below) and bisect the dependency instead
 
 4. **Gather Evidence in Multi-Component Systems**
 
    **WHEN system has multiple components (CI → build → signing, API → service → database):**
 
    **BEFORE proposing fixes, add diagnostic instrumentation:**
-   ```
+
+```text
    For EACH component boundary:
      - Log what data enters component
      - Log what data exits component
@@ -85,6 +90,7 @@ You MUST complete each phase before proceeding to the next.
    ```
 
    **Example (multi-layer system):**
+
    ```bash
    # Layer 1: Workflow
    echo "=== Secrets available in workflow: ==="
@@ -95,9 +101,9 @@ You MUST complete each phase before proceeding to the next.
    printenv IDENTITY >/dev/null 2>&1 && echo "IDENTITY in environment" || echo "IDENTITY not in environment"
 
    # Layer 3: Signing script
-   echo "=== Keychain state: ==="
-   security list-keychains
-   security find-identity -v
+   echo "=== Signing identity state: ==="
+   # (enumerate the signing identities visible to this layer with the platform's
+   # identity-listing tool — is the expected identity among them?)
 
    # Layer 4: Actual signing
    codesign --sign "$IDENTITY" --verbose=4 "$APP"
@@ -105,6 +111,7 @@ You MUST complete each phase before proceeding to the next.
 
    **This reveals:** Which layer fails (secrets → workflow ✓, workflow → build ✗)
 
+<!-- markdownlint-disable-next-line MD029 -- deliberate: the numbered procedure continues across the interrupting code block above -->
 5. **Trace Data Flow**
 
    **WHEN error is deep in call stack:**
@@ -214,6 +221,7 @@ You MUST complete each phase before proceeding to the next.
 ## Red Flags - STOP and Follow Process
 
 If you catch yourself thinking:
+
 - "Quick fix for now, investigate later"
 - "Just try changing X and see if it works"
 - "Add multiple changes, run tests"
@@ -233,6 +241,7 @@ If you catch yourself thinking:
 ## your human partner's Signals You're Doing It Wrong
 
 **Watch for these redirections:**
+
 - "Is that not happening?" - You assumed without verifying
 - "Will it show us...?" - You should have added evidence gathering
 - "Stop guessing" - You're proposing fixes without understanding
@@ -244,7 +253,7 @@ If you catch yourself thinking:
 ## Common Rationalizations
 
 | Excuse | Reality |
-|--------|---------|
+| -------- | --------- |
 | "Issue is simple, don't need process" | Simple issues have root causes too. Process is fast for simple bugs. |
 | "Emergency, no time for process" | Systematic debugging is FASTER than guess-and-check thrashing. |
 | "Just try this first, then investigate" | First fix sets the pattern. Do it right from the start. |
@@ -257,7 +266,7 @@ If you catch yourself thinking:
 ## Quick Reference
 
 | Phase | Key Activities | Success Criteria |
-|-------|---------------|------------------|
+| ------- | --------------- | ------------------ |
 | **1. Root Cause** | Read errors, reproduce, check changes, gather evidence | Understand WHAT and WHY |
 | **2. Pattern** | Find working examples, compare | Identify differences |
 | **3. Hypothesis** | Form theory, test minimally | Confirmed or new hypothesis |
@@ -273,6 +282,26 @@ If systematic investigation reveals issue is truly environmental, timing-depende
 4. Add monitoring/logging for future investigation
 
 **But:** 95% of "no root cause" cases are incomplete investigation.
+
+## Dependency Bisect and Upstream Attribution
+
+When a failure appears after a dependency bump, the suspect is the dependency, not your code. Bisect the dependency's versions with the failing test as the oracle: resolve the last-known-good and first-known-bad versions, halve the range between them, and change exactly one version at a time. A codebase bisect answers the wrong question here — it will happily convict whichever of your commits rode along with the bump.
+
+**Prove lock-diff confinement before attributing anything.** Diff the lockfile (`Cargo.lock`, `package-lock.json`, …) between the working and failing resolutions. Attribution is valid only if the locked dependency set is otherwise identical — the suspect package, plus any transitive changes it forces, may differ; nothing else may. If the bump dragged unrelated packages along, confine further (pin the bystanders back) or the verdict is void: you may have bisected a different package's change.
+
+**Attribute in three directions — they demand opposite responses:**
+
+1. **True upstream regression.** The new version broke behaviour it still promises. File it upstream with the bisect range and the oracle test; pin below the bad version as the fix for now.
+2. **Your code relied on accidental behaviour the new version deliberately changed.** The change is maintainer-reviewed and changelog-listed; the dependency is correct and your assumption is the defect. Adapt your code or fixtures to the promised behaviour. A pin is only a bridge while you adapt, never the resolution. (Case: tokio 1.54.0's accepted-socket change broke federation fixtures that had silently depended on the old socket behaviour — the fixtures were adapted; the pin was the bridge, not the answer.)
+3. **A defect in a layer below the dependency.** The bumped package is the messenger: the failure lives in an engine or library underneath it, and the new version merely reaches the broken path. Attribute to that lower layer and file there. (Case: FIX18 — a relink-rollback crash in the lbug engine surfaced through the binding after a bump; no binding version was at fault.)
+
+**Yanked versions.** If the bisect lands on a yanked version, treat the yank itself as evidence — the maintainers withdrew it for a reason, stated or not. You cannot resolve a yanked version in a fresh lockfile, so test the nearest non-yanked neighbours on each side instead, and never commit a lockfile that only resolves because the yanked crate still sits in a local cache: CI will not have it.
+
+**Encode the outcome, don't just pin.** Once attribution settles, record it where the next engineer will trip over it:
+
+- A bounded version range with a ceiling (e.g. `>=1.53.3, <1.54`), not an unbounded requirement quietly resolving into the bad version later.
+- A comment at the bound naming the attributed cause and its case (regression / deliberate change / defect below).
+- Tracked exit triggers: the conditions that lift the ceiling — the upstream release containing the fix, the fixture adaptation landing, the engine issue closing. A ceiling with no exit trigger is a silent permanent fork of the dependency's future.
 
 ## Supporting Techniques
 

@@ -51,7 +51,7 @@ Gather first, draft second. For every factual claim, have in hand this run:
 These four rules caught real errors in the workflow's first run (upstream issue #58):
 
 | Rule | Test before filing |
-|---|---|
+| --- | --- |
 | "Verbatim" means character-verbatim | Punctuation, typography, or OCR differed at all → the quote is a transcription; drop the label or re-capture the source |
 | Evidence belongs to the item it was gathered for | A grep/tree/scan run for item X says nothing about item Y — never write "both" from one item's run |
 | Exposure claims state what the command shows | Empty inverted tree under named target/feature sets = "no compiled code path **found**" — never "not compiled", never "not reachable" |
@@ -76,10 +76,11 @@ Self-review, a co-drafter's review, and "the evidence is in the log" are not thi
 
 ## Filing Mechanics **[fleet]**
 
-- All GitHub via ghg. Pre-flight with the correctly formed check, then run:
+- All GitHub via ghg (`~/go/bin/ghg` or `ghg` on PATH; native Windows: `tools\ghg\bin\ghg.cmd`). Pre-flight with the correctly formed check, then run:
   `GHG_ACTOR=<slug> ~/go/bin/ghg check -- issue create --repo <owner>/<repo> --title <title> --body-file <file> [--label <label>]`
   `GHG_ACTOR=<slug> ~/go/bin/ghg run -- issue create --repo <owner>/<repo> --title <title> --body-file <file> [--label <label>]`
   A `ghg check` that errors on syntax, or runs with no command, is **not** a pre-flight — nothing was checked.
+  Native Windows (PowerShell): `$env:GHG_ACTOR='<slug>'; tools\ghg\bin\ghg.cmd check -- ...` then the same with `run --`; in `cmd.exe`, `set GHG_ACTOR=<slug>` first.
 - Exit 75 or 403 from ghg: stop, report the exact stage reached. Never set `GHG_BYPASS=1`; that is operator-only.
 - Labels: only from the repo's existing label set (read it first), only an obviously fitting one, else none. Never invent a label. For a verified advisory/security finding, `security` (when it exists) is the fitting label — not a generic `dependencies`.
 - After filing, verify live before reporting success: issue number, URL, state OPEN, and the rendered body intact — including line 1 and the evidence tables.
@@ -93,7 +94,7 @@ Self-review, a co-drafter's review, and "the evidence is in the log" are not thi
 ## Rationalizations — Stop When You Hear These
 
 | Excuse | Reality |
-|---|---|
+| --- | --- |
 | "The owner consented to the related PR — close enough" | Consent is per-action. A PR consent never covers an issue filing. |
 | "The maintainer is waiting; filing now unblocks discussion" | Urgency is not consent, and an unvalidated filing is a public record you cannot unpublish. |
 | "The summary says item Y is the same as X" | Summaries are not sources. Run Y's checks or leave Y out. |

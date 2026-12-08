@@ -1,0 +1,26 @@
+{
+  "skill": "nba",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "Too many threads are open on this project. What's the single next best action?",
+      "reason": "Many valid threads open and a request for one action, not a menu."
+    },
+    {
+      "request": "We're between phases — what should happen next?",
+      "reason": "The project is between phases; nba reads live cycle state and returns the single highest-leverage action."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "I was away for a month; brief me on what changed and what these terms mean.",
+      "better_fit": "catchup",
+      "reason": "Context is lost and must be rebuilt before any next action can be chosen."
+    },
+    {
+      "request": "Give me five options for what to do next, with pros and cons for each.",
+      "better_fit": "brainstorming",
+      "reason": "The ask is explicitly a menu of options; nba returns one action, and option-generation is brainstorming."
+    }
+  ]
+}

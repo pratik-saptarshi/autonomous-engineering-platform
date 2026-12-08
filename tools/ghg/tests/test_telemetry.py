@@ -44,6 +44,9 @@ class TelemetryTestCase(unittest.TestCase):
     def tearDown(self):
         os.environ.clear()
         os.environ.update(self._saved_env)
+        # unittest runs addCleanup() after tearDown; close DB
+        # handles first or Windows refuses to unlink the file.
+        self.doCleanups()
         self.tmp.cleanup()
 
     def otel_file(self, name="spans.jsonl"):
