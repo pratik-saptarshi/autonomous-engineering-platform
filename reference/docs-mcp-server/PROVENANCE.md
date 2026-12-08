@@ -2,8 +2,8 @@
 
 - **Source (fork):** https://github.com/pratik-saptarshi/docs-mcp-server
 - **Upstream:** https://github.com/arabold/docs-mcp-server
-- **Pinned commit:** `18f5d99` ("build(deps): restore the 69 packages the v3.5.0 sync lockfile downgraded (#28)")
-- **Snapshot date:** 2026-12-04 (re-pin; previous pin 2026-12-04 at `3f4cbfb`; earlier 2026-12-04 at `4369b95`, 2026-11-29 at `014a933`, 2026-11-19 at `5e1ce52`, 2026-11-16 at `506f27b`, 2026-11-09 at `0b6bbee`, first 2026-10-31 at `4e35baa`)
+- **Pinned commit:** `f4a569d` ("chore(deps): bump hono from 4.13.13 to 4.13.19 (#19)")
+- **Snapshot date:** 2026-12-08 (re-pin; previous pin 2026-12-04 at `18f5d99`; earlier 2026-12-04 at `3f4cbfb`, 2026-12-04 at `4369b95`, 2026-11-29 at `014a933`, 2026-11-19 at `5e1ce52`, 2026-11-16 at `506f27b`, 2026-11-09 at `0b6bbee`, first 2026-10-31 at `4e35baa`)
 - **License:** MIT (copyright 2025 Andre Rabold). `LICENSE` is preserved verbatim in this tree. The license was read from the tree itself, not from the GitHub API.
 - **Excluded from the vendor:** `.git` (history — the snapshot was produced with `git archive`). The source tree contains no symlinks, so nothing else was excluded. Upstream's own `.env.example` template is part of the faithful snapshot and is kept.
 - **Purpose:** reference snapshot of Andre Rabold's docs-mcp-server ("Grounded Docs MCP Server", version 3.5.0 per its `package.json`) — a TypeScript/Node MCP server that fetches documentation from websites, GitHub repositories, npm, PyPI, and local folders, indexes it, and serves version-matched search over MCP, a CLI, and a web UI, so an assistant answers from the documentation for the library versions in use instead of from memory. Studied and built from, not executed from here: nothing in this snapshot is installed, linked, or run, and a live run would execute from a live checkout of the fork, not from `reference/`, the same treatment as the other vendored trees.
@@ -24,7 +24,9 @@ This pin (2026-12-04, `3f4cbfb`) is one fork commit past `4369b95`: fork PR #27,
 
 This pin (2026-12-04, `18f5d99`) is one fork commit past `3f4cbfb`: fork PR #28, the full restore. The sync's wholesale lockfile take had left 69 packages below the versions the `5e1ce52` pin already carried, and this PR's dependency-review failed three times on fresh advisories against downgraded versions (follow-redirects, react-router, then ws — the first two fixed singly by fork PRs #26/#27, both included in this pin's ancestry). PR #28 restores all 69 in one lock-only pass, verified by numeric version comparison against the `5e1ce52` lockfile: no package in this snapshot sits below the version that pin had. Content delta vs the previous snapshot: `package-lock.json` only.
 
-<!-- vendor-freshness: {"branch": "develop", "decision_date": "2026-12-04", "parent": "arabold/docs-mcp-server", "parent_branch": "main", "pin": "18f5d991211409fdae4bd5e05082bcb8526aa5c9", "policy": "sync-then-repin", "repo": "pratik-saptarshi/docs-mcp-server", "review_due": "2027-01-03", "tree": "docs-mcp-server"} -->
+This pin (2026-12-08, `f4a569d`) is four fork commits past `18f5d99`: the fork's three-wave remediation of the Dependabot alert cluster the restored lockfile surfaced (consolidated upstream as arabold/docs-mcp-server#659, with the CodeQL findings filed separately as #660). Fork PR #29 (Wave 1) takes cross-spawn 7.0.6 → 7.1.2 and npm-run-all's nested copy 6.0.6 → 6.0.10 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh). Fork PR #30 (Wave 2) takes tar `^7.5.22` → `^8.0.2` (lock 8.1.5) and ports `src/utils/archive/TarAdapter.ts` to tar 8's pull-based parser — tar 8 is a breaking rewrite with no implicit gzip decompression, so the port sniffs the gzip magic itself, pinned by the new `TarAdapter.test.ts`; `@types/tar` is dropped (tar 8 bundles its own types). Fork PR #31 (Wave 3) takes minimatch 11.0.5 → 11.0.11, glob 14.0.4 → 14.0.8 and dompurify 3.4.17 → 3.5.1 in one lockfile-only pass and supersedes fork PR #14. Fork PR #19 takes hono 4.13.13 → 4.13.19. Content delta vs the previous snapshot: 4 files (3 modified, 1 added) — `package-lock.json`, `package.json`, `TarAdapter.ts` and the new `TarAdapter.test.ts`; numeric comparison of the two lockfiles shows 7 changed package instances, all upgrades, no downgrades. The runtime glob 14.0.8 clears GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g (first patched 14.0.6 for both); npm's bundled glob 13.0.6 (development scope, inside `node_modules/npm`) remains inside both ranges — a documented residual tracked on fork issue #8, in the same npm-bundle bucket as the bundled tar 7.5.22 and minimatch 10.2.5 residuals (fork issue #9). Still open on the fork at this pin and deferred to a later re-vendor: fork PR #23 (npm-development group) and PR #24 (npm-production group), both untouched by the remediation waves.
+
+<!-- vendor-freshness: {"branch": "develop", "decision_date": "2026-12-08", "parent": "arabold/docs-mcp-server", "parent_branch": "main", "pin": "f4a569d6a668708001c3abe71f0eaee52a47b7f5", "policy": "sync-then-repin", "repo": "pratik-saptarshi/docs-mcp-server", "review_due": "2027-01-07", "tree": "docs-mcp-server"} -->
 
 ## Disposition (2026-11-19 re-vendor)
 
@@ -40,11 +42,18 @@ This pin (2026-12-04, `18f5d99`) is one fork commit past `3f4cbfb`: fork PR #28,
 - Dependency floor check passed on `develop`: follow-redirects 1.16.2, minimatch 11.0.5, undici 7.30.1 (6.29.1 nested), lockfile root 3.5.0, tree-sitter 0.21.1 and `@types/psl` 1.1.3 matching upstream. No downgrade.
 - Secret scan: clean (high-signal credential patterns, grep over the tree); no allowlist entries needed.
 
+## Disposition (2026-12-08 re-vendor)
+
+- Fork `develop` head `f4a569d` is the pin: four fork commits past the previous pin (PRs #29, #30, #31, #19 — the three-wave security remediation plus the hono Dependabot PR the waves rode on). No upstream sync in this step; fork `main` is untouched.
+- 924 upstream files + `PROVENANCE.md`; content delta 4 files (3 modified, 1 added: `src/utils/archive/TarAdapter.test.ts`), none deleted. No new instruction surfaces and no new lifecycle scripts (the delta touches no `.claude/`, `.agent/` or `package.json` script definitions; the `package.json` change is the tar range plus the `@types/tar` removal).
+- Dependency floor check passed on `develop`: cross-spawn 7.1.2, tar 8.1.5, minimatch 11.0.11, glob 14.0.8, dompurify 3.5.1, hono 4.13.19, lockfile root 3.5.0. Numeric lockfile comparison vs the previous snapshot: 7 changed instances, all upgrades, no downgrades. npm's bundled copies are unchanged (tar 7.5.22, glob 13.0.6, minimatch 10.2.5 — documented residuals, fork issues #8/#9).
+- Secret scan: clean (high-signal credential patterns, grep over the tree); no allowlist entries needed.
+
 ## Freshness
 
 This file is the single source of truth for this tree's pin. The one-line `vendor-freshness` block above is machine-readable and is parsed by `scripts/vendor_graph.py` and `scripts/vendor_freshness.py`. Every re-vendor updates the block's `pin` in the same PR.
 
-- **Current state:** **sync-then-repin** — re-vendored at the current fork head on 2026-11-29; next freshness review 2026-12-29.
+- **Current state:** **sync-then-repin** — re-vendored at the current fork head on 2026-12-08; next freshness review 2027-01-07.
 - **Owner:** the AEP maintainer (repository owner).
 - **SLA:** a weekly non-gating detector opens or updates one tracking issue within 7 days of detected drift; it never auto-syncs or auto-merges.
 - **Known out-of-scope drift for this lane:** `harness2` (2 behind upstream), `neurostrata` (170 behind, 604 ahead), and `craft-anything` (decision due) are reported by the detector, not fixed by the 2026-11-19 migration.

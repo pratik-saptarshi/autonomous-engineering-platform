@@ -70,7 +70,7 @@ ff718b990c2236a1135205a15cf00c9f0e57a3ef770569e50fd67a4000528b84  ./ARCHITECTURE
 afdd3706466e50bf83d578a222dd7b98f6bd645a834afc41d6cc85ba68d29f8a  ./CONTRIBUTING.md
 15e1c0e7f053e13c42a978743db618793632560f6d8b245f9b47278bea5b66d5  ./Dockerfile
 e6cb7201b3a7a41503859e0761ac5f2f755392c6e0826ae81e5a1beadf918a31  ./LICENSE
-0e3de4e2c6b11895e599f6217f224c4270140b41b4b19a6013fad5a9851474d6  ./PROVENANCE.md
+50cb612d3d852a4084b8a389ec95f02c6649c16ed4b34dd497bf99f9dce74987  ./PROVENANCE.md
 65361432af49277e5c313f479d52d055a707400bbad5ef0b961484ac812ae178  ./README.md
 a7c55afcc7ebecf4ca44b080c47b97d481be4a541518c4fc315c5d0de283fed9  ./biome.json
 bea2f03f0d4556e94d6b3bda0592016efee93497252ed81feea315c8241e8614  ./commitlint.config.js
@@ -399,8 +399,8 @@ b6fbfdddbbc134820b25994671213e63c713ac8646809df849884a26ea63c9b6  ./openspec/spe
 702573571b3be8e07cf68ec5ca82fb6c570a88504d8732c6063ed7f3b87b6ac3  ./openspec/specs/url-normalization/spec.md
 b4b8bd43289ded0baa9f76d3d97ecfd3923ed9b8ad2c69df2245465fc53a19a1  ./openspec/specs/version-resolution/spec.md
 e336831f22436d416988cd2ca8af83c9f01786949555ae8281eba2827425bd3b  ./openspec/specs/zip-processing/spec.md
-504d91b93025aa5f0587b7b1f588c610d32b13994748bc40ca69ea95f6ccf158  ./package-lock.json
-63ceddab64d2aee9435b191d00d7101a815aa9aa05cf13967b689b350ee7341a  ./package.json
+982149702bddaa850b47c335fd84b420159f74d10826c2b100341f1863ee3891  ./package-lock.json
+095da0c64fa1e6c7ea46c0c38e8ce1ad45bfcec46cf4d95944837339147d1cd6  ./package.json
 ee0ed5c163f4ba1f342fda148c8408a3f72153632a9c4d0d3672f9ba77fdcadc  ./public/android-icon-144x144.png
 911032bd2db9daf24904d85fa0461da0ccbb4a6a442289398e15c49dead317ca  ./public/android-icon-192x192.png
 724c734c5ae3f5fb59e55bdecd45760f40c72382f0495ed85ff00093b05f075b  ./public/android-icon-36x36.png
@@ -725,7 +725,8 @@ dfc7b4bbbcd1ac621f2685f485d51045ad1771107ead123c7f42841855e7c869  ./src/tools/in
 577ced01aae8acaecd093999dcebdc7b98b913b5aa05a289f2c2a17c507ef6b6  ./src/utils/accessPolicy.ts
 a136b2e507ffc4f9a2fd47684f145e00cd275eee01a52092057119c9f135a40d  ./src/utils/archive/ArchiveFactory.test.ts
 9a187d7ba7aaeb4164058f19b684f3368abbb5f408f60cb5d5c371495d9ea6bc  ./src/utils/archive/ArchiveFactory.ts
-05e864f4b88a41afa45b74f4282392b1ee8d0f6b94367242b49a1277d01bfa93  ./src/utils/archive/TarAdapter.ts
+e172e9031e64a4f9d82f56cf5db319eac3c451295c6e9607721ed0026c2943ee  ./src/utils/archive/TarAdapter.test.ts
+2b01ae1057c3f4b7ff708923f5f59dbd76304dc973da5b6652d71f553517273a  ./src/utils/archive/TarAdapter.ts
 5b43dac838e928cad7b3a66246d566f6c6c6d40249aeed0402430e0531c4bb1b  ./src/utils/archive/ZipAdapter.ts
 58d3bcab4b0e1ed34e550a8504ec46cebc3de15e04f0d597735e7180a88e0d85  ./src/utils/archive/index.ts
 cde1effb2ff857def2f12ae042c900e3507fd6a57cbf0d53b425767d9083fd20  ./src/utils/archive/types.ts
