@@ -392,7 +392,21 @@ def _recorded_gate_verdict():
 
 
 def _fail_open(argv, actor, capture, timeout, reason):
-    """GateBroken path: exec anyway, leave the designed traces."""
+    """GateBroken path: read-only calls exec anyway and leave the
+    designed traces; mutating calls are refused (fail closed)."""
+    if mutating_call(argv):
+        _record_gate_verdict("unavailable")
+        refusal = ("ghg: GATE BROKEN (%s); refusing to execute a"
+                   " mutating call ungated: %s"
+                   % (reason, redact_argv(list(argv))))
+        print(refusal, file=sys.stderr, flush=True)
+        _fallback_log("ghg gate broken: %s; REFUSED mutating call"
+                      " (not executed) argv=%s"
+                      % (reason, redact_argv(list(argv))))
+        # No exec, and no `calls` row: nothing was charged or
+        # executed, so there is nothing to settle — the fallback
+        # line above is the trace of the refusal.
+        return GATE_BROKEN_EXIT, refusal if capture else None
     _record_gate_verdict("unavailable")
     print("ghg: WARNING gateway unavailable (%s); executing ungated"
           % reason, file=sys.stderr, flush=True)
@@ -744,6 +758,30 @@ def load_limits():
 _MUTATING_SUBCOMMANDS = {"create", "comment", "merge", "edit", "close",
                          "reopen", "review", "label", "upload", "delete"}
 _MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# Exit code for "gateway state unavailable — nothing executed": the
+# convention the shim uses for check/status when ghg.py is broken,
+# cmd_watch uses when the DB cannot open, and _open_ledger returns
+# for check/status/prune. Refused mutations (below) share it: the
+# gateway itself is broken, nothing ran — distinct from 75, which is
+# a budget denial by a healthy gate.
+GATE_BROKEN_EXIT = 70
+# Fail-closed classification (gate-broken path only; see
+# mutating_call). These sets are policy literals like the charging
+# sets above: top-level literals only, never mutated at runtime.
+# The extended exact set names mutating subcommands the charging
+# signal misses; the suffix set catches compound subcommands whose
+# last dash-segment is a mutating verb (project item-create,
+# item-add, field-create, ...). Both bias to mutating: a read-only
+# call wrongly refused costs a retry once the gateway is fixed,
+# while a mutation wrongly passed is an unbudgeted write.
+_GATE_MUTATING_SUBCOMMANDS = {"ready", "pin", "unpin", "lock",
+                              "unlock", "transfer", "rerun", "cancel",
+                              "enable", "disable", "add", "remove",
+                              "set", "unset", "archive", "unarchive",
+                              "fork", "convert", "mark", "move",
+                              "link", "unlink", "duplicate", "restore"}
+_GATE_MUTATING_SUFFIXES = {"create", "add", "edit", "delete",
+                           "remove", "archive", "close", "set"}
 _API_PARAM_FLAGS = {"-f", "--field", "-F", "--raw-field", "--input"}
 # gh api's value-taking flags beyond the inherited _VALUE_FLAGS set.
 # When the api endpoint is identified (classify), their separate
@@ -786,6 +824,28 @@ def _is_mutating(argv):
                     and len(tok) > 2 and not tok.startswith("--"):
                 return True  # combined spelling, e.g. -fname=y
     return False
+
+
+def mutating_call(argv):
+    """Fail-closed classification, used only on the gate-broken path.
+
+    True iff the charging signal `_is_mutating(argv)` fires, or the
+    subcommand — the second positional, derived exactly as
+    `_is_mutating` derives it — is in the extended exact set, or its
+    last dash-segment is in the extended suffix set. No other
+    signals. This predicate never feeds `classify()`: charging is
+    unchanged, and a call can be mutating here (e.g. `project
+    item-create`) without drawing a `content` charge.
+    """
+    if _is_mutating(argv):
+        return True
+    positionals = _first_positionals(argv, 2)
+    subcommand = positionals[1] if len(positionals) >= 2 else None
+    if subcommand is None:
+        return False
+    if subcommand in _GATE_MUTATING_SUBCOMMANDS:
+        return True
+    return subcommand.rsplit("-", 1)[-1] in _GATE_MUTATING_SUFFIXES
 
 
 def classify(argv):
