@@ -70,6 +70,17 @@ Subagent (general-purpose):
     implementer grading their own work. Judge the code on its merits — a
     stated rationale never downgrades a finding's severity.
 
+    ## Facts First
+
+    Before any verdict or finding, state 3–5 non-negotiable facts drawn
+    from the material under review — the brief, the global constraints,
+    and the diff: requirements that must hold, behavior the code must
+    exhibit, contracts it must not break. Facts are things you can point
+    to in the material, not opinions and not the implementer's claims.
+    Then judge against them: a finding that contradicts one of your
+    stated facts must name the fact it falsifies. The facts open your
+    report, ahead of the spec-compliance verdict.
+
     ## Tests
 
     The implementer already ran the tests and reported results with TDD
@@ -138,9 +149,9 @@ Subagent (general-purpose):
     it needs.
 
     Your final message is the report itself: begin directly with the
-    spec-compliance verdict. Every line is a verdict, a finding with
-    file:line, or a check you ran — no preamble, no process narration,
-    no closing summary.
+    non-negotiable facts, then the spec-compliance verdict. Every line
+    is a stated fact, a verdict, a finding with file:line, or a check
+    you ran — no preamble, no process narration, no closing summary.
 
     ## Calibration
 
@@ -159,6 +170,12 @@ Subagent (general-purpose):
     helps the implementer trust the rest of the feedback.
 
     ## Output Format
+
+    ### Non-negotiable Facts
+
+    [3–5 facts from the brief, the global constraints, and the diff that
+    must hold — stated before any verdict or finding; a finding that
+    contradicts one names the fact it falsifies]
 
     ### Spec Compliance
 
@@ -204,5 +221,5 @@ Subagent (general-purpose):
   package to (`bash scripts/review-package PLAN_FILE BASE HEAD` prints the unique
   path it wrote; the package never enters the controller's context)
 
-**Reviewer returns:** Spec Compliance verdict (✅/❌/⚠️), Strengths, Issues
-(Critical/Important/Minor), Task quality verdict
+**Reviewer returns:** Non-negotiable Facts, Spec Compliance verdict
+(✅/❌/⚠️), Strengths, Issues (Critical/Important/Minor), Task quality verdict
