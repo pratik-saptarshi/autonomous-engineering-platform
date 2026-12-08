@@ -12,6 +12,14 @@ test asserts that no attempt is denied, breaks the gate, or errors.
 On the pre-fix tree this test FAILS with a nonzero GateBroken count
 (12 workers x 25 iterations, a fresh Ledger per iteration, on the
 workspace filesystem gave 40 GateBroken / 300 attempts when tuned).
+
+The RED reproduction is TMPDIR/filesystem-dependent. With TMPDIR on
+tmpfs this test can PASS on the unmodified pre-fix tree — a false
+green — while with TMPDIR on a real filesystem it FAILS as above.
+Gross patience regressions still go red on any filesystem, but the
+specific 2026-12-08 shape binds only on a real filesystem. CI must
+run this test with TMPDIR on a real filesystem for the guard to bind
+on that shape.
 """
 
 import importlib.util
@@ -115,10 +123,14 @@ class TestReserveConcurrencyStress(unittest.TestCase):
 
             procs = []
             result_files = []
+            err_files = []
+            err_handles = []
             for idx in range(WORKERS):
                 result_file = root / ("result-%d.json" % idx)
                 result_files.append(result_file)
-                err_file = open(root / ("worker-%d.err" % idx), "wb")
+                err_files.append(root / ("worker-%d.err" % idx))
+                err_file = open(err_files[-1], "wb")
+                err_handles.append(err_file)
                 self.addCleanup(err_file.close)
                 proc = subprocess.Popen(
                     [sys.executable, "-c", WORKER_CODE,
@@ -137,6 +149,9 @@ class TestReserveConcurrencyStress(unittest.TestCase):
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait(timeout=10)
+            returncodes = [proc.returncode for proc in procs]
+            for err_handle in err_handles:
+                err_handle.close()
 
             totals = {"gatebroken": 0, "denied": 0, "ok": 0, "other": 0}
             missing = []
@@ -150,16 +165,39 @@ class TestReserveConcurrencyStress(unittest.TestCase):
                 for key in totals:
                     totals[key] += int(counts.get(key, 0))
 
+            failed = [idx for idx in range(WORKERS)
+                      if idx in missing or returncodes[idx] != 0]
+            counts_would_fail = (
+                totals["other"] != 0 or totals["denied"] != 0
+                or totals["gatebroken"] != 0
+                or totals["ok"] != WORKERS * ITERATIONS)
+            stderr_excerpts = []
+            if failed or counts_would_fail:
+                for idx, err_file in enumerate(err_files):
+                    try:
+                        err_text = err_file.read_text(
+                            errors="replace")
+                    except OSError:
+                        continue
+                    if err_text.strip():
+                        stderr_excerpts.append(
+                            "worker-%d stderr (last 500 chars): %s"
+                            % (idx, err_text[-500:]))
+
             summary = (
                 "counts: gatebroken=%d denied=%d ok=%d other=%d "
-                "(workers=%d iterations=%d attempts=%d missing=%r)"
+                "(workers=%d iterations=%d attempts=%d missing=%r "
+                "failed=%r returncodes=%r)"
                 % (totals["gatebroken"], totals["denied"],
                    totals["ok"], totals["other"], WORKERS, ITERATIONS,
-                   WORKERS * ITERATIONS, missing))
+                   WORKERS * ITERATIONS, missing, failed, returncodes))
+            if stderr_excerpts:
+                summary += "\n" + "\n".join(stderr_excerpts)
             self.assertEqual(totals["other"], 0, summary)
             self.assertEqual(totals["denied"], 0, summary)
             self.assertEqual(totals["gatebroken"], 0, summary)
             self.assertEqual(totals["ok"], WORKERS * ITERATIONS, summary)
+            self.assertEqual(returncodes, [0] * WORKERS, summary)
 
 
 if __name__ == "__main__":
