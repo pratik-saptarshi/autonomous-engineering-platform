@@ -700,6 +700,20 @@ class SandboxRunCleanupTraversalTests(unittest.TestCase):
                 keep.is_file(), "victim file was deleted: " + output
             )
 
+    def test_cleanup_removes_legitimate_run_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            pilot = home / "workspace" / "isolation-pilot"
+            run_dir = pilot / "runs" / "run1"
+            run_dir.mkdir(parents=True)
+            (run_dir / "marker.txt").write_text("run state\n")
+
+            result = self._run_cleanup(home, "run1")
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, output)
+            self.assertIn("OK  run dir removed", output)
+            self.assertFalse(run_dir.exists())
+
 class SandboxGateSeccompX32Tests(unittest.TestCase):
     """Codex PR #270 P2: the gate's seccomp denylist ignored the x32 ABI.
 
@@ -1077,21 +1091,6 @@ int main(void) {
             native_pid = lines["getpid native"]
             self.assertNotIn("errno=1", native_pid)
             self.assertEqual(errno_of("getpid x32"), 1)
-
-
-if __name__ == "__main__":
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
-            pilot = home / "workspace" / "isolation-pilot"
-            run_dir = pilot / "runs" / "run1"
-            run_dir.mkdir(parents=True)
-            (run_dir / "marker.txt").write_text("run state\n")
-
-            result = self._run_cleanup(home, "run1")
-            output = result.stdout + result.stderr
-            self.assertEqual(result.returncode, 0, output)
-            self.assertIn("OK  run dir removed", output)
-            self.assertFalse(run_dir.exists())
 
 
 if __name__ == "__main__":
