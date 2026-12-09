@@ -257,6 +257,18 @@ class WatchTestCase(unittest.TestCase):
             db.close()
 
 
+    def age_heartbeat(self, run_key, age_s):
+        """Push a watch row's heartbeat into the past, deterministically."""
+        db = sqlite3.connect(self.state_dir / "ghg.db", timeout=10)
+        try:
+            db.execute(
+                "UPDATE watches SET heartbeat = ? WHERE run_key = ?",
+                (int(time.time()) - age_s, run_key))
+            db.commit()
+        finally:
+            db.close()
+
+
 class TestCoalescing(WatchTestCase):
     def test_a_six_watchers_one_poller(self):
         self.set_plan([
@@ -314,12 +326,19 @@ class TestTakeover(WatchTestCase):
             {"status": "in_progress", "conclusion": None},
             {"status": "completed", "conclusion": "success"},
         ])
-        stopped = self.spawn_watcher()
+        # A long interval gives a wide sleep window: SIGSTOP must land
+        # while the poller is between polls, not inside its write
+        # transaction, or a waiter blocks on the SQLite lock until the
+        # test times out (observed as a 30 s timeout on CI).
+        stopped = self.spawn_watcher(interval="5")
         self.assertTrue(self.wait_for_calls(1),
                         "first poller never made its first poll")
+        time.sleep(0.5)  # finish the transaction, enter the 5 s sleep
         stopped.send_signal(signal.SIGSTOP)
         try:
-            time.sleep(2.6)  # lease (2 x interval) expires while it is stopped
+            # Expire the lease by aging the row rather than racing a
+            # wall-clock window; 2 x the owner interval is 10 s.
+            self.age_heartbeat("owner/repo#42", 11)
             peer = self.spawn_watcher()
             code, out, _ = self.finish(peer)
             self.assertEqual(code, 0)

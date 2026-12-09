@@ -24,6 +24,7 @@ adopting-external-skills
 adoption-evaluation
 agent_operations
 aim
+api-only-flag-fallback-route
 archify
 authorization-currency-check
 auto-merge-tripwire
@@ -34,6 +35,7 @@ census-to-standing-check
 ci_gate_polling
 code_explorer
 consecutive-clean-run-gate
+consumer-sweep-proof-boundary
 coverage-overlap-audit
 craft-anything-protocol
 debloat

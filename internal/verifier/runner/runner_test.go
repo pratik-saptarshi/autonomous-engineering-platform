@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -371,14 +372,19 @@ func TestRunVerification_SpawnFailureStopsRun(t *testing.T) {
 //     branch's DeadlineExceeded check cannot intercept. The generous
 //     per-command timeout (30s) and total budget (60s) likewise stay
 //     out of the way.
-//   - The fixture's recipe backgrounds a setsid sleeper. setsid puts
-//     it in a new session, out of reach of the process-group kill,
-//     and it inherits the command's output pipes — so after the group
-//     is killed, cmd.Wait still blocks on the pipes until Wait's
-//     bounded drain (750ms kill grace + 2s) expires and Wait returns
-//     the context error itself: a non-ExitError, which is exactly
-//     what process.ExitCode reports as (0, false), selecting the
-//     fallback.
+//   - The fixture's recipe backgrounds a sleeper started via the
+//     setsid(1) utility. setsid puts it in a new session, out of reach
+//     of the process-group kill, and it inherits the command's output
+//     pipes — so after the group is killed, cmd.Wait still blocks on
+//     the pipes until Wait's bounded drain (750ms kill grace + 2s)
+//     expires and Wait returns the context error itself: a
+//     non-ExitError, which is exactly what process.ExitCode reports as
+//     (0, false), selecting the fallback.
+//
+// setsid(1) ships with util-linux on Linux but not on macOS, which has
+// the setsid(2) syscall without the command-line utility. Skip when the
+// utility is absent so the suite stays green there; Linux CI still
+// executes the route.
 //
 // The ~3.75s wall time is inherent to that route (250ms to the
 // cancel, then the drain) and is paid once. Cancellation timing is
@@ -387,6 +393,9 @@ func TestRunVerification_SpawnFailureStopsRun(t *testing.T) {
 func TestRunVerification_FallbackReceiptRecordsWaitError(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fixture relies on POSIX setsid and output-pipe semantics")
+	}
+	if _, err := exec.LookPath("setsid"); err != nil {
+		t.Skip("setsid(1) is unavailable on this platform; the fixture requires it")
 	}
 
 	tmpDir := t.TempDir()

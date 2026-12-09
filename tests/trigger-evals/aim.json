@@ -1,0 +1,35 @@
+{
+  "skill": "aim",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "Here's the export from our analytics tool.",
+      "reason": "Material arrives with no formed ask at all; aim reads it and proposes the intent to confirm."
+    },
+    {
+      "request": "I pulled this repo — take a look.",
+      "reason": "A repo lands with an ask thinner than the data suggests; the intent must be proposed, not interrogated."
+    },
+    {
+      "request": "These are the logs from last night.",
+      "reason": "A paste with no question attached; the moment material arrives without a fully-formed ask."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Summarize the third section of this document.",
+      "better_fit": "out of scope: fully-formed direct request",
+      "reason": "The ask is complete and specific; there is no thinner-than-the-data intent to propose."
+    },
+    {
+      "request": "What do I need to do next on this project?",
+      "better_fit": "nba",
+      "reason": "The material is understood and the ask is for the single next action, not an intent proposal."
+    },
+    {
+      "request": "Before you start, check whether my request is ambiguous.",
+      "better_fit": "readchk",
+      "reason": "The ask is to verify the model's read of an instruction, which is readchk's check, not aim's intent proposal."
+    }
+  ]
+}

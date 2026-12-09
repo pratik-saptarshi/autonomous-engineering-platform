@@ -1,0 +1,26 @@
+{
+  "skill": "re0-merge",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run re0-merge on this pull request from an external contributor.",
+      "reason": "The user names the skill: gate the contribution against the thesis, land it with the author's credit intact."
+    },
+    {
+      "request": "/re0-merge — review this contribution and land it with credit.",
+      "reason": "An explicit invocation."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Review this external PR and land it with the author's credit intact.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The shape matches, but re0-merge is user-invoked and does not self-fire."
+    },
+    {
+      "request": "Walk this change through the release checklist and publish it.",
+      "better_fit": "out of scope: user-invoked only; re0-release must be named by the user",
+      "reason": "Shipping and tagging a decided change is re0-release, not contribution landing."
+    }
+  ]
+}

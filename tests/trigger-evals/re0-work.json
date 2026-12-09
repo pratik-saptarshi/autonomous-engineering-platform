@@ -1,0 +1,26 @@
+{
+  "skill": "re0-work",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "The foundation is wrong and the accumulated code is misleading. Restart from v0, keeping only what's proven.",
+      "reason": "Foundation wrong, code as misleading progress — re0-work's stated trigger, preserving only proven lessons and gates."
+    },
+    {
+      "request": "Scrap this implementation's architecture but keep the lessons, contracts, and negative corpus.",
+      "reason": "A new pass that learns from the old one without inheriting its accidental architecture."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Refresh this artifact into its current best v0 — it's drifted after many edits.",
+      "better_fit": "re0",
+      "reason": "Refreshing a drifted artifact in place is re0; re0-work restarts the whole foundation."
+    },
+    {
+      "request": "Extract the lessons from the cycle we just finished.",
+      "better_fit": "re0-memo",
+      "reason": "Lesson extraction from a finished cycle precedes any restart decision and is re0-memo's."
+    }
+  ]
+}

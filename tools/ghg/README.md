@@ -39,13 +39,30 @@ pollers for a run.
 
 Entry point: `tools/ghg/bin/ghg` (POSIX sh; also works under Git
 Bash) in this repository. On native Windows `cmd.exe`/PowerShell use
-`tools/ghg/bin/ghg.cmd`. After this branch merges, the stable fleet
-entry point is a `~/go/bin/ghg` symlink (or `~/.local/bin/ghg`
-symlink, if that is on `PATH`) to the AEP main checkout's
-`tools/ghg/bin/ghg`, created as a merge-time operator step (a
-symlink into a transient worktree would silently rot, so it is
-deliberately not created before the merge). Verify with
-`command -v ghg` (POSIX) or `where ghg` (Windows).
+`tools/ghg/bin/ghg.cmd`.
+
+### Standard install
+
+The standard install is a **symlink from a PATH directory to the
+shim**, created from the checkout that should own it:
+
+```sh
+tools/ghg/install.sh            # first of ~/.local/bin, ~/go/bin on PATH
+tools/ghg/install.sh --check    # verify an existing install
+```
+
+`install.sh` resolves the repository from its own path and **refuses a
+linked worktree**, because a symlink into one rots when the worktree is
+removed; `--allow-worktree` overrides when the link is genuinely meant
+to die with it. It refuses to replace a regular file — a wrapper script
+drifts: one that pins `GHG_REAL_GH` hides whether the shim's own
+discovery works — and `--force` keeps a timestamped `.bak` beside the
+link. `--bin-dir DIR` overrides the destination.
+
+Do not hand-write a wrapper. If `ghg` is missing, the link is the whole
+install: `ln -s /path/to/aep/tools/ghg/bin/ghg ~/.local/bin/ghg`.
+Verify with `ghg --help`, `command -v ghg` (POSIX) or `where ghg`
+(Windows). On native Windows, add `tools\ghg\bin` to `PATH` instead.
 
 State resolves from `$GHG_STATE_DIR` (default
 `~/workspace/ghg-state/`, or `%USERPROFILE%\workspace\ghg-state` on
@@ -167,10 +184,28 @@ and a gated call is never evidence that an action was authorized.
 
 Cap exhaustion denies (above). Gateway-internal failures — a
 database error, a lock timeout after bounded retry, corrupt
-state — never deny: the call passes through and is recorded with
-outcome `ungated_error` (a lock/busy error is never surfaced as a
-budget denial). When the ledger itself is the failure, the trace
-is a line in `$GHG_STATE_DIR/fallback.log` instead.
+state — split by call class. Read-only calls still fail open:
+the call passes through and is recorded with outcome
+`ungated_error`. Mutating calls fail closed instead: they are
+refused, never executed ungated, and return exit 70 with
+`ghg: GATE BROKEN …` on stderr. The refusal leaves a
+`REFUSED mutating call (not executed)` line in
+`$GHG_STATE_DIR/fallback.log` and no ledger row — nothing ran,
+so there is nothing to settle. When the ledger itself is the
+failure, a read-only call's trace is likewise a line in
+`$GHG_STATE_DIR/fallback.log` instead. Either way, a lock/busy
+error is never surfaced as a budget denial: exit 75 stays
+budget-only.
+
+The reserve path itself is hardened against the contention
+that used to break the gate. `reserve_all` retries busy errors
+under one deadline — `GHG_RESERVE_PATIENCE_S` (default 12 s,
+accepted range (0, 120]) — with exponential backoff and jitter,
+and holds an exclusive `flock` on `<db>.lock` for its whole
+critical section, so contenders in other processes queue on the
+lock file instead of colliding on SQLite's single-writer lock.
+Flock acquisition polls at the base backoff step inside the
+same deadline; expiry takes the gate-broken path above.
 
 The deepest layer is the shim: before exec'ing `ghg.py` it runs
 `py_compile` on it (cache in the state dir). If compilation fails,
