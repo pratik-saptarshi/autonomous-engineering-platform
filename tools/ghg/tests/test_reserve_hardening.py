@@ -333,6 +333,15 @@ class TestSnapshotRefreshReorder(ReserveHardeningTestCase):
             # Stale: an opportunistic refresh, if it ran, would fetch.
             ledger.meta_set("rate_limit_fetched_at",
                             int(time.time()) - 3600)
+            # A live seed anchors the reserve decision, so this
+            # fixture stays on the reserve-first path; the
+            # stale-cache/no-live-seed case refreshes first (see
+            # the seed-renewal tests below, which overwrite this
+            # seed with an expired one).
+            now = int(time.time())
+            ledger.meta_set("seed_core", 0)
+            ledger.meta_set("seeded_at", now - 60)
+            ledger.meta_set("seed_reset", now + 3600)
         finally:
             ledger.close()
 
@@ -369,6 +378,46 @@ class TestSnapshotRefreshReorder(ReserveHardeningTestCase):
                                       "tester")
         self.assertEqual(code, 75)
         self.assertEqual(order, ["reserve"])
+
+    def _seed_core_seed(self, live):
+        now = int(time.time())
+        ledger = ghg.Ledger(self.db_file)
+        try:
+            ledger.meta_set("seed_core", 100)
+            if live:
+                ledger.meta_set("seeded_at", now - 1800)
+                ledger.meta_set("seed_reset", now + 1800)
+            else:
+                ledger.meta_set("seeded_at", now - 7200)
+                ledger.meta_set("seed_reset", now - 3600)
+        finally:
+            ledger.close()
+
+    def test_stale_cache_expired_seed_refresh_precedes_reserve(self):
+        # Codex P2 reproduction: with a stale cache and an expired
+        # seed, reserving first spends with no active seed — the
+        # ledger-only sum misses out-of-band GitHub usage — so the
+        # refresh (which installs the renewed seed) must run before
+        # the reserve, restoring pre-change seeding semantics.
+        self._seed_warm_cache()
+        self._seed_core_seed(live=False)
+        with self._order_recorder(_snapshot_payload(4000)) as order:
+            code, _out = ghg.gated_gh(["repo", "view"], "tester")
+        self.assertEqual(code, 75)
+        self.assertEqual(order, ["fetch", "reserve"])
+        # Denied before exec: no `ok` row from the real-gh stub.
+        self.assertEqual(self._call_outcomes(), ["denied"])
+
+    def test_stale_cache_live_seed_reserve_precedes_refresh(self):
+        # A live seed anchors the reserve decision, so the reorder
+        # is preserved where it is safe.
+        self._seed_warm_cache()
+        self._seed_core_seed(live=True)
+        with self._order_recorder(_snapshot_payload()) as order:
+            code, _out = ghg.gated_gh(["pr", "view", "7"], "tester")
+        self.assertEqual(code, 0)
+        self.assertEqual(order, ["reserve", "fetch"])
+        self.assertEqual(self._call_outcomes(), ["ok"])
 
     def test_cold_cache_seed_precedes_reserve(self):
         ledger = ghg.Ledger(self.db_file)

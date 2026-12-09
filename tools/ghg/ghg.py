@@ -485,18 +485,30 @@ def _gated(argv, actor, timeout=None, capture=True, wait=0.0,
             except Exception:
                 pass  # snapshot is failure-tolerant by design
 
-        # Snapshot refresh off the reserve critical path: with any
-        # cached snapshot (fresh or stale) the reserve decision comes
-        # first and the refresh runs only after a successful
-        # reservation — a denied call triggers no refresh at all.
-        # With no cache, the refresh stays before the reserve,
-        # because the first-use core seed must precede the first
-        # reserve decision.
+        # Snapshot refresh off the reserve critical path — with one
+        # exception. The reserve decision comes first (and the
+        # refresh runs only after a successful reservation, so a
+        # denied call triggers no refresh at all) only when the
+        # reserve is anchored without a refresh: the cache is fresh
+        # (pre-change code never fetched inside the TTL window
+        # either), or a live core seed anchors spend(). The refresh
+        # stays BEFORE the reserve when there is no cache (the
+        # first-use core seed must precede the first reserve
+        # decision) and when the cache is stale with no live seed:
+        # snapshot() is what installs the renewed seed after the
+        # previous seed's reset passes, and reserving first would
+        # spend with no active seed, missing out-of-band GitHub
+        # usage the seed exists to count.
         try:
-            warm_cache = ledger.has_cached_snapshot()
+            cache_present = ledger.has_cached_snapshot()
+            refresh_first = not cache_present or (
+                not ledger.cached_snapshot_fresh()
+                and not ledger.has_live_seed())
         except Exception:
-            warm_cache = False
-        if not warm_cache:
+            # Fact-read failure: the safe direction is the cold
+            # path — refresh (and seed) before the reserve.
+            refresh_first = True
+        if refresh_first:
             refresh_snapshot()
         charges = classify(argv)
         deadline = time.monotonic() + wait if wait else None
@@ -513,7 +525,7 @@ def _gated(argv, actor, timeout=None, capture=True, wait=0.0,
                 _record_gate_verdict("denied")
                 return 75, _denial_line(ledger)
             time.sleep(min(30.0, max(0.0, deadline - time.monotonic())))
-        if warm_cache:
+        if not refresh_first:
             # Reserved: now the opportunistic refresh runs, still on
             # the shared shrinking budget clock.
             refresh_snapshot()
@@ -1122,6 +1134,27 @@ class Ledger:
         triggered and nothing is written.
         """
         return self.meta_get("rate_limit") is not None
+
+    def cached_snapshot_fresh(self, now=None):
+        """True when the cached snapshot is inside SNAPSHOT_TTL_S.
+
+        A plain meta read, like has_cached_snapshot(): no fetch is
+        triggered and nothing is written. A missing or unparseable
+        fetched-at stamp counts as stale.
+        """
+        fetched_at = self.meta_get("rate_limit_fetched_at")
+        if fetched_at is None:
+            return False
+        now = int(time.time()) if now is None else int(now)
+        try:
+            return now - int(fetched_at) < SNAPSHOT_TTL_S
+        except (ValueError, TypeError):
+            return False
+
+    def has_live_seed(self, now=None):
+        """True while a core seed is active (its reset has not passed)."""
+        now = int(time.time()) if now is None else int(now)
+        return self._active_seed(now) is not None
 
     # -- spend ----------------------------------------------------------
 

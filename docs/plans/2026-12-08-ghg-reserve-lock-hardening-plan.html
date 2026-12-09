@@ -102,6 +102,20 @@ failure-tolerant, and still skipped under the watcher&rsquo;s 1&nbsp;s floor idi
 <em>no</em> cache exists does the refresh stay before the reserve, because the first-use core
 seed must precede the first reserve decision. Denied calls no longer trigger a refresh at
 all. <code>_denial_line</code> keeps reading the cached snapshot for the core reset, as today.</p>
+<p><em>Erratum (Stage 6 fix round 2, 2026-12-08).</em> The reorder as first implemented
+applied whenever <em>any</em> cached snapshot existed &mdash; but <code>snapshot()</code> is
+also what installs the core seed (<code>_maybe_seed</code>) after the previous seed&rsquo;s
+reset passes. With a stale cache and an expired seed, the warm path reserved using
+<code>spend()</code> with no active seed, so the ledger-only sum missed out-of-band GitHub
+usage and a call could execute even when GitHub&rsquo;s real core usage already exceeded
+the cap (validated Codex P2: stale cache + expired seed + refresh payload core
+<code>used=4000</code> against the 3500 cap executed instead of being denied).
+<strong>Seed-renewal exception:</strong> when the cache is stale <em>and</em> no live seed
+exists, the refresh runs <em>before</em> the reserve, restoring the pre-change seeding
+semantics. The reorder itself applies only where it is safe: when the cache is fresh
+(pre-change code never fetched inside the TTL window either) or when a live seed anchors
+the reserve decision. Denied calls still never refresh on the reserve-first path, and the
+refresh&rsquo;s shrinking-clock budget behaviour is unchanged in both positions.</p>
 
 <h3>(d) Fail-closed for mutations on a broken gate</h3>
 <p>When the gate is broken (ledger open failure or <code>GateBroken</code> from the reserve
