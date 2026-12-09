@@ -23,6 +23,26 @@ The author's "plausible / absurd / novel" is the least reliable line in any arti
 - The trigger is **metacognition, not knowledge**: you can't know every domain, so the moment you are about to assert a checkable fact from a feeling, verify it instead of trusting the feeling.
 - A pass that finds nothing changes nothing.
 
+## Evidence labelling (research / eval deliverables)
+
+A pass that ships inside a research or evaluation deliverable also declares how much evidence the deliverable's own claims rest on — in a form a checker can reject, not as authorial assertion. Every claim set (a section, or the whole deliverable when it carries one claim set) opens with a fenced block, fields in exactly this order:
+
+    ```evidence
+    level: inspected
+    sources_inspected: 12
+    ```
+
+- **level** — `inspected`: the claims are directly supported by sources actually opened and read. `derived`: the claims follow from inspected material by computation or inference, but no inspected source states them directly. `asserted`: the claims rest on a single source, search snippets, or authorial assertion — labelled as such, never silently upgraded.
+- **sources_inspected** — the count of unique sources actually opened and read for this claim set. Search-result snippets, duplicates, and second-hand summaries of a source do not count.
+- **limitations** — one line naming the concrete gap (the uninspected primary source, the snippet-only coverage, the single-source dependence). Required by the floors below; omitted otherwise.
+
+Cross-field floors — a label that violates one is a failed claim, fixed or flagged like any other:
+
+1. **Top-level floor:** `level: inspected` requires `sources_inspected >= 3`. Below the floor the level is `derived` or `asserted`, however confident the prose sounds. The count is necessary, not sufficient — a claim no inspected source supports is never `inspected` at any count.
+2. **Limitations above the floor:** at or above the floor, a level below `inspected` requires a non-empty, specific `limitations` line. A bare downgrade with no named gap is invalid — a count never cures a coverage gap, so the gap gets named.
+
+The block is the deliverable's durable evidence record: it lives in the artifact itself, so a later audit reads the claim set's strength from the artifact rather than from the author's say-so. This section is the convention only — a validator that enforces the floors mechanically is the follow-on, not part of the pass.
+
 ## Verification
 
-Before finishing: every verdict traces to a citable external source, not a reworded prior intuition — and the report reads as fixes-vs-flags, not restated intuitions.
+Before finishing: every verdict traces to a citable external source, not a reworded prior intuition — and the report reads as fixes-vs-flags, not restated intuitions. In a research or eval deliverable, every claim set also carries its evidence block with the floors satisfied.

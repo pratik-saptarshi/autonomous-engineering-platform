@@ -260,6 +260,11 @@ class TestFinalizeAndReaper(CoreTestCase):
         blocker = sqlite3.connect(str(self.db_file),
                                   isolation_level=None, timeout=5)
         blocker.execute("BEGIN EXCLUSIVE")
+        # Pin a short reserve patience so the reserve_all leg stays
+        # fast; the production default (12 s) would otherwise be paid
+        # on every suite run. Assertions below are unchanged.
+        saved_patience = os.environ.get("GHG_RESERVE_PATIENCE_S")
+        os.environ["GHG_RESERVE_PATIENCE_S"] = "0.3"
         try:
             with self.assertRaises(ghg.GateBroken):
                 ledger.reap_abandoned(now=int(time.time()))
@@ -267,6 +272,10 @@ class TestFinalizeAndReaper(CoreTestCase):
                 ledger.reserve_all([("search", 1)], "tester",
                                    "search q")
         finally:
+            if saved_patience is None:
+                os.environ.pop("GHG_RESERVE_PATIENCE_S", None)
+            else:
+                os.environ["GHG_RESERVE_PATIENCE_S"] = saved_patience
             blocker.execute("ROLLBACK")
             blocker.close()
         self.assertEqual(self.call_rows("denied"), [])
