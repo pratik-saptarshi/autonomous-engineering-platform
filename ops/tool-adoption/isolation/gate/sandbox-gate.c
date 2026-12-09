@@ -120,10 +120,24 @@ static const struct deny DENYLIST[] = {
 };
 #define DENY_COUNT (sizeof(DENYLIST) / sizeof(DENYLIST[0]))
 
+/* __X32_SYSCALL_BIT (asm/unistd.h): set in seccomp_data.nr for every
+ * x32-ABI call. The audit arch for such calls is still
+ * AUDIT_ARCH_X86_64, so without an explicit check the tagged numbers
+ * (native | 0x40000000) match no denylist entry and fall through to
+ * RET_ALLOW — on a kernel with CONFIG_X86_X32_ABI the kernel then
+ * dispatches the native handler, bypassing the denylist entirely
+ * (seccomp(2) documents this exact bypass). The gate confers no x32
+ * personality on the payload, so every tagged number is denied with
+ * the same EPERM action as a denylist hit. */
+#ifndef X32_SYSCALL_BIT
+#define X32_SYSCALL_BIT 0x40000000u
+#endif
+
 static void install_seccomp(void) {
-    /* Layout: arch check, nr load, one JEQ+RET pair per denied syscall,
-     * final RET_ALLOW. 3 + 2*DENY_COUNT + 1 instructions. */
-    struct sock_filter f[3 + 2 * 64 + 1];
+    /* Layout: arch check, nr load, x32-bit check, one JEQ+RET pair per
+     * denied syscall, final RET_ALLOW.
+     * 3 + 1 + 2 + 2*DENY_COUNT + 1 instructions. */
+    struct sock_filter f[3 + 1 + 2 + 2 * 64 + 1];
     if (DENY_COUNT > 64) { errno = E2BIG; die("denylist too large"); }
     size_t n = 0;
     f[n++] = (struct sock_filter)BPF_STMT(BPF_LD + BPF_W + BPF_ABS,
@@ -132,6 +146,15 @@ static void install_seccomp(void) {
                                           AUDIT_ARCH_X86_64, 1, 0);
     f[n++] = (struct sock_filter)BPF_STMT(BPF_RET + BPF_K,
                                           SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA));
+    f[n++] = (struct sock_filter)BPF_STMT(BPF_LD + BPF_W + BPF_ABS,
+                                          offsetof(struct seccomp_data, nr));
+    f[n++] = (struct sock_filter)BPF_STMT(BPF_ALU + BPF_AND + BPF_K,
+                                          X32_SYSCALL_BIT);
+    f[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP + BPF_JEQ + BPF_K,
+                                          0, 1, 0);
+    f[n++] = (struct sock_filter)BPF_STMT(BPF_RET + BPF_K,
+                                          SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA));
+    /* The AND clobbered the accumulator: reload nr for the denylist. */
     f[n++] = (struct sock_filter)BPF_STMT(BPF_LD + BPF_W + BPF_ABS,
                                           offsetof(struct seccomp_data, nr));
     for (size_t i = 0; i < DENY_COUNT; i++) {
