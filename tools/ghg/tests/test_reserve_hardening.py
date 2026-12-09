@@ -10,7 +10,6 @@ Stdlib `unittest` only.
 """
 
 import contextlib
-import fcntl
 import importlib.util
 import io
 import json
@@ -22,6 +21,11 @@ import time
 import unittest
 from pathlib import Path
 from unittest import mock
+
+try:
+    import fcntl
+except ImportError:  # platform without flock: the reserve lock is a no-op
+    fcntl = None
 
 _TESTS_DIR = Path(__file__).resolve().parent
 if str(_TESTS_DIR) not in sys.path:
@@ -97,6 +101,7 @@ class TestReservePatienceParsing(ReserveHardeningTestCase):
 
 
 class TestReserveLockFile(ReserveHardeningTestCase):
+    @unittest.skipIf(fcntl is None, "flock is POSIX-only")
     def test_reserve_creates_lock_file_beside_file_db(self):
         ledger = ghg.Ledger(self.db_file)
         try:
@@ -122,6 +127,7 @@ class TestReserveLockFile(ReserveHardeningTestCase):
 
 
 class TestReserveLockExpiry(ReserveHardeningTestCase):
+    @unittest.skipIf(fcntl is None, "flock is POSIX-only")
     def test_reserve_raises_gate_broken_when_lock_held_past_patience(self):
         lock_path = Path(str(self.db_file) + ".lock")
         fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
