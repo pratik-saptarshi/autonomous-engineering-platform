@@ -1225,85 +1225,100 @@ class Ledger:
             else redact_argv(list(argv))
         charges = [(str(b), int(c)) for b, c in charges]
         deadline = time.monotonic() + reserve_patience_s()
+        _busy_row = self.conn.execute("PRAGMA busy_timeout").fetchone()
+        original_busy_timeout = int(_busy_row[0]) \
+            if _busy_row is not None else 5000
         with _ReserveLock(self.conn, deadline):
-            attempt = 0
-            while True:
-                try:
-                    self.reap_abandoned(now=now)
-                except GateBroken as exc:
-                    # Only a busy-ish reaper failure joins the retry
-                    # loop; reap_abandoned standalone (watch
-                    # housekeeping) keeps its single-shot contract —
-                    # this catch lives only on the reserve path. A
-                    # non-busy GateBroken propagates immediately.
-                    if _is_busy(exc) \
-                            and _backoff_sleep(attempt, deadline):
-                        attempt += 1
-                        continue
-                    raise
-                try:
-                    self.conn.execute("BEGIN IMMEDIATE")
-                except sqlite3.OperationalError as exc:
-                    if _is_busy(exc) \
-                            and _backoff_sleep(attempt, deadline):
-                        attempt += 1
-                        continue
-                    raise GateBroken(str(exc)) from exc
-                try:
-                    added = {}
-                    denial = None
-                    for bucket, cost in charges:
-                        for window_s, cap in self.limits.get(bucket, []):
-                            used = self.spend(bucket, window_s,
-                                              now=now) \
-                                + self.in_flight(bucket, window_s,
+            try:
+                attempt = 0
+                while True:
+                    _remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
+                    self.conn.execute(
+                        "PRAGMA busy_timeout = %d"
+                        % min(original_busy_timeout, _remaining_ms))
+                    try:
+                        self.reap_abandoned(now=now)
+                    except GateBroken as exc:
+                        # Only a busy-ish reaper failure joins the retry
+                        # loop; reap_abandoned standalone (watch
+                        # housekeeping) keeps its single-shot contract —
+                        # this catch lives only on the reserve path. A
+                        # non-busy GateBroken propagates immediately.
+                        if _is_busy(exc) \
+                                and _backoff_sleep(attempt, deadline):
+                            attempt += 1
+                            continue
+                        raise
+                    try:
+                        self.conn.execute("BEGIN IMMEDIATE")
+                    except sqlite3.OperationalError as exc:
+                        if _is_busy(exc) \
+                                and _backoff_sleep(attempt, deadline):
+                            attempt += 1
+                            continue
+                        raise GateBroken(str(exc)) from exc
+                    try:
+                        added = {}
+                        denial = None
+                        for bucket, cost in charges:
+                            for window_s, cap in self.limits.get(bucket, []):
+                                used = self.spend(bucket, window_s,
                                                   now=now) \
-                                + added.get(bucket, 0)
-                            if used + cost > cap:
-                                denial = (bucket, window_s, cap)
+                                    + self.in_flight(bucket, window_s,
+                                                      now=now) \
+                                    + added.get(bucket, 0)
+                                if used + cost > cap:
+                                    denial = (bucket, window_s, cap)
+                                    break
+                            if denial is not None:
                                 break
+                            added[bucket] = added.get(bucket, 0) + cost
                         if denial is not None:
-                            break
-                        added[bucket] = added.get(bucket, 0) + cost
-                    if denial is not None:
-                        bucket, window_s, cap = denial
-                        self.conn.execute(
-                            "INSERT INTO calls"
-                            " (ts, actor, bucket, cost, argv, outcome)"
-                            " VALUES (?, ?, ?, 0, ?, 'denied')",
-                            (now, actor, bucket, argv_text))
+                            bucket, window_s, cap = denial
+                            self.conn.execute(
+                                "INSERT INTO calls"
+                                " (ts, actor, bucket, cost, argv, outcome)"
+                                " VALUES (?, ?, ?, 0, ?, 'denied')",
+                                (now, actor, bucket, argv_text))
+                            self.conn.execute("COMMIT")
+                            self.last_denial = {
+                                "bucket": bucket, "window_s": window_s,
+                                "cap": cap, "reset": now + window_s}
+                            return None
+                        ids = []
+                        for bucket, cost in charges:
+                            cur = self.conn.execute(
+                                "INSERT INTO calls"
+                                " (ts, actor, bucket, cost, argv, outcome)"
+                                " VALUES (?, ?, ?, ?, ?, 'reserved')",
+                                (now, actor, bucket, cost, argv_text))
+                            ids.append(cur.lastrowid)
                         self.conn.execute("COMMIT")
-                        self.last_denial = {
-                            "bucket": bucket, "window_s": window_s,
-                            "cap": cap, "reset": now + window_s}
-                        return None
-                    ids = []
-                    for bucket, cost in charges:
-                        cur = self.conn.execute(
-                            "INSERT INTO calls"
-                            " (ts, actor, bucket, cost, argv, outcome)"
-                            " VALUES (?, ?, ?, ?, ?, 'reserved')",
-                            (now, actor, bucket, cost, argv_text))
-                        ids.append(cur.lastrowid)
-                    self.conn.execute("COMMIT")
-                    self.last_denial = None
-                    return ids
-                except sqlite3.OperationalError as exc:
-                    try:
-                        self.conn.execute("ROLLBACK")
-                    except sqlite3.OperationalError:
-                        pass
-                    if _is_busy(exc) \
-                            and _backoff_sleep(attempt, deadline):
-                        attempt += 1
-                        continue
-                    raise GateBroken(str(exc)) from exc
+                        self.last_denial = None
+                        return ids
+                    except sqlite3.OperationalError as exc:
+                        try:
+                            self.conn.execute("ROLLBACK")
+                        except sqlite3.OperationalError:
+                            pass
+                        if _is_busy(exc) \
+                                and _backoff_sleep(attempt, deadline):
+                            attempt += 1
+                            continue
+                        raise GateBroken(str(exc)) from exc
+                    except Exception:
+                        try:
+                            self.conn.execute("ROLLBACK")
+                        except sqlite3.OperationalError:
+                            pass
+                        raise
+
+            finally:
+                try:
+                    self.conn.execute(
+                        "PRAGMA busy_timeout = %d" % original_busy_timeout)
                 except Exception:
-                    try:
-                        self.conn.execute("ROLLBACK")
-                    except sqlite3.OperationalError:
-                        pass
-                    raise
+                    pass
 
     def finalize(self, row_ids, outcome):
         """Move reserved rows to a terminal outcome."""

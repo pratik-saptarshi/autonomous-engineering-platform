@@ -207,6 +207,78 @@ class TestTwoLedgersOneProcess(ReserveHardeningTestCase):
             second.close()
 
 
+class TestBusyTimeoutClamp(ReserveHardeningTestCase):
+    def test_patience_bounds_blocking_sqlite_wait(self):
+        ledger = ghg.Ledger(self.db_file)
+        ledger.close()
+        acquired = threading.Event()
+        release = threading.Event()
+
+        def hold():
+            blocker = sqlite3.connect(str(self.db_file),
+                                      isolation_level=None, timeout=5)
+            blocker.execute("BEGIN EXCLUSIVE")
+            acquired.set()
+            release.wait(timeout=10)
+            try:
+                blocker.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            blocker.close()
+
+        holder = threading.Thread(target=hold, daemon=True)
+        holder.start()
+        try:
+            self.assertTrue(acquired.wait(timeout=10))
+            os.environ["GHG_RESERVE_PATIENCE_S"] = "0.5"
+            ledger = ghg.Ledger(self.db_file)
+            try:
+                started = time.monotonic()
+                with self.assertRaises(ghg.GateBroken):
+                    ledger.reserve_all([("core", 1)], "tester",
+                                       "pr view 1")
+                elapsed = time.monotonic() - started
+            finally:
+                ledger.close()
+            self.assertLess(elapsed, 2.5)
+        finally:
+            release.set()
+            holder.join(timeout=15)
+
+    def test_busy_timeout_restored_after_success_and_gate_broken(self):
+        # After a successful reserve, the clamp is restored.
+        ledger = ghg.Ledger(self.db_file)
+        try:
+            ids = ledger.reserve_all([("core", 1)], "tester",
+                                     "pr view 1")
+            self.assertIsNotNone(ids)
+            row = ledger.conn.execute("PRAGMA busy_timeout").fetchone()
+            self.assertEqual(row[0], 5000)
+        finally:
+            ledger.close()
+        # After a GateBroken reserve, the clamp is also restored.
+        ledger = ghg.Ledger(self.db_file)
+        ledger.close()
+        blocker = sqlite3.connect(str(self.db_file),
+                                  isolation_level=None, timeout=5)
+        blocker.execute("BEGIN EXCLUSIVE")
+        try:
+            os.environ["GHG_RESERVE_PATIENCE_S"] = "0.5"
+            ledger = ghg.Ledger(self.db_file)
+            try:
+                with self.assertRaises(ghg.GateBroken):
+                    ledger.reserve_all([("core", 1)], "tester",
+                                       "pr view 1")
+                row = ledger.conn.execute(
+                    "PRAGMA busy_timeout").fetchone()
+                self.assertEqual(row[0], 5000)
+            finally:
+                ledger.close()
+        finally:
+            blocker.execute("ROLLBACK")
+            blocker.close()
+
+
 STUB_GH = r"""#!/usr/bin/env python3
 import sys
 
