@@ -184,10 +184,28 @@ and a gated call is never evidence that an action was authorized.
 
 Cap exhaustion denies (above). Gateway-internal failures — a
 database error, a lock timeout after bounded retry, corrupt
-state — never deny: the call passes through and is recorded with
-outcome `ungated_error` (a lock/busy error is never surfaced as a
-budget denial). When the ledger itself is the failure, the trace
-is a line in `$GHG_STATE_DIR/fallback.log` instead.
+state — split by call class. Read-only calls still fail open:
+the call passes through and is recorded with outcome
+`ungated_error`. Mutating calls fail closed instead: they are
+refused, never executed ungated, and return exit 70 with
+`ghg: GATE BROKEN …` on stderr. The refusal leaves a
+`REFUSED mutating call (not executed)` line in
+`$GHG_STATE_DIR/fallback.log` and no ledger row — nothing ran,
+so there is nothing to settle. When the ledger itself is the
+failure, a read-only call's trace is likewise a line in
+`$GHG_STATE_DIR/fallback.log` instead. Either way, a lock/busy
+error is never surfaced as a budget denial: exit 75 stays
+budget-only.
+
+The reserve path itself is hardened against the contention
+that used to break the gate. `reserve_all` retries busy errors
+under one deadline — `GHG_RESERVE_PATIENCE_S` (default 12 s,
+accepted range (0, 120]) — with exponential backoff and jitter,
+and holds an exclusive `flock` on `<db>.lock` for its whole
+critical section, so contenders in other processes queue on the
+lock file instead of colliding on SQLite's single-writer lock.
+Flock acquisition polls at the base backoff step inside the
+same deadline; expiry takes the gate-broken path above.
 
 The deepest layer is the shim: before exec'ing `ghg.py` it runs
 `py_compile` on it (cache in the state dir). If compilation fails,
