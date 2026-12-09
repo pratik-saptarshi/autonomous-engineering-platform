@@ -52,7 +52,23 @@ WALL_DEFAULT=600
 
 die() { echo "sandbox-run: REFUSED: $*" >&2; exit 64; }
 
-run_dir_for() { echo "$RUNS/$1"; }
+# Run-ids are single path segments under $RUNS, generated as
+# [A-Za-z0-9._-] labels. Anything else — a separator, a dot segment,
+# an absolute path — must never become part of a filesystem path:
+# cmd_cleanup rm -rf's the resolved dir, and `cleanup ../victim`
+# deleted a directory outside the runs area (Codex PR #270 P2).
+valid_run_id() {
+  case "$1" in
+    ""|"."|"..") return 1 ;;
+    *[!A-Za-z0-9._-]*) return 1 ;;
+  esac
+  return 0
+}
+
+run_dir_for() {
+  valid_run_id "$1" || return 1
+  echo "$RUNS/$1"
+}
 
 check_tools() {
   command -v unshare >/dev/null || die "unshare not available"
@@ -91,7 +107,7 @@ assert_no_credentials() {
 
 cmd_fetch() {
   local run_id=$1 url=$2 rd
-  rd=$(run_dir_for "$run_id")
+  rd=$(run_dir_for "$run_id") || die "invalid run-id: $run_id"
   check_tools
   [ ! -e "$rd" ] || die "run dir already exists: $rd"
   case "$url" in https://*) ;; *) die "only https:// clone URLs are permitted";; esac
@@ -136,7 +152,7 @@ run_sandboxed() {
 
 cmd_exec() {
   local run_id=$1 cmdstr=$2 rd
-  rd=$(run_dir_for "$run_id")
+  rd=$(run_dir_for "$run_id") || die "invalid run-id: $run_id"
   check_tools
   assert_no_credentials
   [ -d "$rd/worktree" ] || die "no fetched worktree for run $run_id (fetch first)"
@@ -178,7 +194,7 @@ check_runsc() {
 
 cmd_exec_runsc() {
   local run_id=$1 cmdstr=$2 rd bundle cid rc
-  rd=$(run_dir_for "$run_id")
+  rd=$(run_dir_for "$run_id") || die "invalid run-id: $run_id"
   check_runsc
   assert_no_credentials
   [ -d "$rd/worktree" ] || die "no fetched worktree for run $run_id (fetch first)"
@@ -288,7 +304,7 @@ cmd_layers() {
 
 cmd_hogtest() {
   local run_id=$1 rd slog mlog start end hog_rc
-  rd=$(run_dir_for "$run_id")
+  rd=$(run_dir_for "$run_id") || die "invalid run-id: $run_id"
   check_tools
   [ -d "$rd/worktree" ] || die "no fetched worktree for run $run_id"
   slog="$PILOT/logs/sentinel-$run_id.log"; mlog="$PILOT/logs/memwatch-$run_id.log"
@@ -331,7 +347,7 @@ PY
 
 cmd_cleanup() {
   local run_id=$1 rd
-  rd=$(run_dir_for "$run_id")
+  rd=$(run_dir_for "$run_id") || die "invalid run-id: $run_id"
   [ -d "$rd" ] || die "no such run: $run_id"
   echo "[cleanup] verifying teardown for $run_id"
   local procs units mounts
