@@ -42,7 +42,11 @@ these holds for the window since the last check:
 - core drift **> 50** in the window, or
 - **any** bypass (`GHG_BYPASS=1`) call occurred, or
 - `ungated_error` rows exist since the last check (gateway-internal
-  failures that passed calls through ungated).
+  failures that passed calls through ungated), or
+- `REFUSED` lines exist in `$GHG_STATE_DIR/fallback.log` since the
+  last check (gate-broken refusals of mutating calls write no
+  `calls` row, so the log is their only record; a refusal episode
+  is a gateway-health signal, same as ungated pass-throughs).
 
 Otherwise the run is silent — no report. Drift without a consumer
 decays into a norm; this rule is the consumer, and its silence on

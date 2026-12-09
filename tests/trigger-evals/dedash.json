@@ -1,0 +1,26 @@
+{
+  "skill": "dedash",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run dedash over this chapter.",
+      "reason": "The user names the skill; dedash is user-invoked."
+    },
+    {
+      "request": "/dedash the release notes.",
+      "reason": "An explicit slash invocation."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Remove all the em-dashes from this paragraph.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The task matches, but dedash only fires when named; an unnamed request does not trigger it."
+    },
+    {
+      "request": "Rewrite this doc into a clean v0.",
+      "better_fit": "re0",
+      "reason": "A full artifact refresh is re0, not dash removal."
+    }
+  ]
+}

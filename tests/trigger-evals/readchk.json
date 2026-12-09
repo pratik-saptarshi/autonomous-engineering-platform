@@ -1,0 +1,26 @@
+{
+  "skill": "readchk",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "Migrate the other one to the new format too, whichever order makes sense, and clean up this.",
+      "reason": "A bundled request with ambiguous referents ('the other one', 'this') and delegated ordering — verify the read before spending non-trivial work."
+    },
+    {
+      "request": "Do the same thing we did for the first file, but on that one, and skip whatever's cleaner to skip.",
+      "reason": "Ambiguous scope and referents throughout; only a genuine surviving fork should surface."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Fix the typo in the second paragraph of README.md.",
+      "better_fit": "out of scope: unambiguous direct edit",
+      "reason": "Short, specific, reversible: no fork survives, so readchk stays silent and the edit proceeds."
+    },
+    {
+      "request": "Here's a data export.",
+      "better_fit": "aim",
+      "reason": "Material arriving with a thin ask is aim's intent proposal, not a check of the model's read of an instruction."
+    }
+  ]
+}

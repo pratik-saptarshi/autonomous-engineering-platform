@@ -26,6 +26,17 @@ Spawn a product manager subagent. Brief it with:
 - Constraints: existing repo rules (synthetic fixtures, language scope, deferred items, no new dependencies without review)
 - Output: structured document at `~/workspace/plans/<date>-<topic>-product-breakdown.md`
 
+### Story formats (harvested addition)
+
+*Provenance: delta-harvested 2026-12-08 from `user-stories`, `job-stories`, and `wwas` in phuryn/pm-skills @ 9af7bfd (MIT), dropped as a set at ~55% overlap with this skill. Only the non-overlapping remainder was taken; the harvest record is in ~/workspace/Git-SCM/research/phuryn/delta-harvest-packet-2026-12-08.html.*
+
+Stage 1 stories use one of two formats, picked by what the story turns on:
+
+- **User story** (role-driven): "As a [user role], I want to [action], so that [benefit]."
+- **Job story** (situation-driven): "When [situation], I want to [motivation], so I can [outcome]."
+
+Each story also carries a 1–2 sentence **Why** (the strategic context it serves), a design or reference link where one exists, and acceptance criteria that between them cover the happy path, at least one edge case, and any performance, accessibility, or integration constraint that applies. Check the finished set against INVEST: Independent, Negotiable, Valuable, Estimable, Small, Testable.
+
 ### Stage 2 — Engineering analyst critique
 
 Spawn an engineering analyst subagent with the Stage 1 output. Brief:

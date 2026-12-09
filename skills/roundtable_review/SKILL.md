@@ -26,11 +26,23 @@ Persona registry: Correctness Hawk (bugs, logic errors, edge cases), Architectur
 
 - Precedent: the AI-software-factory evaluation — dossier, three panel seats, judge verdict table over 6 items; only ephemeral isolation survived as ADAPT.
 
+### Variant: output-only seat
+
+- Add one seat that receives only the rendered or final output — the delivered document, page, or artifact exactly as its audience sees it — and never the source code, diffs, plan, or author rationale. It grades the output on its own terms: legibility, layout, prose sense, whether the artifact answers the question it exists to answer.
+
+- Use it when the deliverable is user-facing — documents, generated pages, explainers, reports — where the defects that matter live in the rendered result, not the code behind it. Skip it for pure code with no rendered surface.
+
+- Report its findings separately from the source-aware seats', labeled output-only, and keep the partition during debate: the seat may hear other seats' conclusions about the output, never their code-based evidence or reasoning. A defect the output-only seat catches is one every code-aware seat had the chance to rationalize away — that is the point of the seat.
+
+- Precedent: Visualize's evidence-partitioned verifier — its Visual Design Director inspects only rendered screenshots, never the generating code ("zero code bias").
+
 ## Run independent review, then debate
 
 - Launch all reviewers in parallel with `subagent.spawn` in a single turn, giving each the same work content, review mode, persona, and reasoning strategy. Reviewers must not see each other's output: isolation is what makes the panel an ensemble rather than one shared-context review.
 
 - Have each reviewer write its full review to a state file under the task workspace and return only a short summary, so the orchestrator window stays usable.
+
+- Facts first: each reviewer's state file opens with a **Non-negotiable facts** section — 3–5 facts drawn from the material under review that must hold for the work to be sound (a requirement the brief states, a behavior the code exhibits, a figure the document asserts) — written before any finding. A finding that contradicts one of the reviewer's stated facts must name the fact it falsifies. Facts come from the material, not from opinion and not from another seat's review.
 
 - Run a private reflection round: each reviewer re-reads the source, rates confidence per finding as High, Medium, or Low, and names its most and least defensible findings.
 
@@ -64,7 +76,7 @@ Persona registry: Correctness Hawk (bugs, logic errors, edge cases), Architectur
 
 ## Deliver the verdict and report
 
-- Let a final judge subagent arbitrate everything, including the verification results. The judge must reference the verification tables when ruling on disagreements.
+- Let a final judge subagent arbitrate everything, including the verification results. The judge must reference the verification tables and the seats' non-negotiable facts lists when ruling on disagreements: the facts lists are the falsification basis, and a ruling that overturns a finding must say which stated fact it rests on.
 
 - Re-verify any P0 or P1 the judge itself introduces against ground truth before it lands in the report.
 
