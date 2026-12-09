@@ -294,12 +294,13 @@ c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b  ./grill-me/age
 94cd0ab161fb468a836349f5ed482ba58ce8e709a05c57ce533d739dbd35cca9  ./grill-with-docs/agents/openai.yaml
 090bf988e2f001bb972721dd96c3a6b5ae678a9e0ba94d889b91f78a2d5fb13f  ./grilling/SKILL.md
 1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b  ./grilling/agents/openai.yaml
-4cbb043950dad2ffd3662ff1a5a0b51ae676004b5cae10e3787e8ee7a4ee69d3  ./handoff/SKILL.md
+0be74f882845165ab1e3adcf8822659005c14f28cf68df7f430d2160b22b0d39  ./handoff/FORK.md
+090d592b54fd9f7c5916e9a2acdba596df454d43df77d7166f8893227d401296  ./handoff/SKILL.md
 5c479fd562c691851690e8b18c8501045bef0943c10743d636b2fae26add1d28  ./handoff/agents/openai.yaml
 57252bb878e73e9c97e138a672e258efcc9afce4eef2eb344052747d98aaea02  ./hate/SKILL.md
-aace5819224458f199e632aa3674640a7389aefe5e3d8e613c2ef82d999348ce  ./humanizer/FORK.md
+c989a1f11d96b22bc83323b2a4353fe73ac00193cef8849abad7f804b09e67db  ./humanizer/FORK.md
 4ac4810254ab36d45419141aeb8e69bf50652cfafe5b2dab947d06d44e5cbf96  ./humanizer/LICENSE
-eab4c7823c8cf40d86b2bc063a1af6b6f747ff046776cd661f068abbf3c4c2ef  ./humanizer/SKILL.md
+017f8165e69aa5bfec94d81293c0321dc6b5ae14e33b5bcc199df5c704d1a94c  ./humanizer/SKILL.md
 058422f5c94df86aac7248f0da420ffe442a2ea87cf1bd01453c4ad9fe3c2f6e  ./live-canonical-drift-census/SKILL.md
 236da2d85d4db44da53c23570f8c057892447cd5108eb6dbbc78c03f38ed805e  ./live-store-capture/SKILL.md
 0f23126b603dab77b78d06ee2098fd890d4cfddc8cb7f39c9cfa8d3c0b333513  ./lockfile-repair-by-regeneration/SKILL.md
@@ -339,7 +340,7 @@ e1c089e0160bdb62cc477c7f50b424000d14e7c31a8743f36b5d1e6c8961943d  ./post-merge-s
 c7ed6a24e508c8fd3e04c1c4dc45fc92af03aac230502d8df7ada5cc3533ae97  ./prism/SKILL.md
 f4c77cf2655399029badb77a365c2b9468e6f3842399238a1ed73f372d8fbad0  ./product-pr-workflow/SKILL.md
 a789890e6629456a09de62c1227a68cc3a161ee5f9b3a94593e964eab66e892d  ./product-refinement-loop/LICENSE
-a234674f1ec239e4852b096d56f8b0b4f7d817ff8cbb7a61b61b21a6dd21fba9  ./product-refinement-loop/SKILL.md
+064ffb1d6b6c5898c2097f23021a1047050ba022275af350433536d11e26574b  ./product-refinement-loop/SKILL.md
 e986d889061416924ab5595cd8a9b7e9de1385d267bbd24a6f49690e1934ce69  ./product-roadmapping/SKILL.md
 b23b598c4e85c02fb454f24e18e13785fb714ff181bbd73d34e3df15e07596ba  ./prototype/FORK.md
 40ea7879348f374b8a3380fc1283bd070c347dde402890f36bc683e64d3160c5  ./prototype/LOGIC.md
