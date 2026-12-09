@@ -1,0 +1,26 @@
+{
+  "skill": "re0-memo",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "That build attempt failed. Turn it into lessons and anti-patterns for the next pass.",
+      "reason": "A failed cycle whose useful output is what the next pass must learn."
+    },
+    {
+      "request": "The demo disappointed. What must the next cycle take from it?",
+      "reason": "A disappointing attempt; the deliverable is portable lessons and next-cycle vocabulary, not code."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Start the project over from v0 with only the proven lessons.",
+      "better_fit": "re0-work",
+      "reason": "Restarting from v0 is re0-work; re0-memo only extracts the lessons that feed it."
+    },
+    {
+      "request": "Run another build and QA cycle now.",
+      "better_fit": "re0-loop",
+      "reason": "Executing the repeated cycle is the loop; the memo is one stage inside it."
+    }
+  ]
+}

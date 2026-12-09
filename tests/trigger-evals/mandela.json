@@ -1,0 +1,26 @@
+{
+  "skill": "mandela",
+  "invocation": "model",
+  "should_trigger": [
+    {
+      "request": "Our eval shows 98% — before I trust it, check whether the scorer had access to the expected answers.",
+      "reason": "A too-clean result and a direct leakage question: does external ground-truth enter independently?"
+    },
+    {
+      "request": "This benchmark result feels self-confirming. Audit it for leakage.",
+      "reason": "The result feels too clean — the exact metacognitive trigger for the leakage taxonomy walk."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "Verify the claims in this blog post against external sources.",
+      "better_fit": "factchk",
+      "reason": "Checking asserted claims against sources is factchk; mandela audits the eval apparatus itself."
+    },
+    {
+      "request": "Split this plan across independent reviewers and tell me where they disagree.",
+      "better_fit": "out of scope: user-invoked only; prism must be named by the user",
+      "reason": "Cross-lens pressure on an artifact is prism, not a leakage audit."
+    }
+  ]
+}

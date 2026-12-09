@@ -7,7 +7,10 @@ reverts. Later findings append their own test classes to this file.
 """
 
 import ast
+import hashlib
 import os
+import platform
+import re
 import shlex
 import shutil
 import stat
@@ -22,6 +25,14 @@ PLANNOTATOR_INSTALL = REPO_ROOT / "ops" / "tool-adoption" / "plannotator" / "ins
 ISOLATION_INSTALL = REPO_ROOT / "ops" / "tool-adoption" / "isolation" / "install.sh"
 SANDBOX_RUN = (
     REPO_ROOT / "ops" / "tool-adoption" / "isolation" / "bin" / "sandbox-run"
+)
+GATE_SOURCE = (
+    REPO_ROOT
+    / "ops"
+    / "tool-adoption"
+    / "isolation"
+    / "gate"
+    / "sandbox-gate.c"
 )
 PROBE_READS = (
     REPO_ROOT / "ops" / "tool-adoption" / "isolation" / "probes" / "probe_reads.py"
@@ -583,6 +594,503 @@ class ProbeReadsDefaultRouteTests(unittest.TestCase):
     def test_header_only_and_short_rows_are_ignored(self):
         self.assertEqual(self.default_routes(self.HEADER + "\n"), [])
         self.assertEqual(self.default_routes(self._table("", "eth0")), [])
+
+
+class SandboxRunCleanupTraversalTests(unittest.TestCase):
+    """Codex PR #270 P2: cleanup must not delete outside the runs area.
+
+    run_dir_for() interpolated the run-id into $RUNS/<id> with no
+    validation, and cmd_cleanup() rm -rf'd the resolved path after
+    only an existence check, so `sandbox-run cleanup ../victim`
+    deleted a sibling of the runs area (reproduced red-first
+    2026-12-08). The fix validates the run-id inside run_dir_for —
+    the one function every subcommand resolves its run dir through —
+    and every caller refuses loudly when resolution fails.
+
+    The end-to-end cases run the shipped script itself under a fake
+    HOME (the script derives $PILOT from $HOME): exactly the
+    validation reproduction, plus the legitimate-cleanup happy path.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sandbox_text = SANDBOX_RUN.read_text()
+        cls.run_dir_for_text = _extract_function(
+            cls.sandbox_text, "run_dir_for"
+        )
+        try:
+            cls.valid_run_id_text = _extract_function(
+                cls.sandbox_text, "valid_run_id"
+            )
+        except AssertionError:
+            # Pre-fix tree: no validator exists yet; the refusal cases
+            # below must fail against the bare run_dir_for.
+            cls.valid_run_id_text = ""
+
+    def _resolve(self, run_id):
+        """Run the shipped run_dir_for under stubs.
+
+        Prints RD:<path> and exits 0 when the id resolves; exits 42
+        (after printing REFUSED) when the caller-side `|| die` guard
+        fires.
+        """
+        body = (
+            "RUNS=/pilot/runs\n"
+            'die() { printf \'%s\\n\' "DIE: $*" >&2; exit 99; }\n'
+            + self.valid_run_id_text
+            + self.run_dir_for_text
+            + "rd=$(run_dir_for "
+            + shlex.quote(run_id)
+            + ') || { printf \'REFUSED\\n\'; exit 42; }\n'
+            + "printf 'RD:%s\\n' \"$rd\"\n"
+        )
+        return subprocess.run(
+            ["/bin/bash", "-c", body], capture_output=True, text=True
+        )
+
+    def test_valid_run_id_resolves_under_runs(self):
+        result = self._resolve("run-2026-12-07.1")
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertIn("RD:/pilot/runs/run-2026-12-07.1", output)
+
+    def test_traversal_run_ids_are_refused(self):
+        for bad in (
+            "../victim",
+            "..",
+            ".",
+            "a/b",
+            "/abs/path",
+            "",
+            "a\\b",
+            "white space",
+        ):
+            with self.subTest(run_id=bad):
+                result = self._resolve(bad)
+                output = result.stdout + result.stderr
+                self.assertNotEqual(result.returncode, 0, output)
+                self.assertNotIn("RD:", output)
+
+    def _run_cleanup(self, home, run_id):
+        env = dict(os.environ)
+        env["HOME"] = str(home)
+        return subprocess.run(
+            ["/bin/bash", str(SANDBOX_RUN), "cleanup", run_id],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=60,
+        )
+
+    def test_cleanup_refuses_traversal_and_victim_survives(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            pilot = home / "workspace" / "isolation-pilot"
+            (pilot / "runs").mkdir(parents=True)
+            victim = pilot / "victim"
+            victim.mkdir()
+            keep = victim / "keep.txt"
+            keep.write_text("do not delete\n")
+
+            result = self._run_cleanup(home, "../victim")
+            output = result.stdout + result.stderr
+            self.assertNotEqual(result.returncode, 0, output)
+            self.assertIn("REFUSED", output)
+            self.assertTrue(
+                keep.is_file(), "victim file was deleted: " + output
+            )
+
+    def test_cleanup_removes_legitimate_run_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            pilot = home / "workspace" / "isolation-pilot"
+            run_dir = pilot / "runs" / "run1"
+            run_dir.mkdir(parents=True)
+            (run_dir / "marker.txt").write_text("run state\n")
+
+            result = self._run_cleanup(home, "run1")
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, output)
+            self.assertIn("OK  run dir removed", output)
+            self.assertFalse(run_dir.exists())
+
+class SandboxGateSeccompX32Tests(unittest.TestCase):
+    """Codex PR #270 P2: the gate's seccomp denylist ignored the x32 ABI.
+
+    x32-ABI calls report arch AUDIT_ARCH_X86_64 with the syscall number
+    ORed with __X32_SYSCALL_BIT (0x40000000), so a denied syscall invoked
+    as (native | bit) matched no denylist entry and fell through to
+    RET_ALLOW (validated 2026-12-08: live under the gate plus a
+    filter-logic evaluation of the constructed program). The fix
+    rejects every tagged number with the denylist's own EPERM action,
+    immediately after the arch check.
+
+    The filter test below executes the shipped filter construction: it
+    extracts install_seccomp() from the shipped source (mechanical
+    transform to a builder over a caller buffer, exactly the
+    _extract_function idiom), compiles it with a cBPF evaluator, and
+    pins the decision for native, x32-tagged and wrong-arch inputs.
+    The live test builds the shipped gate and runs the probe payload
+    under it, skipping when the host cannot run the gate.
+    """
+
+    X32_BIT = 0x40000000
+    AUDIT_ARCH_X86_64 = 0xC000003E
+    AUDIT_ARCH_I386 = 0x40000003
+    SECCOMP_RET_ALLOW = 0x7FFF0000
+    SECCOMP_RET_ERRNO_EPERM = 0x00050001
+    KEYCTL = 250
+    PERSONALITY = 135
+    GETPID = 39
+
+    PROBE_SOURCE = r"""
+#define _GNU_SOURCE
+#include <stdio.h>
+#include <errno.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/syscall.h>
+
+static long raw_syscall(long nr, long a1) {
+    long ret;
+    errno = 0;
+    ret = syscall(nr, a1, 0, 0, 0, 0, 0);
+    return ret;
+}
+
+static void attempt(const char *name, long nr, long a1) {
+    errno = 0;
+    long ret = raw_syscall(nr, a1);
+    int e = errno;
+    printf("%s nr=0x%08lx ret=%ld errno=%d\n", name,
+           (unsigned long)nr, ret, e);
+    fflush(stdout);
+}
+
+int main(void) {
+    attempt("keyctl native", 250, 0);
+    attempt("keyctl x32", 250 | 0x40000000L, 0);
+    attempt("personality native", 135, 0xffffffffL);
+    attempt("personality x32", 135 | 0x40000000L, 0xffffffffL);
+    attempt("getpid native", 39, 0);
+    attempt("getpid x32", 39 | 0x40000000L, 0);
+    return 0;
+}
+"""
+
+    EVALUATOR_SOURCE = r"""
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+
+extern struct sock_filter *gate_filter(unsigned *len_out);
+
+static uint32_t eval(const struct sock_filter *f, unsigned len,
+                     uint32_t arch, uint32_t nr) {
+    uint32_t data[16];
+    memset(data, 0, sizeof(data));
+    data[0] = nr;
+    data[1] = arch;
+    uint32_t A = 0;
+    unsigned pc = 0;
+    while (pc < len) {
+        struct sock_filter ins = f[pc];
+        switch (BPF_CLASS(ins.code)) {
+        case BPF_LD:
+            A = data[ins.k / 4];
+            pc++;
+            break;
+        case BPF_ALU:
+            if (BPF_OP(ins.code) == BPF_AND) A &= ins.k;
+            else if (BPF_OP(ins.code) == BPF_ADD) A += ins.k;
+            else return 0;
+            pc++;
+            break;
+        case BPF_JMP:
+            if (BPF_OP(ins.code) == BPF_JEQ)
+                pc += (A == ins.k) ? 1 + ins.jt : 1 + ins.jf;
+            else return 0;
+            break;
+        case BPF_RET:
+            return ins.k;
+        default:
+            return 0;
+        }
+    }
+    return 0;
+}
+
+int main(void) {
+    unsigned len = 0;
+    struct sock_filter *f = gate_filter(&len);
+    struct { uint32_t arch, nr; } cases[] = {
+        {0xc000003e, 250}, {0xc000003e, 250 | 0x40000000u},
+        {0xc000003e, 135}, {0xc000003e, 135 | 0x40000000u},
+        {0xc000003e, 39},  {0xc000003e, 39 | 0x40000000u},
+        {0xc000003e, 165 | 0x40000000u},
+        {0x40000003, 250},
+    };
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+        printf("arch=0x%08x nr=0x%08x action=0x%08x\n",
+               cases[i].arch, cases[i].nr,
+               eval(f, len, cases[i].arch, cases[i].nr));
+    return 0;
+}
+"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.gate_text = GATE_SOURCE.read_text()
+        if not shutil.which("gcc"):
+            raise unittest.SkipTest("gcc is required to build the gate")
+
+    def _build_filter_evaluator(self, tmp):
+        """Compile the shipped install_seccomp() as a filter builder.
+
+        Mechanical transform of the extracted function: the local
+        filter array becomes a caller buffer, the prctl install becomes
+        a length out-param. Everything else — arch check, x32 check,
+        denylist loop, final ALLOW — is the shipped text verbatim.
+        """
+        text = self.gate_text
+        start = text.index("static void install_seccomp(void) {")
+        end = text.index("\n}\n", start) + 3
+        fn = text[start:end]
+        install_block = (
+            "    struct sock_fprog prog = { .len = (unsigned short)n,"
+            " .filter = f };\n"
+            "    if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog)"
+            " != 0)\n"
+            '        die("prctl(PR_SET_SECCOMP)");'
+        )
+        self.assertIn(install_block, fn)
+        fn = fn.replace(install_block, "    *out_n = n;")
+        fn = re.sub(
+            r"    struct sock_filter f\[[^\]]*\];\n",
+            "    struct sock_filter *f = f_out;\n",
+            fn,
+        )
+        fn = fn.replace(
+            "static void install_seccomp(void) {",
+            "static void build_filter(struct sock_filter *f_out,"
+            " size_t *out_n) {",
+        )
+        head = text[:start]
+        builder = (
+            head
+            + "\n"
+            + fn
+            + "\nstruct sock_filter *gate_filter(unsigned *len_out) {\n"
+            + "    static struct sock_filter f[3 + 1 + 2 + 2 * 64 + 3"
+            + " + 1];\n"
+            + "    size_t n = 0;\n"
+            + "    build_filter(f, &n);\n"
+            + "    *len_out = (unsigned)n;\n"
+            + "    return f;\n"
+            + "}\n"
+        )
+        (tmp / "gate_filter.c").write_text(builder)
+        (tmp / "evaluator.c").write_text(self.EVALUATOR_SOURCE)
+        out = tmp / "evaluator"
+        result = subprocess.run(
+            [
+                "gcc",
+                "-O2",
+                "-o",
+                str(out),
+                str(tmp / "evaluator.c"),
+                str(tmp / "gate_filter.c"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(
+            result.returncode, 0, result.stdout + result.stderr
+        )
+        return out
+
+    def _filter_actions(self, tmp):
+        evaluator = self._build_filter_evaluator(tmp)
+        result = subprocess.run(
+            [str(evaluator)], capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(
+            result.returncode, 0, result.stdout + result.stderr
+        )
+        actions = {}
+        for line in result.stdout.splitlines():
+            fields = dict(
+                part.split("=", 1)
+                for part in line.split()
+                if "=" in part
+            )
+            actions[(fields["arch"], fields["nr"])] = fields["action"]
+        return actions
+
+    def test_filter_denies_x32_tagged_denylist_numbers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            actions = self._filter_actions(Path(tmp))
+        x64 = f"0x{self.AUDIT_ARCH_X86_64:08x}"
+        errno_eperm = f"0x{self.SECCOMP_RET_ERRNO_EPERM:08x}"
+        for native in (self.KEYCTL, self.PERSONALITY):
+            self.assertEqual(
+                actions[(x64, f"0x{native:08x}")],
+                errno_eperm,
+                f"native {native} must stay denied",
+            )
+            self.assertEqual(
+                actions[(x64, f"0x{native | self.X32_BIT:08x}")],
+                errno_eperm,
+                f"x32-tagged {native} must be denied",
+            )
+
+    def test_filter_keeps_native_allow_and_rejects_other_encodings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            actions = self._filter_actions(Path(tmp))
+        x64 = f"0x{self.AUDIT_ARCH_X86_64:08x}"
+        i386 = f"0x{self.AUDIT_ARCH_I386:08x}"
+        allow = f"0x{self.SECCOMP_RET_ALLOW:08x}"
+        errno_eperm = f"0x{self.SECCOMP_RET_ERRNO_EPERM:08x}"
+        self.assertEqual(
+            actions[(x64, f"0x{self.GETPID:08x}")],
+            allow,
+            "an untagged allowed syscall must stay allowed",
+        )
+        self.assertEqual(
+            actions[(x64, f"0x{self.GETPID | self.X32_BIT:08x}")],
+            errno_eperm,
+            "every x32-tagged number is rejected, allowed or not",
+        )
+        self.assertEqual(
+            actions[(x64, f"0x{165 | self.X32_BIT:08x}")],
+            errno_eperm,
+            "x32-tagged mount (denied nr 165) must be denied",
+        )
+        self.assertEqual(
+            actions[(i386, f"0x{self.KEYCTL:08x}")],
+            errno_eperm,
+            "a non-x86-64 arch must stay denied",
+        )
+
+    def test_gate_source_pin_matches_installer(self):
+        digest = hashlib.sha256(GATE_SOURCE.read_bytes()).hexdigest()
+        install_text = ISOLATION_INSTALL.read_text()
+        self.assertIn(
+            f'SHA_gate_source="{digest}"',
+            install_text,
+            "install.sh must pin the shipped gate source",
+        )
+
+    def test_installer_skip_build_requires_source_stamp(self):
+        # Codex P1 on PR #276: the binary-origin pin survives a source
+        # change, so keying the installer's skip-build branch on it
+        # alone would leave an existing installation running a binary
+        # built from the previous (here: x32-vulnerable) source. The
+        # skip must also require a build stamp recording the CURRENT
+        # source pin, and the build branch must write that stamp.
+        install_text = ISOLATION_INSTALL.read_text()
+        self.assertIn(
+            '"$(cat "$GATE_STAMP")" = "$SHA_gate_source"',
+            install_text,
+            "skip-build must require the stamp to match the current "
+            "source pin",
+        )
+        self.assertIn(
+            "printf '%s\\n' \"$SHA_gate_source\" > \"$GATE_STAMP\"",
+            install_text,
+            "the build branch must write the source stamp",
+        )
+
+    @unittest.skipUnless(
+        platform.machine() == "x86_64", "the gate is an x86-64 binary"
+    )
+    def test_live_gate_denies_x32_tagged_calls(self):
+        # The gate drops the payload to an unprivileged uid, which
+        # cannot traverse a mode-0700 TemporaryDirectory; use a
+        # world-traversable scratch dir so the payload is reachable.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            os.chmod(tmp_path, 0o755)
+            gate = tmp_path / "sandbox-gate"
+            build = subprocess.run(
+                [
+                    "gcc",
+                    "-O2",
+                    "-static",
+                    "-o",
+                    str(gate),
+                    str(GATE_SOURCE),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            self.assertEqual(
+                build.returncode, 0, build.stdout + build.stderr
+            )
+            probe_src = tmp_path / "probe.c"
+            probe_src.write_text(self.PROBE_SOURCE)
+            probe = tmp_path / "probe"
+            build = subprocess.run(
+                ["gcc", "-O2", "-static", "-o", str(probe), str(probe_src)],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            self.assertEqual(
+                build.returncode, 0, build.stdout + build.stderr
+            )
+            probe.chmod(0o755)
+            gate.chmod(0o755)
+            # The gate drops to uid/gid 65534 before exec, so the temp
+            # dir must be traversable by that uid (TemporaryDirectory is
+            # 0700; the payload dir and files are made 755). A landlock
+            # rule on the payload file itself is rejected (the ro class
+            # carries READ_DIR, invalid on a regular file), so the rule
+            # covers the directory only.
+            Path(tmp).chmod(0o755)
+            result = subprocess.run(
+                [
+                    str(gate),
+                    "--uid=65534",
+                    "--gid=65534",
+                    f"--rule={tmp}:ro",
+                    "--",
+                    str(probe),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if result.returncode != 0 or "keyctl native" not in (
+                result.stdout
+            ):
+                self.skipTest(
+                    "host cannot run the gate (landlock/root needed): "
+                    + result.stdout
+                    + result.stderr
+                )
+            lines = {
+                line.rsplit(" nr=", 1)[0]: line
+                for line in result.stdout.splitlines()
+                if " nr=" in line
+            }
+
+            def errno_of(label):
+                line = lines[label]
+                return int(line.rsplit("errno=", 1)[1])
+
+            self.assertEqual(errno_of("keyctl native"), 1)
+            self.assertEqual(errno_of("keyctl x32"), 1)
+            self.assertEqual(errno_of("personality native"), 1)
+            self.assertEqual(errno_of("personality x32"), 1)
+            self.assertIn("ret=-1", lines["keyctl x32"])
+            native_pid = lines["getpid native"]
+            self.assertNotIn("errno=1", native_pid)
+            self.assertEqual(errno_of("getpid x32"), 1)
 
 
 if __name__ == "__main__":

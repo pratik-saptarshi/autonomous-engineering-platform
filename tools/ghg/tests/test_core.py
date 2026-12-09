@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -19,6 +20,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from _stub_helper import IS_WINDOWS, shim_command, write_stub, TempDir
 
 GHG_DIR = Path(__file__).resolve().parents[1]
 GHG_PY = GHG_DIR / "ghg.py"
@@ -81,16 +83,14 @@ def rate_limit_payload(core_used, core_reset, graphql_used=0):
 
 class CoreTestCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="ghg-core-")
+        self.tmp = TempDir(prefix="ghg-core-")
         self.root = Path(self.tmp.name)
         self.state_dir = self.root / "state"
         self.state_dir.mkdir()
         self.db_file = self.state_dir / "ghg.db"
         self.count_file = self.root / "stub-count"
         self.rate_file = self.root / "rate-limit.json"
-        self.stub = self.root / "stub-gh"
-        self.stub.write_text(STUB_GH)
-        self.stub.chmod(0o755)
+        self.stub = write_stub(self.root, STUB_GH)
         self._saved_env = dict(os.environ)
         os.environ["GHG_STATE_DIR"] = str(self.state_dir)
         os.environ["GHG_REAL_GH"] = str(self.stub)
@@ -102,6 +102,9 @@ class CoreTestCase(unittest.TestCase):
     def tearDown(self):
         os.environ.clear()
         os.environ.update(self._saved_env)
+        # unittest runs addCleanup() after tearDown; close DB
+        # handles first or Windows refuses to unlink the file.
+        self.doCleanups()
         self.tmp.cleanup()
 
     # -- helpers ---------------------------------------------------------
@@ -257,6 +260,11 @@ class TestFinalizeAndReaper(CoreTestCase):
         blocker = sqlite3.connect(str(self.db_file),
                                   isolation_level=None, timeout=5)
         blocker.execute("BEGIN EXCLUSIVE")
+        # Pin a short reserve patience so the reserve_all leg stays
+        # fast; the production default (12 s) would otherwise be paid
+        # on every suite run. Assertions below are unchanged.
+        saved_patience = os.environ.get("GHG_RESERVE_PATIENCE_S")
+        os.environ["GHG_RESERVE_PATIENCE_S"] = "0.3"
         try:
             with self.assertRaises(ghg.GateBroken):
                 ledger.reap_abandoned(now=int(time.time()))
@@ -264,6 +272,10 @@ class TestFinalizeAndReaper(CoreTestCase):
                 ledger.reserve_all([("search", 1)], "tester",
                                    "search q")
         finally:
+            if saved_patience is None:
+                os.environ.pop("GHG_RESERVE_PATIENCE_S", None)
+            else:
+                os.environ["GHG_RESERVE_PATIENCE_S"] = saved_patience
             blocker.execute("ROLLBACK")
             blocker.close()
         self.assertEqual(self.call_rows("denied"), [])
@@ -653,7 +665,10 @@ class TestLoadLimits(CoreTestCase):
                          [(60, 40), (3600, 300)])
 
     def test_deeply_nested_json_rejected_without_fail_open(self):
-        deep = "[" * 200000 + "]" * 200000
+        # Windows caps a single environment variable at 32767
+        # characters; 5000 still exceeds json's recursion limit.
+        depth = 5000 if os.name == "nt" else 200000
+        deep = "[" * depth + "]" * depth
         limits, err = self.load(deep)
         self.assert_defaults(limits)
         self.assertIn("GHG_LIMITS_JSON", err)
@@ -679,6 +694,7 @@ class TestLoadLimits(CoreTestCase):
         self.assertIn("unknown bucket", err)
 
 
+@unittest.skipIf(IS_WINDOWS, "POSIX permission bits do not apply on Windows")
 class TestStateDirMode(CoreTestCase):
     """Issue #207 D9b: the state dir (ledger, traces) is owner-only."""
 
@@ -751,6 +767,7 @@ class TestStateDirMode(CoreTestCase):
 class ShimStateDirTests(unittest.TestCase):
     """The shim must not chmod the working directory (issue #207 D9b)."""
 
+    @unittest.skipIf(IS_WINDOWS, "POSIX permission bits do not apply on Windows")
     def test_dot_state_dir_leaves_cwd_mode_alone(self):
         with tempfile.TemporaryDirectory(prefix="ghg-shim-") as tmp:
             cwd = Path(tmp) / "project"
@@ -758,9 +775,10 @@ class ShimStateDirTests(unittest.TestCase):
             os.chmod(cwd, 0o755)
             env = dict(os.environ)
             env["GHG_STATE_DIR"] = "."
-            env["GHG_REAL_GH"] = "/bin/true"
+            # portable no-op binary: /bin/true is Linux-only
+            env["GHG_REAL_GH"] = shutil.which("true") or sys.executable
             r = subprocess.run(
-                [str(GHG_DIR / "bin" / "ghg"), "--help"],
+                [str(shim_command()), "--help"],
                 cwd=cwd, env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(cwd.stat().st_mode & 0o777, 0o755)
