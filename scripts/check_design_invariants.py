@@ -528,8 +528,8 @@ FILE_CHECKS = [
 # Each mutation is (file, old, new) and must trip the named check.
 FILE_MUTATIONS = {
     "OPS-DELTAS": [
-        [(OPS_README, "exactly eight documented deltas", "exactly seven documented deltas")],
-        [(WATCHDOG_DELTAS, "Delta count: eight", "Delta count: seven")],
+        [(OPS_README, "exactly nine documented deltas", "exactly eight documented deltas")],
+        [(WATCHDOG_DELTAS, "Delta count: nine", "Delta count: eight")],
         [(WATCHDOG, "set -euo pipefail", "set -euo pipefail\n# drift")],
     ],
     "RUNBOOK-TRUTH": [

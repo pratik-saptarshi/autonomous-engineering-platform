@@ -1,6 +1,6 @@
 ---
 name: remediation-cycle
-version: 1.0.5
+version: 1.0.7
 author: pratik-saptarshi
 description: >
   Verified Remediation Cycle — the standard response when an external
@@ -50,6 +50,94 @@ each empaneled only after the previous phase completes:
 The controller (the session running this skill) briefs each body,
 records transitions in the work's ledger, and executes the gated push.
 The controller does not vote in any body.
+
+## Step 0 — Bundle Re-Census (batched / multi-PR executions)
+
+A single-PR cycle starts from findings filed on a live head. A
+**batched or multi-PR execution** — a bundle of items ruled together
+and executed from a plan written earlier — starts from a stale
+record: while the plan waited, heads moved, checks changed, and
+other lanes landed work. Before the first execution step of any
+such bundle, re-census the whole bundle against live state. The
+re-census is read-only: no fixes, no posts, no pushes. Its output
+is a ledger with one classification per item; execution then needs
+an owner ruling on the re-censused bundle, not on the original
+plan.
+
+For every item in the bundle:
+
+1. **Re-pin every head SHA.** Record the live head of the base
+   branch and of every PR the bundle touches, fetched fresh, with
+   the source of each pin (API, `ls-remote`, a named CI run). The
+   plan's pins are history; discard them. Check local branch state
+   against the remote pin — a stale or diverged local branch is
+   itself a census finding, and work branches from the live pin.
+2. **Re-list check sets and thread counts.** Take the current CI
+   job set from the workflow file at the pinned base, and the
+   check-runs and run logs at each live PR head: which jobs exist
+   now, which were added, removed, or renamed since the plan, and
+   which checks still fail and why. Re-list the unresolved review
+   thread count on every PR in the bundle.
+3. **Re-validate each item's premises against live state.** Check
+   the underlying code and file state at the current base (does
+   the cited code, file, or defect still exist, in the cited
+   form?); the intervening commits and PRs that touched the
+   item's surface; whether the CI leg or check the item exists to
+   fix still exists; the item's sequencing premises (a named
+   blocker PR merged, or still open?); and any in-flight work —
+   another lane, a Dependabot PR, an author fix — that already
+   covers the item.
+4. **Classify every item, in exactly these terms:** `STILL LIVE`
+   (premises unchanged), `CHANGED` (premises moved; the item
+   survives in altered form), `ABSORBED` (landed by other work),
+   or `MOOT` (nothing remains to rule). Where the only proof route
+   is unavailable — a flag bars the local run that would settle
+   it — mark the claim `UNVERIFIED` rather than inferring it.
+
+**Carve-out rule.** Any item whose premises moved — `CHANGED`,
+`ABSORBED`, or `MOOT`, or a `STILL LIVE` item whose dependency or
+in-flight state changed at intake — is carved out of the
+execution and re-planned, not executed on the stale plan. A
+carved-out item gets its disposition on the record: closed as
+absorbed, moot, or overtaken; held pending a named dependency;
+folded into another item as its only residue action; or returned
+to the owner for a fresh ruling. Only items that survive the
+re-census unchanged execute.
+
+### Anti-pattern — executing a stale bundle verbatim
+
+Running a batched plan exactly as written, on the strength of the
+ruling that approved it, without re-pinning heads or re-validating
+premises. The ruling was given on the state the plan described;
+when that state has moved, the verbatim execution spends the
+owner's authorization on items that are already landed, already
+covered in flight, or priced on a surface that no longer exists —
+and the error is silent, because each step still looks like the
+plan. The Dec 5 bundle below shows this: ruling it from its
+November record would have mispriced four of its six items.
+
+**Worked example — the 2026-12-05 CI bundle.** Six items carried
+from the 2026-11-23 CI failure diagnosis (F0–F12) and the
+2026-11-24 D3 gating proposal were re-censused before a batch
+ruling. The re-census re-pinned fork `develop` at `0065819b` and
+took CI evidence from PR #184's head `b8237ea4` (run 47423314169,
+2026-12-05): the current job set in `ci.yml` (the standalone
+clippy job no longer existed; a hard deny job had landed), the
+still-failing release-references and audit checks, and each
+item's code state at current develop. Verdicts: two items
+`STILL LIVE` (F6, the deleted documents; F0, the non-hermetic
+embedder test), four `CHANGED` — including the composite D3 item,
+whose deny limb was `ABSORBED`, gui limb `MOOT`, and audit-cookie
+limb `STILL LIVE`. Claims whose only proof was a fresh local run
+were marked `UNVERIFIED` where an execution-risk flag barred
+local builds during the census. Execution intake then carved out
+three more: F4 (fmt) held pending PR #154's merge; the cookie
+disposition closed with no action because Dependabot PRs #180
+and #181 already had the patched bump in flight; and the ontobug
+mini-tranche closed as overtaken, its residue folded into the
+measured clippy census as its only action. Records:
+`~/.superpowers/sdd/2026-12-05-ci-bundle-recensus/` and
+`~/.superpowers/sdd/2026-12-05-ci-bundle-execution/`.
 
 ## The Cycle
 
@@ -397,6 +485,21 @@ record plus its own first-hand checks. The reissued verdict is the
 only valid record; the quarantined one is never consulted. (PR #148,
 round 7: `judge-verdict-round7.md` was quarantined and a fresh judge
 reissued the verdict.)
+
+## Fallback Route — When Local Operations Are Flag-Stopped
+
+A flag quarantine on a *finding's* content is handled above. A
+different stop can also occur: the runtime's execution-risk flag
+hard-stops local git, file, or test operations themselves, mid-cycle,
+so the cycle cannot execute on the local surface at all. In that case
+the cycle does not improvise a workaround and does not retry the
+flagged local route. On the owner's ruling, it moves to the
+**api-only-flag-fallback-route** skill: the whole cycle — intake,
+construction, panel, judge, gated push — rebuilt on the provider's
+API only, with CI at the pushed head as the execution discharge.
+The route changes only the transport; every phase above still
+applies, on API evidence. (Proven on upstream PR #444 and fork
+PRs #191/#192 after local operations were flag-stopped.)
 
 ## Split-Scope Continuation
 
