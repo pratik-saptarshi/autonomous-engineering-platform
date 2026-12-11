@@ -194,12 +194,17 @@
 
 <h2>9. Post-pilot operations and refresh (2026-11-23)</h2>
 <p>The pilot closed on 2026-11-20 with all five criteria PASS. The bridge has since run in
-production-shaped use; this section records the operating state as of 2026-11-23.</p>
+production-shaped use; this section records the operating state as of 2026-11-23
+(the versions bullet below was refreshed 2026-12-09).</p>
 <ul>
-<li><strong>Current versions (verified live 2026-11-23):</strong> OpenCode <strong>v2.4.1</strong>
-(upgraded from v2.3.0 via <code>opencode upgrade</code>; OpenCode Go still connected) and
-OpenChamber <strong>2.8.0</strong> (upgraded from 2.7.3 via <code>npm install @openchamber/web@2.8.0</code>
-in the trial app dir; <code>/health</code> reports <code>openCodeRunning: true</code>,
+<li><strong>Current versions (verified live 2026-12-09):</strong> OpenCode <strong>v2.5.1</strong>
+(upgraded in place via <code>opencode upgrade</code> — v2.3.0 → v2.4.1 on 2026-11-23, v2.4.5 on
+2026-12-05, v2.5.1 on 2026-12-09; the background service was woken onto the new binary and
+reports version 2.5.1; OpenCode Go still connected) and OpenChamber <strong>2.9.1</strong>
+(upgraded via <code>npm install @openchamber/web</code> in the install's app dir — 2.7.3 →
+2.8.0 on 2026-11-23, 2.9.0 on 2026-12-05, 2.9.1 on 2026-12-09; since 2026-12-06 the install
+is the standing <code>openchamber-live</code> install, adopted from the trial;
+<code>/health</code> reports <code>openchamberVersion 2.9.1</code>, <code>openCodeRunning: true</code>,
 <code>isOpenCodeReady: true</code> against the background service). The version figures in
 sections 6–7 are the pilot-era record and are kept as written.</li>
 <li><strong>Dispatches since the pilot:</strong> scoped re-reviews of AEP PR #191 (five rounds,
