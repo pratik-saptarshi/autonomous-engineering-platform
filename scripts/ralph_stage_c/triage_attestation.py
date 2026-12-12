@@ -154,6 +154,25 @@ class TriageSignal:
     verified_override: bool = False
     extra: Mapping[str, Any] = field(default_factory=dict, hash=False, compare=False)
 
+    def validate(self) -> "TriageSignal":
+        """Enforce the field invariants on this instance and return it.
+
+        ``from_mapping`` validates while parsing, but an adapter may build a
+        ``TriageSignal`` directly; admission re-checks so that path cannot
+        bypass the same rules.
+        """
+        _require_text(self.span_id, "span_id")
+        _require_text(self.failure_class, "failure_class")
+        _require_text(self.source_task, "source_task")
+        _require_date(self.event_date)
+        _require_text(self.source, "source")
+        _normalise_attestations(self.attestations)
+        if not isinstance(self.verified_override, bool):
+            raise ValidationError("verified must be a boolean")
+        if not isinstance(self.extra, Mapping):
+            raise ValidationError("extra must be a mapping")
+        return self
+
     @classmethod
     def from_mapping(cls, raw: Any) -> "TriageSignal":
         if not isinstance(raw, Mapping):
@@ -179,7 +198,7 @@ class TriageSignal:
             attestations=attestations,
             verified_override=verified_override,
             extra=dict(extra),
-        )
+        ).validate()
 
     def confidence_classes(self) -> dict[str, str]:
         """Classify each attestation under C1: verified / discounted / fail-closed."""
@@ -320,6 +339,7 @@ class TriageLog:
         """
         if not isinstance(signal, TriageSignal):
             raise ValidationError("signal must be a TriageSignal")
+        signal.validate()
         if exclude_reason is not None and fold_into is not None:
             raise ValidationError("exclude_reason and fold_into are mutually exclusive")
 

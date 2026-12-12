@@ -321,6 +321,45 @@ class ValidationTests(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     TriageSignal.from_mapping(self._mapping(event_date=value))
 
+    def test_directly_constructed_signal_is_validated_on_triage(self):
+        # from_mapping validates; an adapter that builds TriageSignal directly
+        # must not bypass the same checks at the admission boundary.
+        log = TriageLog()
+        bad = TriageSignal(
+            span_id="",
+            failure_class="test_failure",
+            source_task="RALPH-011",
+            event_date="2026-11-27",
+            source="backlog-thread",
+        )
+        with self.assertRaises(ValidationError):
+            log.triage(bad)
+
+    def test_directly_constructed_signal_with_bad_date_is_validated_on_triage(self):
+        log = TriageLog()
+        bad = TriageSignal(
+            span_id="span-x",
+            failure_class="test_failure",
+            source_task="RALPH-011",
+            event_date="2026-02-30",
+            source="backlog-thread",
+        )
+        with self.assertRaises(ValidationError):
+            log.triage(bad)
+
+    def test_valid_directly_constructed_signal_is_admitted(self):
+        log = TriageLog()
+        direct = TriageSignal(
+            span_id="span-direct",
+            failure_class="test_failure",
+            source_task="RALPH-011",
+            event_date="2026-11-27",
+            source="backlog-thread",
+            attestations=("L",),
+        )
+        decision = log.triage(direct)
+        self.assertEqual(decision.disposition, ADMIT)
+
     def test_non_mapping_signal_fails_closed(self):
         for value in (None, "span-a", ["span-a"], 7):
             with self.subTest(value=value):
