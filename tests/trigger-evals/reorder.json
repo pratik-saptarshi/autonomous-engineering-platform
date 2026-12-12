@@ -1,0 +1,26 @@
+{
+  "skill": "reorder",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run reorder on this catalog — realign it under one stated principle, move items only.",
+      "reason": "The user names the skill: realign a drifted listing, rewording nothing."
+    },
+    {
+      "request": "/reorder these sections.",
+      "reason": "An explicit invocation."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "This list's order has gone arbitrary; realign it logically without rewording anything.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The shape matches reorder exactly, but reorder is user-invoked and fires only when named."
+    },
+    {
+      "request": "This fact is scattered across the docs — consolidate it to one source of truth.",
+      "better_fit": "ssotize",
+      "reason": "Consolidation of a scattered fact is ssotize; reorder only moves items in a listing."
+    }
+  ]
+}

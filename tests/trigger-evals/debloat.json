@@ -1,0 +1,26 @@
+{
+  "skill": "debloat",
+  "invocation": "user",
+  "should_trigger": [
+    {
+      "request": "Run debloat on this design doc — it's correct but padded and over-qualified.",
+      "reason": "The user names the skill; debloat is user-invoked on purpose."
+    },
+    {
+      "request": "/debloat this spec.",
+      "reason": "An explicit slash invocation of a user-invoked skill."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "request": "This doc has grown verbose and patched-over; tighten it.",
+      "better_fit": "out of scope: user-invoked only; the model must not self-fire on an unnamed request",
+      "reason": "The need matches debloat's description, but debloat fires only when the human names it."
+    },
+    {
+      "request": "Run debloat, but actually rewrite the whole thing from scratch as a clean v0.",
+      "better_fit": "re0",
+      "reason": "A from-scratch clean v0 is a full rewrite, which debloat explicitly is not; that is re0."
+    }
+  ]
+}

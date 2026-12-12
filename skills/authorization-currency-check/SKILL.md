@@ -1,6 +1,6 @@
 ---
 name: authorization-currency-check
-version: 1.0.0
+version: 1.1.0
 author: pratik-saptarshi
 description: >-
   Before executing any owner-authorized work — a remediation cycle, a push,
@@ -63,9 +63,38 @@ Was the authorization conditional ("if X, do Y"), and is X literally true?
 - Precedent: dap PR #212 — "if panel and judge report all green, merge" was not treated as satisfied when the premises came back THIN; the owner ruled record-then-merge instead.
 - **Stop condition:** any gap between the condition as written and the result as found, however small. Only the owner closes a gap in their own condition.
 
-### Step 5 — Authorization Live
+### Step 5 — Flag Scope
 
-Only if no branch above applies: the work has not been done, the finding has not been fixed, the target exists in the authorized form, and any condition is literally met. Execute the authorization as given, and say in the execution report that the currency check ran and found it live.
+Has a flag tripped in this lane, and does the ruling on record actually cover what it tripped on? A ruling's coverage is exactly what it named — no more, no less. Test the flag against the ruling's own phrasing:
+
+- **Named flag on named content.** A ruling that clears a named flag on named content covers that flag on that content only. A NEW flag, or the same flag on different content, in the same lane is **not** covered: same lane does not extend coverage. Stop the lane at the new flag and put it to the owner for a fresh ruling, reporting the flag, the content it tripped on, and that the prior ruling does not cover it.
+- **Category-phrased ruling.** A ruling phrased as a category — "git operations in this clone are fine" — covers every operation inside that category. When a later flag names an operation inside the category, test membership (this operation, in this clone, of this kind) and, if it falls inside, treat the ruling as covering it and proceed; do not stop the lane or demand a fresh ruling for what the category plainly covers.
+- Precedents (2026-11-22, the pattern proven live twice in one day): a ruling clearing a named flag on named content did not cover a new flag on different content in the same lane — the lane stopped for a fresh ruling; a category-phrased ruling did cover a later flag naming an operation inside its category, and work proceeded.
+- **Stop condition:** the flagged content or operation falls outside both the named scope and any category the ruling named — a different clone, a different kind of operation, a flag the ruling never mentioned. That is not covered; stop and take the flag to the owner.
+
+### Step 6 — Authorization Live
+
+Only if no branch above applies: the work has not been done, the finding has not been fixed, the target exists in the authorized form, any condition is literally met, and any flag that tripped is covered by the ruling that cleared it. Execute the authorization as given, and say in the execution report that the currency check ran and found it live.
+
+## Limb — Execution-Time Parallel-Hand Verification
+
+The steps above run when an authorization is received or taken up. This limb runs again **at the moment of execution** — before any merge, push, or landing step — because the owner and other lanes act in parallel, and a parallel hand can move the target after the currency check, minutes before the execution tap. An authorization given minutes earlier is not exempt: freshness is measured at execution time, not at authorization time.
+
+### Procedure
+
+1. **Re-verify the live head and tree identity.** Read the live head SHA first-hand and compare both the SHA and the tree hash against the authorized pin — the head and tree the verdict, CI run, or ruling actually covered. Patch identity is not identity: an equal patch-id or an equal-looking diff can sit on a different tree, and a verdict that covered one tree does not cover another. A matching title, branch name, or commit message is not identity either.
+2. **If head and diff match the pin:** proceed with the authorized step, and state in the execution report that the execution-time re-verification ran and matched.
+3. **If the head has moved, test for a parallel hand before treating it as drift.** A moved head may be the owner's own work — a merge taken in the GitHub UI, a merge-up pushed minutes before the merge tap — or another lane's. Establish who moved it and what the new head contains; do not assume either malice or equivalence.
+4. **Verify the parallel hand's work by tree identity against the verified pin.** Compare the parallel head's tree hash against the CI-verified / judged pin's tree hash, not against a summary of it and not by patch identity.
+   - **Identical:** the tree hashes match — proceed with the remaining authorized work. Report the parallel hand honestly in the execution report — what the parallel hand did, at which head, and that its work was verified tree-identical to the pin before the lane proceeded. Do not claim the parallel work as the lane's own, and do not re-do it.
+   - **Different:** the tree hashes differ — including the case where the patch or diff looks identical but the tree does not — stop and surface the delta to the owner. Never duplicate the parallel work, override it, or silently absorb it into the authorized verdict — a verdict, CI result, or ruling that covered the pin does not cover a different tree, however close the diff looks.
+
+- **Stop condition:** the parallel head's tree hash cannot be compared to the pin's, or its provenance cannot be established. Unverifiable is not identical; stop and report what could not be compared.
+
+### Worked examples
+
+- **Positive — 2026-12-04, the fork merge queue.** The owner merged fork PR #72 himself in the GitHub UI and pushed fresh merge-ups onto #165, #167, and #58 minutes before the merge tap. The finish lane did not merge on the strength of the earlier pins: it re-verified the parallel heads at execution time, proved them byte-identical to their CI-verified pins, merged the rest of the queue, and reported the owner's parallel hand as his.
+- **Negative — AEP PR #219, the moved judged head (2026-11-26).** A remediation cycle completed Phases 1–5 with judge PASS at its judged chain (tip `b6724536`, based on `6b0c14b2`); before the Phase 6 push, the author lane moved the remote head to `f07baeb2` — a merge-up plus its own fix commit overlapping Clusters A and B territory. The executor's currency check caught the move at execution time and stopped before any push: the moved head is a different diff from the judged pin, so the judged verdict does not carry, and whether `f07baeb2` covers the cycle's eight findings was unverified. Correct disposition, as executed: stop and surface — the owner's options are to validate the author lane's head under the fix-validation protocol or to re-base and re-judge under a fresh authorization. Never push or merge on the completed cycle's verdict.
 
 ## Evidence Standard
 

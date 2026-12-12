@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Repo-local pre-push gate: no push to any remote until workflows lint clean.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+wrapper="$root/scripts/actionlint.sh"
+if [ ! -f "$wrapper" ]; then
+  echo "actionlint: pre-push gate is configured but this worktree has no $wrapper" >&2
+  echo "actionlint: update this worktree to a commit containing the pinned linter before pushing" >&2
+  exit 1
+fi
+exec "$wrapper"

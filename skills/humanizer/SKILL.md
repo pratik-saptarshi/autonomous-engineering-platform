@@ -7,7 +7,7 @@ description: |
   language, stock AI words, bold labels, or filler. Based on Wikipedia's "Signs of AI writing."
 license: MIT
 fork_of: "blader/humanizer"
-fork_version: 1
+fork_version: 2
 metadata:
   version: "3.1.0"
 ---
@@ -57,6 +57,27 @@ Without a sample, take the voice from the kind of text. Blog posts, essays, opin
 **File mode.** When the user names a file, run the full process but write only the final text to the file. Change prose only. Keep code blocks, inline code, commands, paths, YAML metadata, data, and link targets unchanged. Then give the user a short summary. *Fork amendment (2026-11-04):* before editing, read the file's current contents in full — never rewrite from memory or from a draft you wrote earlier in the session. After writing, report section coverage: which sections you read, which you changed, and which you left unchanged, so the user can tell the whole file was actually processed.
 
 **Embedded mode.** When another task uses this skill for a pull request, commit message, or document, return only the final text.
+
+## Certainty and commitments (harvested addition)
+
+*Provenance: delta-harvested 2026-12-08 from `work-humanizer` in phuryn/product-engineering @ 7c4b8e3 (MIT), watch-listed at ~55% overlap with this skill. Only the non-overlapping remainder was taken; the harvest record is in ~/workspace/Git-SCM/research/phuryn/delta-harvest-packet-2026-12-08.html. This skill's fork_version 2.*
+
+Step 3's check audits facts. Audit strength the same way, because a rewrite can keep every fact and still change what the text commits to:
+
+- **Certainty is content.** "Could help reduce" is not "cuts"; "typically" is not "always"; a proposal must not become a promise. Where the writer chose a qualifier, its level is part of the claim: keep one qualifier to carry it, and cut the stack around it (that stack is the §9 tell — the writer's chosen level is not).
+- **Nothing gains force.** The rewrite adds no "only", "every", "always", or "guaranteed" the source did not have, and makes explicit nothing the source left implied.
+- **Reasons and conditions stay the writer's.** Do not add an explanation, a cause, or an eligibility rule the source did not state, even an obvious one. Keep who does what: the actor in the source is the actor in the rewrite.
+- **Do not promise detection results.** Editing changes a text's texture, not who composed it; a rewrite of AI-composed text may still read as AI-composed. If the text has to be the writer's own, the fix is their material (see the next section), not a heavier edit.
+
+Two checks belong with step 4. When applying §8, do not reroute dashes into semicolons: AI-edited prose accumulates semicolons far past human rates, so a dash removed into a semicolon trades one tell for another. And apply the shuffle test to any passage that feels flat: if its sentences can be reordered without losing meaning, it is a stack of facts, not an argument — rebuild the order so each sentence leans on the one before, and do not fake the lean with connectors. The same goes for rhythm: if more than about 70% of a passage's sentences sit within five words of the median length, vary them.
+
+## Interview material (harvested addition)
+
+*Provenance: same harvest as the section above.*
+
+Some texts fail a test no edit can fix: could anyone given the same one-line request have written this? If yes, the piece is missing what only the writer knows — the real example, the number behind "significantly", what actually happened, what they think. When the writer is available, ask one round of at most five questions, each tied to a line it would replace, each answerable in under a minute, and none about tone, audience, or format. Then compose from their answers: their sentences are the material — keep their phrasing, their order, their odd word choices, and edit only for clarity, grammar, and length — and treat the AI draft as a checklist of points, never as the skeleton. A skipped question gets a plainer sentence or a cut, never an invented detail.
+
+Notes, a rough draft, or a voice-memo transcript the writer produced themselves are the same kind of material: their structure is the skeleton, their claim order and their examples stand where they put them, and every fact in them must survive the fact check in step 3.
 
 ## A. Staging instead of stating
 

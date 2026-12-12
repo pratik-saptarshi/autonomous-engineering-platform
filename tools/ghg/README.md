@@ -37,16 +37,56 @@ pollers for a run.
 
 ## The verbs
 
-Entry point: `tools/ghg/bin/ghg` in this repository. After this
-branch merges, the stable fleet entry point is a `~/go/bin/ghg`
-symlink to the AEP main checkout's `tools/ghg/bin/ghg`, created as
-a merge-time operator step (a symlink into a transient worktree
-would silently rot, so it is deliberately not created before the
-merge).
+Entry point: `tools/ghg/bin/ghg` (POSIX sh; also works under Git
+Bash) in this repository. On native Windows `cmd.exe`/PowerShell use
+`tools/ghg/bin/ghg.cmd`.
+
+### Standard install
+
+The standard install is a **symlink from a PATH directory to the
+shim**, created from the checkout that should own it:
+
+```sh
+tools/ghg/install.sh            # first of ~/.local/bin, ~/go/bin on PATH
+tools/ghg/install.sh --check    # verify an existing install
+```
+
+`install.sh` resolves the repository from its own path and **refuses a
+linked worktree**, because a symlink into one rots when the worktree is
+removed; `--allow-worktree` overrides when the link is genuinely meant
+to die with it. It refuses to replace a regular file — a wrapper script
+drifts: one that pins `GHG_REAL_GH` hides whether the shim's own
+discovery works — and `--force` keeps a timestamped `.bak` beside the
+link. `--bin-dir DIR` overrides the destination.
+
+Do not hand-write a wrapper. If `ghg` is missing, the link is the whole
+install: `ln -s /path/to/aep/tools/ghg/bin/ghg ~/.local/bin/ghg`.
+Verify with `ghg --help`, `command -v ghg` (POSIX) or `where ghg`
+(Windows). On native Windows, add `tools\ghg\bin` to `PATH` instead.
 
 State resolves from `$GHG_STATE_DIR` (default
-`~/workspace/ghg-state/`), never from the caller's checkout, so
-every chat and worktree on the VM shares the one ledger.
+`~/workspace/ghg-state/`, or `%USERPROFILE%\workspace\ghg-state` on
+Windows), never from the caller's checkout, so every chat and worktree
+on the machine shares the one ledger.
+
+On Windows that directory inherits its parent's ACL: `chmod` cannot
+express NTFS permissions, so the 0700 directory / 0600 file guarantee
+is POSIX-only. Place `GHG_STATE_DIR` somewhere already restricted by
+ACL if the ledger and argv traces must be private on a shared host.
+
+Environment overrides (trusted operator knobs): `GHG_REAL_GH` selects
+the real `gh` binary (otherwise `ghg` takes the first non-self `gh` on
+`PATH`, then platform fallbacks — Homebrew on macOS, Program Files /
+Scoop / Chocolatey on Windows — and fails closed with exit 127 if
+nothing is found; a bare name is resolved through `PATH`, never the
+working directory); `GHG_PYTHON` selects the Python 3 interpreter for
+the POSIX/cmd shim; `GHG_STATE_DIR` selects the state directory. `ghg`
+refuses to exec itself (self-exec loop guard).
+
+On native Windows the batch entry point is a launcher only. If no
+Python 3 is usable it prints the reason and exits 70 rather than
+forwarding argv through `cmd.exe`, which re-parses quotes and
+metacharacters; use the POSIX shim under Git Bash for fail-open.
 
 - `ghg watch --repo OWNER/REPO --run ID [--interval SECONDS]
   [--timeout SECONDS]` — watch a workflow run to completion.
@@ -144,10 +184,28 @@ and a gated call is never evidence that an action was authorized.
 
 Cap exhaustion denies (above). Gateway-internal failures — a
 database error, a lock timeout after bounded retry, corrupt
-state — never deny: the call passes through and is recorded with
-outcome `ungated_error` (a lock/busy error is never surfaced as a
-budget denial). When the ledger itself is the failure, the trace
-is a line in `$GHG_STATE_DIR/fallback.log` instead.
+state — split by call class. Read-only calls still fail open:
+the call passes through and is recorded with outcome
+`ungated_error`. Mutating calls fail closed instead: they are
+refused, never executed ungated, and return exit 70 with
+`ghg: GATE BROKEN …` on stderr. The refusal leaves a
+`REFUSED mutating call (not executed)` line in
+`$GHG_STATE_DIR/fallback.log` and no ledger row — nothing ran,
+so there is nothing to settle. When the ledger itself is the
+failure, a read-only call's trace is likewise a line in
+`$GHG_STATE_DIR/fallback.log` instead. Either way, a lock/busy
+error is never surfaced as a budget denial: exit 75 stays
+budget-only.
+
+The reserve path itself is hardened against the contention
+that used to break the gate. `reserve_all` retries busy errors
+under one deadline — `GHG_RESERVE_PATIENCE_S` (default 12 s,
+accepted range (0, 120]) — with exponential backoff and jitter,
+and holds an exclusive `flock` on `<db>.lock` for its whole
+critical section, so contenders in other processes queue on the
+lock file instead of colliding on SQLite's single-writer lock.
+Flock acquisition polls at the base backoff step inside the
+same deadline; expiry takes the gate-broken path above.
 
 The deepest layer is the shim: before exec'ing `ghg.py` it runs
 `py_compile` on it (cache in the state dir). If compilation fails,
@@ -169,9 +227,18 @@ caller still sees the child's exit code, plus a loud stderr
 warning — never a masked success that invites a duplicate create.
 
 Privacy: argv is stored with the values of `--body`, `--title`,
-`-m`/`--message`, and `--body-file` replaced by
-`<redacted len=N>` at write time. Response bodies and credentials
-are never stored.
+`-m`/`--message`, `--body-file`, `-H`/`--header` and the `gh api`
+payload flags `-f`/`--field`, `-F`/`--raw-field` and `--input`
+replaced by `<redacted len=N>` at write time, in the separate
+(`-f key=v`), `=` (`--field=key=v`) and attached (`-fkey=v`)
+spellings. The shim's `fallback.log` applies the same flag set (as
+a bare `<redacted>`, without the length). Response bodies and
+credentials are never stored. The state dir itself is created
+owner-only (`0700`) by both `ghg.py` and the shim when it does not
+exist. An existing directory is never chmodded -- it may be shared,
+or be the working directory (`GHG_STATE_DIR=.`) -- so the ledger,
+its `-wal`/`-shm` side files, and `fallback.log` are created and
+tightened to `0600` instead.
 
 ## The fence — known ungated vectors, by name
 
@@ -215,6 +282,33 @@ and paths are deliberately left ungated today:
   `gh auth status` check. It has expired and was never an
   unattended caller; named here for completeness.
 
+Environment knobs that move the fence itself:
+
+- `GHG_BYPASS=1` — skips the caps for that call (see
+  [Bypass](#bypass)); the call is still ledgered as `bypass` and
+  counted in `ghg status` and the drift check. An operator
+  decision, never an agent default.
+- `GHG_LIMITS_JSON` — JSON object overriding the per-bucket caps,
+  e.g. `{"search": [[60, 5]]}` (bucket -> `[window_seconds, cap]`
+  pairs). It is merged over the built-in defaults, so buckets it
+  does not mention keep their default caps. It **fails closed**:
+  malformed JSON, a non-object root, an empty window list
+  (`{"core": []}`), or any window or cap that is not a positive
+  integer (zero, negative, boolean) rejects the *entire* override,
+  prints a warning on stderr naming the reason, and applies the
+  built-in defaults. An override can only **tighten**: every
+  built-in window of a named bucket must be present, no new window
+  may be added, and each cap must be at most the built-in cap, so
+  an agent that can set this variable cannot raise its own budget.
+- `GHG_REAL_GH` — path of the real `gh` that `ghg` and the shim
+  exec. When unset, discovery is: first non-self `gh` on `PATH`,
+  then platform fallbacks (Homebrew `/opt/homebrew/bin/gh` and
+  `/usr/local/bin/gh` on macOS; Program Files, Scoop and Chocolatey
+  locations on Windows), then a clean exit 127 — never a bare name,
+  so the working directory is not searched. Whoever controls it
+  controls what actually runs, so it is a trust boundary: set it
+  only to a binary you trust (the test suite points it at a stub).
+
 The two standing unattended callers found by the adoption census
 — the DAP build crons `dap-build-check-3h` and `dap-nightly-build`
 — are **not** in this fence: their conversions to `ghg run` (with
@@ -255,6 +349,8 @@ any output. The orchestration dry-run carries the same pattern
 
 ```sh
 cd tools/ghg && python3 -m unittest discover -s tests -v
+# platform evals: named cases, JSON report, executed-count floor
+python3 tools/ghg/tests/platform_evals.py --floor 151 --label local
 ```
 
 Stdlib `unittest` against fixture state dirs and counting stub

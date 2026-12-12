@@ -1,6 +1,6 @@
 ---
 name: remediation-cycle
-version: 1.0.1
+version: 1.0.7
 author: pratik-saptarshi
 description: >
   Verified Remediation Cycle — the standard response when an external
@@ -51,6 +51,94 @@ The controller (the session running this skill) briefs each body,
 records transitions in the work's ledger, and executes the gated push.
 The controller does not vote in any body.
 
+## Step 0 — Bundle Re-Census (batched / multi-PR executions)
+
+A single-PR cycle starts from findings filed on a live head. A
+**batched or multi-PR execution** — a bundle of items ruled together
+and executed from a plan written earlier — starts from a stale
+record: while the plan waited, heads moved, checks changed, and
+other lanes landed work. Before the first execution step of any
+such bundle, re-census the whole bundle against live state. The
+re-census is read-only: no fixes, no posts, no pushes. Its output
+is a ledger with one classification per item; execution then needs
+an owner ruling on the re-censused bundle, not on the original
+plan.
+
+For every item in the bundle:
+
+1. **Re-pin every head SHA.** Record the live head of the base
+   branch and of every PR the bundle touches, fetched fresh, with
+   the source of each pin (API, `ls-remote`, a named CI run). The
+   plan's pins are history; discard them. Check local branch state
+   against the remote pin — a stale or diverged local branch is
+   itself a census finding, and work branches from the live pin.
+2. **Re-list check sets and thread counts.** Take the current CI
+   job set from the workflow file at the pinned base, and the
+   check-runs and run logs at each live PR head: which jobs exist
+   now, which were added, removed, or renamed since the plan, and
+   which checks still fail and why. Re-list the unresolved review
+   thread count on every PR in the bundle.
+3. **Re-validate each item's premises against live state.** Check
+   the underlying code and file state at the current base (does
+   the cited code, file, or defect still exist, in the cited
+   form?); the intervening commits and PRs that touched the
+   item's surface; whether the CI leg or check the item exists to
+   fix still exists; the item's sequencing premises (a named
+   blocker PR merged, or still open?); and any in-flight work —
+   another lane, a Dependabot PR, an author fix — that already
+   covers the item.
+4. **Classify every item, in exactly these terms:** `STILL LIVE`
+   (premises unchanged), `CHANGED` (premises moved; the item
+   survives in altered form), `ABSORBED` (landed by other work),
+   or `MOOT` (nothing remains to rule). Where the only proof route
+   is unavailable — a flag bars the local run that would settle
+   it — mark the claim `UNVERIFIED` rather than inferring it.
+
+**Carve-out rule.** Any item whose premises moved — `CHANGED`,
+`ABSORBED`, or `MOOT`, or a `STILL LIVE` item whose dependency or
+in-flight state changed at intake — is carved out of the
+execution and re-planned, not executed on the stale plan. A
+carved-out item gets its disposition on the record: closed as
+absorbed, moot, or overtaken; held pending a named dependency;
+folded into another item as its only residue action; or returned
+to the owner for a fresh ruling. Only items that survive the
+re-census unchanged execute.
+
+### Anti-pattern — executing a stale bundle verbatim
+
+Running a batched plan exactly as written, on the strength of the
+ruling that approved it, without re-pinning heads or re-validating
+premises. The ruling was given on the state the plan described;
+when that state has moved, the verbatim execution spends the
+owner's authorization on items that are already landed, already
+covered in flight, or priced on a surface that no longer exists —
+and the error is silent, because each step still looks like the
+plan. The Dec 5 bundle below shows this: ruling it from its
+November record would have mispriced four of its six items.
+
+**Worked example — the 2026-12-05 CI bundle.** Six items carried
+from the 2026-11-23 CI failure diagnosis (F0–F12) and the
+2026-11-24 D3 gating proposal were re-censused before a batch
+ruling. The re-census re-pinned fork `develop` at `0065819b` and
+took CI evidence from PR #184's head `b8237ea4` (run 47423314169,
+2026-12-05): the current job set in `ci.yml` (the standalone
+clippy job no longer existed; a hard deny job had landed), the
+still-failing release-references and audit checks, and each
+item's code state at current develop. Verdicts: two items
+`STILL LIVE` (F6, the deleted documents; F0, the non-hermetic
+embedder test), four `CHANGED` — including the composite D3 item,
+whose deny limb was `ABSORBED`, gui limb `MOOT`, and audit-cookie
+limb `STILL LIVE`. Claims whose only proof was a fresh local run
+were marked `UNVERIFIED` where an execution-risk flag barred
+local builds during the census. Execution intake then carved out
+three more: F4 (fmt) held pending PR #154's merge; the cookie
+disposition closed with no action because Dependabot PRs #180
+and #181 already had the patched bump in flight; and the ontobug
+mini-tranche closed as overtaken, its residue folded into the
+measured clippy census as its only action. Records:
+`~/.superpowers/sdd/2026-12-05-ci-bundle-recensus/` and
+`~/.superpowers/sdd/2026-12-05-ci-bundle-execution/`.
+
 ## The Cycle
 
 ```text
@@ -70,6 +158,36 @@ Findings arrive on a pushed head (review comments, a review summary, a
 findings list). Record them verbatim in the ledger with the head SHA.
 Nothing has been established yet: a filed claim is an allegation, not a
 finding, regardless of the reviewer's track record.
+
+**One active cycle per PR — claim it at Phase 0.** Before any
+intake is consumed, check for an already-active cycle on the same
+PR: a cycle whose ledger exists in the work's records root with no
+recorded closure. If one is active, STOP and report — two cycles
+on one PR consume the same intake (the disclosed residuals below
+above all) and race each other's fixes and pushes. A second cycle
+starts only when the earlier cycle has closed, or when the owner
+rules the new cycle supersedes it; a supersession is recorded in
+both ledgers. The starting cycle records its claim in its own
+ledger at Phase 0: the PR, the coordinator, the date, and the
+pinned head. The claim is released when the cycle closes.
+
+**Disclosed residuals are consumed verbatim as intake.** When a
+prior cycle on the same PR closed with disclosed residuals — items
+it enumerated by ID, each with a recorded disposition, but did not
+fix — a new cycle's intake starts from those residuals, before any
+new finding is considered: consume each residual's ID verbatim
+(exactly as recorded — not renumbered, merged, or paraphrased)
+together with its recorded disposition, as the new cycle's starting
+item list. (Worked shape: PR #148's later rounds opened from the
+prior round's disclosed residuals — R7-C1-6; R7-C2-6; R-F1-1 — each
+carried with the disposition its closing record gave it.)
+Resemblance is not identity: a new finding that merely resembles a
+disclosed residual is not forced into the residual's ID — record
+the resemblance, and give the finding its own intake line under its
+own identity. A residual whose recorded disposition was capped by
+owner ruling is consumed with the cap honoured as its starting
+state; intake does not re-litigate the cap — reopening it requires
+the owner's fresh ruling.
 
 **Exit:** findings recorded; reviewed head SHA pinned.
 
@@ -239,6 +357,45 @@ rewritten, tree identical, gated push.)
    a branch change without evidence (pre-existing infrastructure
    failures stay labelled as such).
 
+**Reviewer-unavailable is an evidence state.** The reviewer may never
+see the final head: it hit a usage limit, filed no threads, or otherwise
+cannot re-review. When that is established, do not keep waiting on
+Phase 6 step 5 as if the re-review were merely late, and never report
+the cycle as re-reviewed by that reviewer. Record the state explicitly
+in the ledger — "no re-review of this head" — naming the head and the
+reviewer, and name who *did* verify the fixed head (the panel, the
+judge, or another named independent verifier; an unnamed verifier does
+not count). Any merge-readiness reporting for that head discloses the
+reviewer-unavailable state; it is never silently a clean review.
+(Worked case: PR #201 — Codex flagged findings at superseded head
+ddb9d949, filed no threads, hit its usage limit, and never re-reviewed
+the fixed head 5f46bf4b; the fixed head was verified by the PR-comment
+watch's independent verification and by Sourcery's re-check of its
+three findings, and the record says exactly that.)
+
+**Policy-delta token refresh.** A PR head can advance without any
+policy change — a base-branch merge is the worked cause — leaving the
+policy-delta token in the PR body stale. Refresh it only by this
+sequence: (1) recompute with the checker —
+`python3 scripts/check_policy_delta.py diff --format markdown <base> <head>`
+prints the `policy-delta-sha256` token; the base is `origin/develop`
+under this phase's convention. (2) Confirm the delta total **and**
+composition are unchanged against the previously acknowledged delta.
+A changed composition is a new policy fact, not a stale token: refuse
+a bare token swap and escalate to the owner. (3) The body edit is
+exactly the token line — the acknowledgement text verbatim, the
+expiry unchanged. (4) Verify with
+`check --body-file <file> <base> <head>` (exit 0) **before** posting
+and again **after** posting, then fetch back the posted body and
+confirm the exact token landed — the fetch-back is a required step,
+not optional. (Worked case: PR #189, 2026-11-22 — head advanced by a
+base merge; recomputation gave delta total 46 with composition
+identical to the acknowledged delta — 20 [skills] additions,
+1 [exclude-paths] removal, 24 new skills, 1 file added — the body
+edit was exactly the token line, `check --body-file` exited 0 before
+and after posting, and the fetch-back self-caught a trailing-newline
+artifact.)
+
 **Mechanical discharge.** A finding REFUTED as a false positive, or
 auto-fixed by re-analysis, still blocks mechanically until the formal
 acts are done: dismiss the alert with its reason, post the receipt on
@@ -265,7 +422,10 @@ ledger complete. Merge remains the owner's separate decision.
 ### Phase 7 — Loop
 
 Expect the reviewer to re-review the new head and possibly file new
-findings. New findings restart at Phase 1 — a fresh verification
+findings — unless the reviewer is established as unavailable for
+that head, in which case Phase 6's reviewer-unavailable block
+governs the state and its disclosure instead. New findings restart
+at Phase 1 — a fresh verification
 round, a fresh owner ruling, a fresh cycle number. When reporting a
 new round, distinguish:
 
@@ -281,7 +441,10 @@ fixed opportunistically and they do not expand the cycle's scope.
 (The unverified P2 trio on PR #114 was left untouched for exactly
 this reason.) A residual held against a covering PR is re-judged for
 mootness only after that PR lands, and never auto-fires on the
-landing (the §B residual held against upstream PR #184).
+landing (the §B residual held against upstream PR #184). Parked
+residuals are distinct from a closed cycle's disclosed residuals:
+those are consumed verbatim as the next cycle's intake under
+Phase 0, not parked here.
 
 ## Stop Conditions
 
@@ -289,6 +452,8 @@ Stop and report to the controller/owner:
 
 - A design fork that cannot be resolved from the verification report
   and the code (Phase 3).
+- An already-active cycle on the same PR, found at the Phase 0
+  claim check, with no owner ruling superseding it.
 - Any fix that requires changing a prior closure's semantics, or a
   disclosed decision whose filed consequence arguably exceeds its
   disclosure and the boundary is unclear.
@@ -320,6 +485,21 @@ record plus its own first-hand checks. The reissued verdict is the
 only valid record; the quarantined one is never consulted. (PR #148,
 round 7: `judge-verdict-round7.md` was quarantined and a fresh judge
 reissued the verdict.)
+
+## Fallback Route — When Local Operations Are Flag-Stopped
+
+A flag quarantine on a *finding's* content is handled above. A
+different stop can also occur: the runtime's execution-risk flag
+hard-stops local git, file, or test operations themselves, mid-cycle,
+so the cycle cannot execute on the local surface at all. In that case
+the cycle does not improvise a workaround and does not retry the
+flagged local route. On the owner's ruling, it moves to the
+**api-only-flag-fallback-route** skill: the whole cycle — intake,
+construction, panel, judge, gated push — rebuilt on the provider's
+API only, with CI at the pushed head as the execution discharge.
+The route changes only the transport; every phase above still
+applies, on API evidence. (Proven on upstream PR #444 and fork
+PRs #191/#192 after local operations were flag-stopped.)
 
 ## Split-Scope Continuation
 

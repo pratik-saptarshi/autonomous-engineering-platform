@@ -42,6 +42,11 @@ try:
 except Exception:  # optional dependency of the module layout; absence is a no-op
     _telemetry = None
 
+try:
+    import fcntl
+except ImportError:  # platform without flock: the reserve lock is a no-op
+    fcntl = None
+
 DEFAULT_INTERVAL_FLOOR = 45
 DEFAULT_TIMEOUT = 1800
 
@@ -72,9 +77,158 @@ def db_path():
     return state_dir() / "ghg.db"
 
 
+def _ensure_state_dir(path):
+    """Create `path` owner-only (0700) when this process creates it.
+
+    An existing directory is never chmodded: a configured state dir or a
+    database parent can be shared (`/`, `/tmp`, a checkout), and removing
+    group/other access there breaks unrelated services. Files ghg writes
+    are created 0600 instead (see `_fallback_log` and `open_db`), so
+    state stays private without touching a directory's mode. The working
+    directory is exempt for the same reason.
+    """
+    path = Path(path)
+    try:
+        resolved = path.resolve()
+        cwd = Path.cwd().resolve()
+    except OSError:
+        resolved = cwd = None
+    if str(path) in ("", ".") or (resolved is not None
+                                  and resolved == cwd):
+        return
+    if path.is_dir():
+        return
+    try:
+        path.mkdir(parents=True, mode=0o700)
+    except FileExistsError:
+        return  # another process created it first; leave its mode alone
+    except OSError as exc:
+        print("ghg: WARNING cannot create state dir %s: %s" % (path, exc),
+              file=sys.stderr)
+        return
+    try:
+        os.chmod(path, 0o700)
+    except OSError as exc:
+        print("ghg: WARNING cannot restrict %s to 0700: %s" % (path, exc),
+              file=sys.stderr)
+
+
+def _self_binary_paths():
+    """Normalized paths that identify this ghg install (self-exec guard)."""
+    paths = set()
+    here = Path(__file__).resolve()
+    for cand in (here, here.parent / "bin" / "ghg", here.parent / "bin" / "ghg.cmd"):
+        try:
+            paths.add(os.path.normcase(os.path.realpath(str(cand))))
+        except OSError:
+            paths.add(os.path.normcase(os.path.normpath(str(cand))))
+    argv0 = sys.argv[0] if sys.argv else ""
+    if argv0:
+        try:
+            paths.add(os.path.normcase(os.path.realpath(argv0)))
+        except OSError:
+            pass
+    return paths
+
+
+def _is_self_binary(candidate):
+    """True when candidate resolves to this ghg install."""
+    if not candidate:
+        return False
+    try:
+        resolved = os.path.normcase(os.path.realpath(str(candidate)))
+    except OSError:
+        return False
+    return resolved in _self_binary_paths()
+
+
+def _gh_fallback_candidates():
+    """Platform fallback candidates for the real gh binary."""
+    if os.name == "nt":
+        candidates = []
+        for env_name, suffix in (
+            ("ProgramFiles", r"GitHub CLI\gh.exe"),
+            ("ProgramFiles(x86)", r"GitHub CLI\gh.exe"),
+            ("LOCALAPPDATA", r"Programs\GitHub CLI\gh.exe"),
+        ):
+            base = os.environ.get(env_name)
+            if base:
+                candidates.append(os.path.join(base, suffix))
+        userprofile = os.environ.get("USERPROFILE")
+        if userprofile:
+            candidates.append(os.path.join(userprofile, "scoop", "shims", "gh.exe"))
+        choco = os.environ.get("ChocolateyInstall")
+        if choco:
+            candidates.append(os.path.join(choco, "bin", "gh.exe"))
+        return candidates
+    if sys.platform == "darwin":
+        return ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh"]
+    return ["/usr/bin/gh", "/usr/local/bin/gh", "/home/linuxbrew/.linuxbrew/bin/gh"]
+
+
+def _recursion_depth(env=None):
+    source = os.environ if env is None else env
+    try:
+        return max(0, int(source.get("_GHG_EXEC_DEPTH", "0") or "0"))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _path_candidates(name="gh"):
+    """Yield absolute, executable, non-self candidates for `name` on PATH.
+
+    The walk is explicit rather than `shutil.which(name, path=entry)`:
+    on Windows that call can still prepend the working directory, which
+    would let a checkout-local `gh.exe` win. `name` may itself be an
+    operator-supplied override (e.g. `GHG_REAL_GH=gh-wrapper`), so the
+    searched names derive from it, not from the literal string "gh".
+    Every yielded path is absolute, so a relative PATH entry cannot
+    leave the child resolving against a different working directory.
+    """
+    path_env = os.environ.get("PATH", "")
+    if os.name == "nt":
+        names = [name + ".exe"]
+        for ext in os.environ.get("PATHEXT", "").split(os.pathsep):
+            ext = ext.strip()
+            if ext and ext.lower() != ".exe":
+                names.append(name + ext)
+        names.append(name)
+    else:
+        names = [name]
+    for entry in path_env.split(os.pathsep):
+        if not entry:
+            # Skip empty PATH entries (cwd) to avoid accidental cwd execution.
+            continue
+        for name in names:
+            cand = os.path.join(entry, name)
+            if not (os.path.isfile(cand) and os.access(cand, os.X_OK)):
+                continue
+            if _is_self_binary(cand):
+                continue
+            yield os.path.abspath(cand)
+
+
 def real_gh():
-    """The one seam through which every real `gh` call resolves."""
-    return os.environ.get("GHG_REAL_GH") or "/usr/bin/gh"
+    """The one seam through which every real `gh` call resolves.
+
+    Precedence: explicit $GHG_REAL_GH (even if unusual) > first non-self
+    `gh` on PATH > platform fallbacks > platform default name.
+    """
+    override = os.environ.get("GHG_REAL_GH")
+    if override:
+        if os.path.dirname(override) == "":
+            # A bare name resolves against the cwd, not PATH; resolve it
+            # through the same strict walk, or leave it for the exec
+            # guard to refuse.
+            for cand in _path_candidates(override):
+                return cand
+        return override
+    for cand in _path_candidates():
+        return cand
+    for cand in _gh_fallback_candidates():
+        if os.path.isfile(cand) and os.access(cand, os.X_OK) and not _is_self_binary(cand):
+            return cand
+    return "gh.exe" if os.name == "nt" else "gh"
 
 
 def interval_floor():
@@ -94,7 +248,7 @@ def resolve_actor(explicit=None):
     try:
         top = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, timeout=5)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
         if top.returncode == 0 and top.stdout.strip():
             return os.path.basename(top.stdout.strip())
     except (OSError, subprocess.TimeoutExpired):
@@ -110,13 +264,29 @@ def _exec_real_gh(argv, capture, timeout):
     A subprocess timeout is exit 124 (an inconclusive call), a missing
     binary 127 — both finalize as `error`, never as success.
     """
+    target = real_gh()
+    depth = _recursion_depth()
+    if _is_self_binary(target) or depth >= 4:
+        print("ghg: refusing self-exec loop (%s)" % target, file=sys.stderr)
+        return 127, "" if capture else None
+    if os.path.dirname(str(target)) == "":
+        # A bare name lets the loader search the working directory on
+        # Windows (and "." on POSIX), so a planted gh would run as the
+        # caller. Fail closed instead.
+        print("ghg: refusing bare executable name %r; set GHG_REAL_GH"
+              " to an absolute path" % target, file=sys.stderr)
+        return 127, "" if capture else None
+    env = os.environ.copy()
+    env["_GHG_EXEC_DEPTH"] = str(depth + 1)
     try:
         if capture:
             proc = subprocess.run(
-                [real_gh()] + list(argv),
-                capture_output=True, text=True, timeout=timeout)
+                [target] + list(argv),
+                capture_output=True, text=True,
+                encoding="utf-8", errors="replace",
+                timeout=timeout, env=env)
             return proc.returncode, proc.stdout
-        proc = subprocess.run([real_gh()] + list(argv), timeout=timeout)
+        proc = subprocess.run([target] + list(argv), timeout=timeout, env=env)
         return proc.returncode, None
     except subprocess.TimeoutExpired:
         return 124, "" if capture else None
@@ -127,9 +297,15 @@ def _exec_real_gh(argv, capture, timeout):
 def _fallback_log(line):
     try:
         directory = state_dir()
-        directory.mkdir(parents=True, exist_ok=True)
-        with open(directory / "fallback.log", "a") as fh:
+        _ensure_state_dir(directory)
+        path = directory / "fallback.log"
+        # 0600 at creation and on every append: the trace holds argv
+        # history, and the directory may be shared (e.g. the working
+        # directory), where its mode is not ours to tighten.
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8", errors="backslashreplace") as fh:
             fh.write("%d %s\n" % (int(time.time()), line))
+        os.chmod(path, 0o600)
     except OSError:
         pass  # the log is a trace, never a reason to block the call
 
@@ -216,7 +392,21 @@ def _recorded_gate_verdict():
 
 
 def _fail_open(argv, actor, capture, timeout, reason):
-    """GateBroken path: exec anyway, leave the designed traces."""
+    """GateBroken path: read-only calls exec anyway and leave the
+    designed traces; mutating calls are refused (fail closed)."""
+    if mutating_call(argv):
+        _record_gate_verdict("unavailable")
+        refusal = ("ghg: GATE BROKEN (%s); refusing to execute a"
+                   " mutating call ungated: %s"
+                   % (reason, redact_argv(list(argv))))
+        print(refusal, file=sys.stderr, flush=True)
+        _fallback_log("ghg gate broken: %s; REFUSED mutating call"
+                      " (not executed) argv=%s"
+                      % (reason, redact_argv(list(argv))))
+        # No exec, and no `calls` row: nothing was charged or
+        # executed, so there is nothing to settle — the fallback
+        # line above is the trace of the refusal.
+        return GATE_BROKEN_EXIT, refusal if capture else None
     _record_gate_verdict("unavailable")
     print("ghg: WARNING gateway unavailable (%s); executing ungated"
           % reason, file=sys.stderr, flush=True)
@@ -271,22 +461,55 @@ def _gated(argv, actor, timeout=None, capture=True, wait=0.0,
                           "ledger open failed: %s" % exc)
     try:
         # With a caller budget (the watcher's deadline), the snapshot
-        # refresh below and the gated read share one shrinking clock
+        # refresh and the gated read share one shrinking clock
         # starting here — not a fresh budget per step.
         started = time.monotonic() if budget_s is not None else None
+
+        def refresh_snapshot():
+            """The opportunistic snapshot refresh, budget-clamped.
+
+            Failure-tolerant by design. With no caller budget the
+            refresh is unbounded; with one it is bounded by
+            min(15, the budget remaining on the shared `started`
+            clock) and skipped once the remainder is at/below the
+            1s floor idiom — gating still enforces from recorded
+            ledger state.
+            """
+            try:
+                if budget_s is None:
+                    ledger.snapshot()  # opportunistic refresh + seed
+                else:
+                    remaining = budget_s - (time.monotonic() - started)
+                    if remaining > 1:
+                        ledger.snapshot(timeout=min(15, remaining))
+            except Exception:
+                pass  # snapshot is failure-tolerant by design
+
+        # Snapshot refresh off the reserve critical path — with one
+        # exception. The reserve decision comes first (and the
+        # refresh runs only after a successful reservation, so a
+        # denied call triggers no refresh at all) only when the
+        # reserve is anchored without a refresh: the cache is fresh
+        # (pre-change code never fetched inside the TTL window
+        # either), or a live core seed anchors spend(). The refresh
+        # stays BEFORE the reserve when there is no cache (the
+        # first-use core seed must precede the first reserve
+        # decision) and when the cache is stale with no live seed:
+        # snapshot() is what installs the renewed seed after the
+        # previous seed's reset passes, and reserving first would
+        # spend with no active seed, missing out-of-band GitHub
+        # usage the seed exists to count.
         try:
-            if budget_s is None:
-                ledger.snapshot()  # opportunistic refresh + seed
-            elif budget_s > 1:
-                # Bound the refresh by the caller's remaining budget
-                # (the watcher's deadline); the fetch's own 15s cap
-                # still applies when the budget is larger.
-                ledger.snapshot(timeout=min(15, budget_s))
-            # else: budget at/below the 1s floor idiom — skip the
-            # refresh for this call. It is opportunistic by design;
-            # gating still enforces from recorded ledger state.
+            cache_present = ledger.has_cached_snapshot()
+            refresh_first = not cache_present or (
+                not ledger.cached_snapshot_fresh()
+                and not ledger.has_live_seed())
         except Exception:
-            pass  # snapshot is failure-tolerant by design
+            # Fact-read failure: the safe direction is the cold
+            # path — refresh (and seed) before the reserve.
+            refresh_first = True
+        if refresh_first:
+            refresh_snapshot()
         charges = classify(argv)
         deadline = time.monotonic() + wait if wait else None
         while True:
@@ -302,6 +525,10 @@ def _gated(argv, actor, timeout=None, capture=True, wait=0.0,
                 _record_gate_verdict("denied")
                 return 75, _denial_line(ledger)
             time.sleep(min(30.0, max(0.0, deadline - time.monotonic())))
+        if not refresh_first:
+            # Reserved: now the opportunistic refresh runs, still on
+            # the shared shrinking budget clock.
+            refresh_snapshot()
         exec_timeout = timeout
         if budget_s is not None:
             # Clamp to what remains of the budget after the snapshot
@@ -341,8 +568,24 @@ def gated_gh(argv, actor, timeout=None, budget_s=None):
 
 # ------------------------------------------------------------------ db
 
+def _tighten_db_files(path):
+    """Owner-only (0600) for the database and SQLite's side files.
+
+    The parent directory is left alone (it may be shared), so the files
+    themselves carry the privacy guarantee.
+    """
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        target = Path(str(path) + suffix)
+        try:
+            if target.exists():
+                os.chmod(target, 0o600)
+        except OSError:
+            pass
+
+
 def open_db(path):
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    if str(path) != ":memory:":
+        _ensure_state_dir(Path(path).parent)
     conn = sqlite3.connect(str(path), isolation_level=None, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout=5000")
@@ -361,6 +604,8 @@ def open_db(path):
                 time.sleep(0.1 + random.uniform(0, 0.1))
                 continue
             raise
+    if str(path) != ":memory:":
+        _tighten_db_files(Path(path))
     return conn
 
 
@@ -438,18 +683,86 @@ class GateBroken(Exception):
     """
 
 
+_MAX_LIMIT_INT = (1 << 62) - 1
+
+
+def _positive_int(x):
+    return (isinstance(x, int) and not isinstance(x, bool)
+            and 0 < x <= _MAX_LIMIT_INT)
+
+
+def _parse_limits_override(raw):
+    """Validate GHG_LIMITS_JSON; return (bucket -> pairs) or raise.
+
+    An override may only *tighten* the built-in caps. `GHG_LIMITS_JSON`
+    is process environment an agent can set, so accepting a wider cap
+    would let it raise its own budget silently. Every built-in window of
+    a named bucket must be present, no new window may be added, and each
+    cap must be at most the built-in cap.
+    """
+    parsed = json.loads(raw)
+    if not isinstance(parsed, dict):
+        raise ValueError("root must be an object, got %s"
+                         % type(parsed).__name__)
+    out = {}
+    for bucket, pairs in parsed.items():
+        if bucket not in DEFAULT_LIMITS:
+            raise ValueError("unknown bucket %r" % (bucket,))
+        if not isinstance(pairs, list) or not pairs:
+            raise ValueError("bucket %r needs a non-empty list of"
+                             " [window_s, cap] pairs" % bucket)
+        defaults = dict(DEFAULT_LIMITS[bucket])
+        checked, seen = [], set()
+        for pair in pairs:
+            if not (isinstance(pair, (list, tuple)) and len(pair) == 2
+                    and _positive_int(pair[0]) and _positive_int(pair[1])):
+                raise ValueError("bucket %r pair %r is not two positive"
+                                 " bounded integers" % (bucket, pair))
+            window_s, cap = pair
+            if window_s not in defaults:
+                raise ValueError("bucket %r window %ss is not a built-in"
+                                 " window" % (bucket, window_s))
+            if window_s in seen:
+                raise ValueError("bucket %r window %ss is duplicated"
+                                 % (bucket, window_s))
+            seen.add(window_s)
+            if cap > defaults[window_s]:
+                raise ValueError("bucket %r window %ss cap %d widens the"
+                                 " built-in cap %d"
+                                 % (bucket, window_s, cap,
+                                    defaults[window_s]))
+            checked.append((window_s, cap))
+        missing = sorted(set(defaults) - seen)
+        if missing:
+            raise ValueError("bucket %r override drops built-in window(s)"
+                             " %s" % (bucket, ", ".join("%ss" % w
+                                                        for w in missing)))
+        out[str(bucket)] = checked
+    return out
+
+
 def load_limits():
-    """Bucket -> [(window_s, cap)], overridable via GHG_LIMITS_JSON."""
+    """Bucket -> [(window_s, cap)], overridable via GHG_LIMITS_JSON.
+
+    The override is merged over a fresh copy of DEFAULT_LIMITS, so a
+    partial override keeps the default caps of unmentioned buckets. An
+    override may only lower caps: widening a cap, adding or dropping a
+    window, an unknown bucket, an empty or malformed list, and non-
+    positive, out-of-range, or boolean numbers are all rejected
+    atomically with a stderr warning and the defaults apply.
+    """
+    override = {}
     raw = os.environ.get("GHG_LIMITS_JSON")
     if raw:
         try:
-            parsed = json.loads(raw)
-            return {str(bucket): [(int(w), int(c)) for w, c in pairs]
-                    for bucket, pairs in parsed.items()}
-        except (ValueError, TypeError):
-            pass  # a broken override must not widen the caps
-    return {bucket: list(pairs)
-            for bucket, pairs in DEFAULT_LIMITS.items()}
+            override = _parse_limits_override(raw)
+        except (ValueError, TypeError, RecursionError) as exc:
+            print("ghg: WARNING ignoring GHG_LIMITS_JSON (%s);"
+                  " using default limits" % exc, file=sys.stderr)
+    limits = {bucket: list(pairs)
+              for bucket, pairs in DEFAULT_LIMITS.items()}
+    limits.update(override)
+    return limits
 
 
 # ------------------------------------------------------------ classify
@@ -457,6 +770,30 @@ def load_limits():
 _MUTATING_SUBCOMMANDS = {"create", "comment", "merge", "edit", "close",
                          "reopen", "review", "label", "upload", "delete"}
 _MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# Exit code for "gateway state unavailable — nothing executed": the
+# convention the shim uses for check/status when ghg.py is broken,
+# cmd_watch uses when the DB cannot open, and _open_ledger returns
+# for check/status/prune. Refused mutations (below) share it: the
+# gateway itself is broken, nothing ran — distinct from 75, which is
+# a budget denial by a healthy gate.
+GATE_BROKEN_EXIT = 70
+# Fail-closed classification (gate-broken path only; see
+# mutating_call). These sets are policy literals like the charging
+# sets above: top-level literals only, never mutated at runtime.
+# The extended exact set names mutating subcommands the charging
+# signal misses; the suffix set catches compound subcommands whose
+# last dash-segment is a mutating verb (project item-create,
+# item-add, field-create, ...). Both bias to mutating: a read-only
+# call wrongly refused costs a retry once the gateway is fixed,
+# while a mutation wrongly passed is an unbudgeted write.
+_GATE_MUTATING_SUBCOMMANDS = {"ready", "pin", "unpin", "lock",
+                              "unlock", "transfer", "rerun", "cancel",
+                              "enable", "disable", "add", "remove",
+                              "set", "unset", "archive", "unarchive",
+                              "fork", "convert", "mark", "move",
+                              "link", "unlink", "duplicate", "restore"}
+_GATE_MUTATING_SUFFIXES = {"create", "add", "edit", "delete",
+                           "remove", "archive", "close", "set"}
 _API_PARAM_FLAGS = {"-f", "--field", "-F", "--raw-field", "--input"}
 # gh api's value-taking flags beyond the inherited _VALUE_FLAGS set.
 # When the api endpoint is identified (classify), their separate
@@ -499,6 +836,30 @@ def _is_mutating(argv):
                     and len(tok) > 2 and not tok.startswith("--"):
                 return True  # combined spelling, e.g. -fname=y
     return False
+
+
+def mutating_call(argv):
+    """Fail-closed classification, used only on the gate-broken path.
+
+    True iff the charging signal `_is_mutating(argv)` fires, or the
+    subcommand — the second positional, derived exactly as
+    `_is_mutating` derives it — is in the extended exact set, or its
+    last dash-segment is in the extended suffix set. No other
+    signals. This predicate never feeds `classify()`: charging is
+    unchanged, and a call can be mutating here (e.g. `project
+    item-create`) without drawing a `content` charge.
+    """
+    if argv and argv[0] == "gh":
+        argv = argv[1:]
+    if _is_mutating(argv):
+        return True
+    positionals = _first_positionals(argv, 2)
+    subcommand = positionals[1] if len(positionals) >= 2 else None
+    if subcommand is None:
+        return False
+    if subcommand in _GATE_MUTATING_SUBCOMMANDS:
+        return True
+    return subcommand.rsplit("-", 1)[-1] in _GATE_MUTATING_SUFFIXES
 
 
 def classify(argv):
@@ -547,16 +908,23 @@ def classify(argv):
 # ------------------------------------------------------------ redaction
 
 _REDACT_FLAGS = {"--body", "--title", "-m", "--message", "--body-file",
-                 "-H", "--header"}
+                 "-H", "--header", "-f", "--field", "-F", "--raw-field",
+                 "--input"}
+# Single-letter flags whose value may be glued on (`-fkey=v`, `-mtext`).
+_REDACT_SHORT_ATTACHED = tuple(f for f in _REDACT_FLAGS
+                               if len(f) == 2 and f[0] == "-")
 
 
 def redact_argv(argv):
     """Join argv for ledger storage, redacting sensitive flag values.
 
-    The values of --body, --title, -m/--message, --body-file and
-    -H/--header are replaced by `<redacted len=N>` in both spellings
-    (`--body text` and `--body=text`). Response bodies/credentials
-    are never stored.
+    The values of --body, --title, -m/--message, --body-file,
+    -H/--header and the `gh api` payload flags -f/--field,
+    -F/--raw-field and --input are replaced by `<redacted len=N>`
+    in every spelling: separate (`--body text`), `=` (`--body=text`)
+    and, for the single-letter flags, attached (`-fkey=v`, `-mtext`).
+    A trailing flag with no value is kept as is. Response
+    bodies/credentials are never stored.
     """
     argv = [str(a) for a in argv]
     out = []
@@ -577,9 +945,8 @@ def redact_argv(argv):
                 out.append("%s=<redacted len=%d>" % (flag, len(value)))
                 i += 1
                 continue
-        if tok.startswith("-m") and not tok.startswith("--") \
-                and len(tok) > 2:
-            out.append("-m<redacted len=%d>" % len(tok[2:]))
+        if len(tok) > 2 and tok[:2] in _REDACT_SHORT_ATTACHED:
+            out.append("%s<redacted len=%d>" % (tok[:2], len(tok[2:])))
             i += 1
             continue
         out.append(tok)
@@ -588,6 +955,123 @@ def redact_argv(argv):
 
 
 # --------------------------------------------------------------- ledger
+
+# ------------------------------------------------------- reserve path
+
+DEFAULT_RESERVE_PATIENCE_S = 12.0
+
+
+def reserve_patience_s():
+    """Seconds `reserve_all` tolerates lock contention before GateBroken.
+
+    Overridable via GHG_RESERVE_PATIENCE_S (float, accepted range
+    (0, 120]); an invalid or out-of-range value falls back to the
+    default with a stderr warning, in the same idiom as the
+    GHG_LIMITS_JSON warning in load_limits().
+    """
+    raw = os.environ.get("GHG_RESERVE_PATIENCE_S")
+    if raw is not None:
+        try:
+            value = float(raw)
+            if not 0 < value <= 120:
+                raise ValueError("value %r is outside (0, 120]" % (raw,))
+            return value
+        except (ValueError, TypeError) as exc:
+            print("ghg: WARNING ignoring GHG_RESERVE_PATIENCE_S (%s);"
+                  " using default reserve patience" % exc,
+                  file=sys.stderr)
+    return DEFAULT_RESERVE_PATIENCE_S
+
+
+def _backoff_sleep(attempt, deadline):
+    """Sleep one backoff step toward `deadline` (monotonic clock).
+
+    Exponential backoff with jitter: base 0.05 s doubling to a 1 s
+    cap, scaled by 0.5-1.5, clamped to the time remaining. Returns
+    False when the deadline has passed — the caller must stop
+    retrying and surface the failure.
+    """
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return False
+    delay = min(0.05 * 2 ** min(attempt, 20), 1.0) \
+        * (0.5 + random.random())
+    time.sleep(min(delay, remaining))
+    return True
+
+
+class _ReserveLock:
+    """Exclusive flock(2) on `<db>.lock` beside the ledger DB.
+
+    Serializes reserve_all's critical section (reap + reserve
+    transaction) across processes: contenders queue on the lock file
+    instead of colliding on SQLite's single-writer lock. The DB path
+    comes from PRAGMA database_list, so ledgers built on a
+    caller-supplied connection lock the same file as ledgers built
+    from a path. No-op when fcntl is unavailable or the DB is
+    :memory:. The lock is an open-file-description lock — the OS
+    releases it when the fd closes, including on kill — so it can
+    never go stale. Acquisition waits inside the caller's patience
+    deadline; expiry raises GateBroken. Held across reap + reserve
+    only, never across finalize or exec.
+    """
+
+    def __init__(self, conn, deadline):
+        self._conn = conn
+        self._deadline = deadline
+        self._fd = None
+
+    def __enter__(self):
+        if fcntl is None:
+            return self
+        db_file = None
+        for row in self._conn.execute("PRAGMA database_list"):
+            if row[1] == "main":
+                db_file = row[2]
+                break
+        if not db_file:
+            return self
+        try:
+            fd = os.open(db_file + ".lock",
+                         os.O_CREAT | os.O_RDWR, 0o600)
+        except OSError as exc:
+            raise GateBroken(str(exc)) from exc
+        try:
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError as exc:
+                    # Poll at the backoff base step (attempt=0: a
+                    # jittered 25-75 ms sleep), NOT with growing
+                    # exponential sleeps. This is a queue, not a
+                    # collision: measured under the stress burst,
+                    # critical sections are ~0.1 s while growers'
+                    # waits hit the 12 s deadline — a waiter asleep
+                    # for 0.5-1.5 s is barged past by every fresh
+                    # arrival whose first attempt is immediate, and
+                    # starves. A steady poll rate keeps every waiter
+                    # in the running for each release.
+                    if not _backoff_sleep(0, self._deadline):
+                        raise GateBroken(
+                            "reserve lock %s.lock stayed locked past"
+                            " the reserve patience deadline"
+                            % db_file) from exc
+        except BaseException:
+            os.close(fd)
+            raise
+        self._fd = fd
+        return self
+
+    def __exit__(self, *exc_info):
+        if self._fd is not None:
+            try:
+                fcntl.flock(self._fd, fcntl.LOCK_UN)
+            finally:
+                os.close(self._fd)
+                self._fd = None
+        return False
+
 
 class Ledger:
     """The slim call ledger over the shared ghg DB (Task 1 helper)."""
@@ -641,6 +1125,36 @@ class Ledger:
         self.conn.execute(
             "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
             (key, str(value)))
+
+    def has_cached_snapshot(self):
+        """True when a cached `rate_limit` snapshot exists.
+
+        Fresh or stale — presence is all the caller (the `_gated`
+        refresh reorder) needs. A plain meta read: no fetch is
+        triggered and nothing is written.
+        """
+        return self.meta_get("rate_limit") is not None
+
+    def cached_snapshot_fresh(self, now=None):
+        """True when the cached snapshot is inside SNAPSHOT_TTL_S.
+
+        A plain meta read, like has_cached_snapshot(): no fetch is
+        triggered and nothing is written. A missing or unparseable
+        fetched-at stamp counts as stale.
+        """
+        fetched_at = self.meta_get("rate_limit_fetched_at")
+        if fetched_at is None:
+            return False
+        now = int(time.time()) if now is None else int(now)
+        try:
+            return now - int(fetched_at) < SNAPSHOT_TTL_S
+        except (ValueError, TypeError):
+            return False
+
+    def has_live_seed(self, now=None):
+        """True while a core seed is active (its reset has not passed)."""
+        now = int(time.time()) if now is None else int(now)
+        return self._active_seed(now) is not None
 
     # -- spend ----------------------------------------------------------
 
@@ -729,72 +1243,115 @@ class Ledger:
         Returns the reserved row ids, or None on denial (exactly one
         `denied` row, cost 0, is written for the denying bucket).
         Raises GateBroken on DB/lock failure — never a denial.
+
+        The whole attempt sequence — the entry reap, BEGIN IMMEDIATE,
+        and the in-transaction body — retries busy errors under one
+        deadline (GHG_RESERVE_PATIENCE_S, default 12 s) with
+        exponential backoff, and runs inside the _ReserveLock flock
+        so cross-process contenders queue instead of colliding on
+        SQLite's single-writer lock. A busy error at or past the
+        deadline raises GateBroken, exactly as the old fixed retry
+        did — only the patience changed.
         """
         now = int(time.time()) if now is None else int(now)
         argv_text = argv if isinstance(argv, str) \
             else redact_argv(list(argv))
         charges = [(str(b), int(c)) for b, c in charges]
-        self.reap_abandoned(now=now)
-        for attempt in range(8):
+        deadline = time.monotonic() + reserve_patience_s()
+        _busy_row = self.conn.execute("PRAGMA busy_timeout").fetchone()
+        original_busy_timeout = int(_busy_row[0]) \
+            if _busy_row is not None else 5000
+        with _ReserveLock(self.conn, deadline):
             try:
-                self.conn.execute("BEGIN IMMEDIATE")
-            except sqlite3.OperationalError as exc:
-                if _is_busy(exc) and attempt < 7:
-                    time.sleep(0.1 + random.uniform(0, 0.1))
-                    continue
-                raise GateBroken(str(exc)) from exc
-            try:
-                added = {}
-                denial = None
-                for bucket, cost in charges:
-                    for window_s, cap in self.limits.get(bucket, []):
-                        used = self.spend(bucket, window_s, now=now) \
-                            + self.in_flight(bucket, window_s, now=now) \
-                            + added.get(bucket, 0)
-                        if used + cost > cap:
-                            denial = (bucket, window_s, cap)
-                            break
-                    if denial is not None:
-                        break
-                    added[bucket] = added.get(bucket, 0) + cost
-                if denial is not None:
-                    bucket, window_s, cap = denial
+                attempt = 0
+                while True:
+                    _remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
                     self.conn.execute(
-                        "INSERT INTO calls"
-                        " (ts, actor, bucket, cost, argv, outcome)"
-                        " VALUES (?, ?, ?, 0, ?, 'denied')",
-                        (now, actor, bucket, argv_text))
-                    self.conn.execute("COMMIT")
-                    self.last_denial = {
-                        "bucket": bucket, "window_s": window_s,
-                        "cap": cap, "reset": now + window_s}
-                    return None
-                ids = []
-                for bucket, cost in charges:
-                    cur = self.conn.execute(
-                        "INSERT INTO calls"
-                        " (ts, actor, bucket, cost, argv, outcome)"
-                        " VALUES (?, ?, ?, ?, ?, 'reserved')",
-                        (now, actor, bucket, cost, argv_text))
-                    ids.append(cur.lastrowid)
-                self.conn.execute("COMMIT")
-                self.last_denial = None
-                return ids
-            except sqlite3.OperationalError as exc:
+                        "PRAGMA busy_timeout = %d"
+                        % min(original_busy_timeout, _remaining_ms))
+                    try:
+                        self.reap_abandoned(now=now)
+                    except GateBroken as exc:
+                        # Only a busy-ish reaper failure joins the retry
+                        # loop; reap_abandoned standalone (watch
+                        # housekeeping) keeps its single-shot contract —
+                        # this catch lives only on the reserve path. A
+                        # non-busy GateBroken propagates immediately.
+                        if _is_busy(exc) \
+                                and _backoff_sleep(attempt, deadline):
+                            attempt += 1
+                            continue
+                        raise
+                    try:
+                        self.conn.execute("BEGIN IMMEDIATE")
+                    except sqlite3.OperationalError as exc:
+                        if _is_busy(exc) \
+                                and _backoff_sleep(attempt, deadline):
+                            attempt += 1
+                            continue
+                        raise GateBroken(str(exc)) from exc
+                    try:
+                        added = {}
+                        denial = None
+                        for bucket, cost in charges:
+                            for window_s, cap in self.limits.get(bucket, []):
+                                used = self.spend(bucket, window_s,
+                                                  now=now) \
+                                    + self.in_flight(bucket, window_s,
+                                                      now=now) \
+                                    + added.get(bucket, 0)
+                                if used + cost > cap:
+                                    denial = (bucket, window_s, cap)
+                                    break
+                            if denial is not None:
+                                break
+                            added[bucket] = added.get(bucket, 0) + cost
+                        if denial is not None:
+                            bucket, window_s, cap = denial
+                            self.conn.execute(
+                                "INSERT INTO calls"
+                                " (ts, actor, bucket, cost, argv, outcome)"
+                                " VALUES (?, ?, ?, 0, ?, 'denied')",
+                                (now, actor, bucket, argv_text))
+                            self.conn.execute("COMMIT")
+                            self.last_denial = {
+                                "bucket": bucket, "window_s": window_s,
+                                "cap": cap, "reset": now + window_s}
+                            return None
+                        ids = []
+                        for bucket, cost in charges:
+                            cur = self.conn.execute(
+                                "INSERT INTO calls"
+                                " (ts, actor, bucket, cost, argv, outcome)"
+                                " VALUES (?, ?, ?, ?, ?, 'reserved')",
+                                (now, actor, bucket, cost, argv_text))
+                            ids.append(cur.lastrowid)
+                        self.conn.execute("COMMIT")
+                        self.last_denial = None
+                        return ids
+                    except sqlite3.OperationalError as exc:
+                        try:
+                            self.conn.execute("ROLLBACK")
+                        except sqlite3.OperationalError:
+                            pass
+                        if _is_busy(exc) \
+                                and _backoff_sleep(attempt, deadline):
+                            attempt += 1
+                            continue
+                        raise GateBroken(str(exc)) from exc
+                    except Exception:
+                        try:
+                            self.conn.execute("ROLLBACK")
+                        except sqlite3.OperationalError:
+                            pass
+                        raise
+
+            finally:
                 try:
-                    self.conn.execute("ROLLBACK")
-                except sqlite3.OperationalError:
+                    self.conn.execute(
+                        "PRAGMA busy_timeout = %d" % original_busy_timeout)
+                except Exception:
                     pass
-                if _is_busy(exc) and attempt < 7:
-                    time.sleep(0.1 + random.uniform(0, 0.1))
-                    continue
-                raise GateBroken(str(exc)) from exc
-            except Exception:
-                try:
-                    self.conn.execute("ROLLBACK")
-                except sqlite3.OperationalError:
-                    pass
-                raise
 
     def finalize(self, row_ids, outcome):
         """Move reserved rows to a terminal outcome."""
@@ -872,10 +1429,20 @@ class Ledger:
     # -- snapshot ---------------------------------------------------------
 
     def _fetch_rate_limit(self, timeout=15):
+        target = real_gh()
+        depth = _recursion_depth()
+        if _is_self_binary(target) or depth >= 4:
+            return None
+        if os.path.dirname(str(target)) == "":
+            return None
+        env = os.environ.copy()
+        env["_GHG_EXEC_DEPTH"] = str(depth + 1)
         try:
             proc = subprocess.run(
-                [real_gh(), "api", "rate_limit"],
-                capture_output=True, text=True, timeout=timeout)
+                [target, "api", "rate_limit"],
+                capture_output=True, text=True,
+                encoding="utf-8", errors="replace",
+                timeout=timeout, env=env)
         except (OSError, subprocess.TimeoutExpired):
             return None
         if proc.returncode != 0:
@@ -1396,10 +1963,10 @@ def _append_drift_history(data, now):
         return
     try:
         directory = state_dir()
-        directory.mkdir(parents=True, exist_ok=True)
-        with open(directory / "drift.jsonl", "a") as fh:
+        _ensure_state_dir(directory)
+        with open(directory / "drift.jsonl", "a", encoding="utf-8") as fh:
             for entry in entries:
-                fh.write(json.dumps(entry) + "\n")
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     except OSError:
         pass
 

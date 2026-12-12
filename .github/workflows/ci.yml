@@ -30,16 +30,28 @@ jobs:
 
   shell-lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Install shellcheck (pinned, checksum-verified)
+        # Pinned release tarball instead of the runner's apt package: the
+        # apt install started failing on the Ubuntu 26.04 image, and a
+        # floating version would let a lint verdict change with the image.
+        run: |
+          curl -fsSL --connect-timeout 15 --max-time 180 --retry 3 --retry-delay 2 --retry-all-errors -o /tmp/shellcheck.tar.xz https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.x86_64.tar.xz
+          echo "6c881ab0698e4e6ea235245f22832860544f17ba386442fe7e9d629f8cbedf87  /tmp/shellcheck.tar.xz" | sha256sum -c -
+          tar -xJ -C /tmp -f /tmp/shellcheck.tar.xz
+          sudo install -m 0755 /tmp/shellcheck-v0.10.0/shellcheck /usr/local/bin/shellcheck
+          shellcheck --version
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
           go install mvdan.cc/sh/v3/cmd/shfmt@v3.10.0
-          shellcheck scripts/*.sh ops/bin/*.sh
-          test -z "$(shfmt -d -i 2 scripts/*.sh ops/bin/*.sh)"
+          # skills/wizard/template.sh is an executable skill asset (the library
+          # every generated wizard copies), so it is linted like scripts/.
+          shellcheck scripts/*.sh ops/bin/*.sh tools/ghg/bin/ghg tools/ghg/install.sh skills/wizard/template.sh
+          test -z "$(shfmt -d -i 2 scripts/*.sh ops/bin/*.sh tools/ghg/bin/ghg tools/ghg/install.sh skills/wizard/template.sh)"
 
   script-tests:
     runs-on: ubuntu-latest
@@ -51,23 +63,145 @@ jobs:
         with:
           go-version: '1.27.4'
       - run: python3 -m unittest discover -s scripts/tests -v
-      - name: Vendor freshness blocks (13 provenance files, no live API)
+      - name: ghg suite (stub gh, no live GitHub; executed-test count asserted)
+        # unittest discovery treats a test file that is deleted or fails to
+        # load as fewer tests, not a failure, and a skip counts as a pass.
+        # The 14 OpenTelemetry tests skip when the optional (pinned, not
+        # installed here) opentelemetry packages are absent, so the floor
+        # is on tests actually EXECUTED (ran - skipped): other tests going
+        # quiet cannot hide behind that allowance. Raise `expected` when
+        # tests are added (190 run, 14 skipped today).
+        run: |
+          expected=176
+          out=$(python3 -m unittest discover -s tools/ghg/tests -v 2>&1) || { printf '%s\n' "$out"; echo "ERROR: ghg suite failed"; exit 1; }
+          printf '%s\n' "$out"
+          ran=$(printf '%s\n' "$out" | sed -n 's/^Ran \([0-9][0-9]*\) tests\{0,1\} in .*/\1/p' | tail -n 1)
+          if [ -z "$ran" ]; then
+            echo "ERROR: could not read the test count from unittest output"
+            exit 1
+          fi
+          skipped=$(printf '%s\n' "$out" | sed -n 's/^OK (.*skipped=\([0-9][0-9]*\).*)$/\1/p' | tail -n 1)
+          executed=$((ran - ${skipped:-0}))
+          if [ "$executed" -lt "$expected" ]; then
+            echo "ERROR: ghg suite executed $executed tests (ran $ran, skipped ${skipped:-0}), expected at least $expected; a test was deleted, failed to load or was skipped"
+            exit 1
+          fi
+      - name: Vendor freshness blocks (16 provenance files, no live API)
         run: python3 scripts/vendor_graph.py --root . --no-live --strict
       - name: Vendor freshness detector self-test
         run: python3 scripts/vendor_freshness.py --self-test
       - run: bash scripts/lane-coord.sh --self-test
+      - name: ghg installer self-test (symlink install, refusal, --force)
+        run: sh tools/ghg/install.sh --self-test
       - run: bash scripts/boot-gate.sh --self-test --offline
       - run: bash scripts/tests/test_watchdog.sh
       - run: bash scripts/tests/test_watchdog_bin_guard.sh
+      - run: bash scripts/tests/test_actionlint.sh
+      - run: bash scripts/tests/test_watchdog_death_classification.sh
+      - run: bash scripts/tests/test_seed_boot_guards.sh
+      - run: bash scripts/tests/test_apply_domain_blocks.sh
       - run: bash scripts/tests/test_vendor_sync.sh
       - run: bash scripts/tests/test_package_vm.sh
       - run: bash scripts/tests/test_package_oci.sh
       - run: bash scripts/tests/test_makefile.sh
       - run: bash scripts/tests/test_verify_signals.sh
       - run: bash ops/tests/test_watchdog_ops.sh
+      - run: bash ops/tests/test_deploy_watchdog.sh
+      - run: bash ops/tests/test_cron_boot_gate.sh
       - run: bash scripts/install-re-runtime.sh --self-test --offline
       - run: bash scripts/tests/test_install_re_runtime.sh
-      - run: bash scripts/tests/test_install_env_scan.sh
+      - name: Installer env-scan suite (executed-check floor)
+        # A deleted assertion (or a whole test block) is a pass unless
+        # the executed count is asserted. The suite prints checks=N on
+        # success; the floor keeps the PR #224 regressions from being
+        # removed silently.
+        run: |
+          set +e
+          out="$(bash scripts/tests/test_install_env_scan.sh)"
+          rc=$?
+          set -e
+          printf '%s\n' "$out"
+          [ "$rc" -eq 0 ] || exit "$rc"
+          checks="$(printf '%s\n' "$out" | sed -n 's/^test_install_env_scan: checks=\([0-9][0-9]*\)$/\1/p' | tail -1)"
+          if [ -z "$checks" ] || [ "$checks" -lt 974 ]; then
+            echo "env-scan suite executed ${checks:-0} checks; floor is 974 (a removed assertion must not be green)" >&2
+            exit 1
+          fi
+
+  # Bounded claim: on macOS and Windows (Git Bash) lane-coord loud-skips instead
+  # of failing mid-run. --self-test exits 0 with the SKIP line (a skipped suite
+  # is a pass) and an operational command exits 1 with it (a caller reading a
+  # claim's exit status must never see unexecuted work as a started lane). The
+  # full self-test still runs on Linux in `script-tests`; this job covers only
+  # the guard on the platforms where the real uname fires it.
+  lane-coord-non-linux:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Preserve LF line endings on checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: lane-coord --self-test skips cleanly (exit 0)
+        run: |
+          rc=0
+          out=$(bash scripts/lane-coord.sh --self-test 2>&1) || rc=$?
+          printf '%s\n' "$out"
+          [ "$rc" -eq 0 ] || { echo "ERROR: --self-test exited $rc, expected 0"; exit 1; }
+          grep -qF "SKIP: lane-coord requires flock/proc (Linux-only)" <<<"$out" || { echo "ERROR: missing SKIP line"; exit 1; }
+      - name: lane-coord operational command refuses (exit 1)
+        run: |
+          rc=0
+          out=$(bash scripts/lane-coord.sh status 2>&1) || rc=$?
+          printf '%s\n' "$out"
+          [ "$rc" -eq 1 ] || { echo "ERROR: status exited $rc, expected 1"; exit 1; }
+          grep -qF "SKIP: lane-coord requires flock/proc (Linux-only)" <<<"$out" || { echo "ERROR: missing SKIP line"; exit 1; }
+
+  # Platform evals: the ghg suite as named eval cases on the OSes the
+  # gateway now claims to support. Each run reports case-level JSON and
+  # fails when `executed` (ran - skipped) drops below a floor, so a
+  # platform cannot go green by skipping the work.
+  #
+  # Both legs are blocking. Windows was advisory (floor 115) until
+  # 24e755e4 produced the first green run -- 122 executed, 40 skipped,
+  # 0 failed -- which is the only evidence that the batch launcher
+  # behaves. Floor 120 leaves two cases of slack for runner-image
+  # drift while still failing if work is deleted or silently skipped.
+  ghg-platform-evals:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            floor: 151
+            python: python3
+          - os: windows-latest
+            floor: 120
+            python: python
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Preserve LF line endings on checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run ghg platform evals
+        run: ${{ matrix.python }} tools/ghg/tests/platform_evals.py --floor ${{ matrix.floor }} --label "${{ matrix.os }}" --report "ghg-evals-${{ matrix.os }}.json"
+      - name: Show eval report
+        if: always()
+        run: cat "ghg-evals-${{ matrix.os }}.json"
 
   go-checks:
     runs-on: ubuntu-latest
@@ -85,13 +219,14 @@ jobs:
 
   security:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install gitleaks (checksum-verified)
         run: |
-          curl -sSL -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz
+          curl -fsSL --connect-timeout 15 --max-time 180 --retry 3 --retry-delay 2 --retry-all-errors -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz
           echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  /tmp/gitleaks.tar.gz" | sha256sum -c -
           tar xz -C /tmp -f /tmp/gitleaks.tar.gz
       - name: Scan working tree for secrets
@@ -106,76 +241,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: |
-          cd reference/esf
-          sha256sum -c ../../.github/vendor-esf.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-esf.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/neurostrata
-          sha256sum -c ../../.github/vendor-neurostrata.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-neurostrata.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/neurostrata-ops
-          sha256sum -c ../../.github/vendor-neurostrata-ops.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-neurostrata-ops.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/harness2
-          sha256sum -c ../../.github/vendor-harness2.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-harness2.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/security-audit-skill
-          sha256sum -c ../../.github/vendor-security-audit-skill.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-security-audit-skill.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/ub-mode
-          sha256sum -c ../../.github/vendor-ub-mode.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-ub-mode.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/grim-prompter
-          sha256sum -c ../../.github/vendor-grim-prompter.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-grim-prompter.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/docs-mcp-server
-          sha256sum -c ../../.github/vendor-docs-mcp-server.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-docs-mcp-server.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/humanizer
-          sha256sum -c ../../.github/vendor-humanizer.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-humanizer.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/craft-anything
-          sha256sum -c ../../.github/vendor-craft-anything.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-craft-anything.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/elephant-goldfish-model
-          sha256sum -c ../../.github/vendor-elephant-goldfish-model.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-elephant-goldfish-model.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/homebrew-install
-          sha256sum -c ../../.github/vendor-homebrew-install.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-homebrew-install.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/harness-profiler
-          sha256sum -c ../../.github/vendor-harness-profiler.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-harness-profiler.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
-      - run: |
-          cd reference/openchamber
-          sha256sum -c ../../.github/vendor-openchamber.sha256
-          comm -23 <(find . -type f | sort) <(cut -d' ' -f3- ../../.github/vendor-openchamber.sha256 | sed 's|^\./|./|' | sort) | grep -q . && { echo "ERROR: unlisted files"; exit 1; } || true
-          find . -type l | while read -r link; do test -e "$link" || { echo "ERROR: broken symlink $link"; exit 1; }; done
+      # One script discovers reference/*, .github/vendor-*.sha256 and
+      # PROVENANCE.md trees, asserts all three sets are equal (a new tree
+      # without a manifest, or a stale manifest, fails by construction), then
+      # verifies each manifest, unlisted files and broken symlinks.
+      - name: Vendor integrity (completeness + per-tree hashes)
+        run: python3 scripts/check_vendor_integrity.py --root .
       - name: Run vendored security-audit validator suites
         run: |
           node --test reference/security-audit-skill/skills/security-audit/validate-findings.test.cjs
@@ -194,7 +265,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
       - name: Run vendored harness-profiler unit suite
@@ -222,7 +293,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
       - name: Run harness-profile handler suite
@@ -288,7 +359,21 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check_skills_phantom_capability.py --root skills
+      # Trigger-eval routing contract: every paperthin skill has a
+      # fixture in tests/trigger-evals/, each fixture's invocation class
+      # matches its SKILL.md frontmatter, and no request collides across
+      # fixtures except as a deliberate better_fit handoff.
+      - run: python3 scripts/check_skills_trigger_evals.py --root skills
       # EGM drift: skill.yaml descriptions verbatim vs frontmatter, the
       # review-loop normalization table vs bundle agent frontmatter,
       # and egm-review call-site standards coverage (panel J8/J10/J16).
       - run: python3 scripts/check_egm_drift.py --root skills
+      # Skills executables: wizard/template.sh is shellchecked in `shell-lint`;
+      # quest_helper.js is the other executable under skills/. A syntax-only
+      # parse (`node --check`) is the bounded claim: it proves the file
+      # parses, not that it behaves. Node 26 matches vendor-tests.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - name: Syntax-check skills JavaScript executables
+        run: node --check skills/excalibur-quest/scripts/quest_helper.js
