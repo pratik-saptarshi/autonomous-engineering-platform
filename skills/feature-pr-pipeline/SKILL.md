@@ -1,6 +1,6 @@
 ---
 name: feature-pr-pipeline
-version: 1.1.2
+version: 1.2.0
 author: pratik-saptarshi
 description: >
   Standardized feature-to-PR workflow — plan, implement with subagent-driven
@@ -42,7 +42,7 @@ Stage 1: Plan       → writing-plans (TDD checks per task)
 Stage 2: Implement  → subagent-driven-development + test-driven-development
 Stage 3: Review     → fresh independent whole-branch reviewer
 Stage 4: Hygiene    → scrubbing-public-tree on the branch
-Stage 5: Integrate  → finishing-a-development-branch (push + open PR)
+Stage 5: Integrate  → finishing-a-development-branch (push + open PR; body scrubbed + humanized)
 Stage 6: Gate       → CI green + every review comment resolved
 Stage 7: Merge      → auto-merge (`gh pr merge --squash --auto`) on repos under the auto-merge rule; otherwise explicit per-PR authorization, else stop and report
 ```
@@ -83,7 +83,13 @@ Stage 7: Merge      → auto-merge (`gh pr merge --squash --auto`) on repos unde
 ### Stage 5 — Integrate
 
 - Follow `finishing-a-development-branch` for the push/PR decision, per the Authorization rule above (ask once, name the branch).
-- **Gate:** branch pushed and PR opened with user authorization. If the user declines, the pipeline ends here: report the local branch state and stop — do not proceed to Stage 6.
+- **PR-body scrub + humanize (before posting, and after every body edit).** The PR body is public prose, held to the same hygiene as the tree — `scrubbing-public-tree` covers files and commits, not the body; this step does. Draft the body, then run this checklist mechanically:
+  - No lane or chat names, no "owner directed"-style provenance, no quotations of the user's directives.
+  - No local filesystem paths (`~/workspace/…`, worktree or machine names) or other machine-specific detail.
+  - No local build, trial, or evaluation narrative a reader of the repo cannot reproduce. Verification sections state only reproducible checks: commands and results in repo terms.
+  - No internal process register — merge authorization state, auto-merge arming, gate bookkeeping. That belongs in the lane record, not the PR.
+  - Then a humanizer pass over the final body text (the `humanizer` skill where installed). Any later body edit — including regenerating a policy-delta token — re-runs the scrub and the pass before the edit is saved.
+- **Gate:** branch pushed and PR opened with user authorization; the posted body passed the scrub checklist and the humanizer pass. If the user declines, the pipeline ends here: report the local branch state and stop — do not proceed to Stage 6.
 
 ### Stage 6 — Gate
 
