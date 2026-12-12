@@ -1,0 +1,23 @@
+{
+  "name": "skills-over-mcp",
+  "version": "1.0.0",
+  "description": "Sample demonstrating Skills Over MCP",
+  "type": "module",
+  "scripts": {
+    "server": "tsx src/server.ts",
+    "server:stdio": "tsx src/server.ts --stdio",
+    "client": "tsx src/client.ts",
+    "web": "tsx src/web.ts",
+    "build": "tsc",
+    "test": "npm run build && tsx --test tests/*.test.ts",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.1",
+    "typescript": "^5.9.3"
+  }
+}
