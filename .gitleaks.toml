@@ -25,7 +25,7 @@
 # them; neither is a credential.
 #
 # The vendored OpenChamber tree (pin 1c088021, v2.8.1) trips the same
-# heuristics in 14 files, documented in
+# heuristics in 13 files, documented in
 # reference/openchamber/PROVENANCE.md: nine test suites carry synthetic
 # fixtures (seeded gatekeeper tokens in curl headers, sequential hex
 # keys such as "0123456789abcdef", literal upload secrets); the
@@ -33,15 +33,21 @@
 # "tok-unsaved-1" in a test asserting it never reaches the logs; the
 # iOS Podfile.lock entry is a CocoaPods spec checksum; cli-network.ts
 # holds the UI-password character set (an alphabet string, not a key);
-# google-services.json is upstream's shipped Firebase client config
-# (a public app identifier by design); and linear/auth.ts:81 is
+# and linear/auth.ts:81 is
 # upstream's Linear OAuth client ID — a public identifier the
 # linear-client-secret rule mislabels (the secret itself is read from
 # the environment in that file). None is a usable credential. (At the
 # previous pin the one production file carrying credential values,
 # quota/providers/google/oauth.ts, was excluded from the snapshot
 # under owner direction; upstream removed that file before v2.8.1, so
-# no exclusion applies at this pin — see PROVENANCE.md.)
+# that exclusion no longer applies at this pin — see PROVENANCE.md.)
+#
+# A 14th OpenChamber path, packages/mobile/android/app/google-services.json
+# (upstream's shipped Firebase client config — a public app identifier by
+# design, not a usable credential), was allowlisted here until 2026-12-12,
+# when an owner-directed exclusion removed the file from the snapshot
+# following GitHub secret-scanning alert #1, so it no longer carries an
+# entry below. See reference/openchamber/PROVENANCE.md.
 [extend]
 useDefault = true
 [allowlist]
@@ -63,5 +69,4 @@ paths = ['''reference/esf/internal/factory/redact_test.go''', '''reference/esf/i
 '''reference/openchamber/packages/web/server/lib/linear/auth.ts''',
 '''reference/openchamber/packages/web/bin/lib/cli-network.ts''',
 '''reference/openchamber/packages/mobile/ios/App/Podfile.lock''',
-'''reference/openchamber/packages/mobile/android/app/google-services.json''',
 '''reference/openchamber/packages/web/server/lib/openchamber-control/secret-run.test.js''']
