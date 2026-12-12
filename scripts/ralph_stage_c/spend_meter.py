@@ -67,8 +67,11 @@ UNMETERED_FAIL_CLOSED = "UNMETERED_FAIL_CLOSED"
 
 # The ledger's attribution query, scoped to one cycle when the table carries
 # a cycle column. Execute through a read-only connection.
+_AGENT_MESSAGE_TOKEN_USAGE_SQL_NO_CYCLE = (
+    "SELECT agent_id, input_tokens, output_tokens FROM agent_message_token_usage"
+)
 AGENT_MESSAGE_TOKEN_USAGE_SQL = (
-    "SELECT agent_id, input_tokens, output_tokens "
+    "SELECT agent_id, input_tokens, output_tokens, cycle_id "
     "FROM agent_message_token_usage"
 )
 
@@ -132,9 +135,10 @@ def _coerce_row(raw: Any) -> UsageRow:
 class SqliteUsageSource:
     """Read-only source over the Muse DB's agent_message_token_usage table."""
 
-    def __init__(self, database: str | Path, sql: str = AGENT_MESSAGE_TOKEN_USAGE_SQL):
+    def __init__(self, database: str | Path, sql: str | None = None):
         self.database = str(database)
-        self.sql = sql
+        self._uses_default_sql = sql is None
+        self.sql = AGENT_MESSAGE_TOKEN_USAGE_SQL if sql is None else sql
 
     def rows(self) -> list[UsageRow]:
         path = Path(self.database)
@@ -147,7 +151,17 @@ class SqliteUsageSource:
             raise UsageSourceError(f"cannot open usage database: {exc}") from exc
         try:
             try:
-                cursor = connection.execute(self.sql)
+                query = self.sql
+                if self._uses_default_sql:
+                    columns = connection.execute(
+                        "PRAGMA table_info(agent_message_token_usage)"
+                    ).fetchall()
+                    has_cycle_id = any(
+                        col[1].lower() == "cycle_id" for col in columns
+                    )
+                    if columns and not has_cycle_id:
+                        query = _AGENT_MESSAGE_TOKEN_USAGE_SQL_NO_CYCLE
+                cursor = connection.execute(query)
                 raw_rows = cursor.fetchall()
             except sqlite3.Error as exc:
                 raise UsageSourceError(f"usage query failed: {exc}") from exc

@@ -366,9 +366,79 @@ class SqliteSourceTests(unittest.TestCase):
             [("agent-a", 10, 5), ("agent-b", 20, 7)],
         )
 
+    def test_default_sqlite_query_preserves_cycle_id(self):
+        rows = [row("agent-a", 10, 0, "c1"), row("agent-b", 200, 0, "c2")]
+        with TmpSqlite(rows) as path:
+            loaded = load_usage_rows(path)
+
+        self.assertEqual(sorted(r.cycle_id for r in loaded), ["c1", "c2"])
+
+    def test_sqlite_default_source_scopes_to_metered_cycle(self):
+        rows = [row("agent-a", 10, 0, "c1"), row("agent-b", 200, 0, "c2")]
+        with TmpSqlite(rows) as path:
+            record = build_cycle_record("c1", 100, path)
+
+            self.assertEqual(record.decision, ALLOW)
+            self.assertEqual(record.total_tokens, 10)
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(SCRIPT),
+                    str(path),
+                    "--halt-threshold-tokens",
+                    "100",
+                    "--cycle-id",
+                    "c1",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["decision"], ALLOW)
+        self.assertEqual(payload["total_tokens"], 10)
+
+    def test_sqlite_default_source_fails_closed_when_cycle_missing_from_tagged_db(self):
+        with TmpSqlite([row("agent-a", 10, 0, "c2")]) as path:
+            record = build_cycle_record("c1", 1000, path)
+
+        self.assertEqual(record.decision, UNMETERED_FAIL_CLOSED)
+        self.assertIsNone(record.total_tokens)
+        self.assertEqual(record.agents, [])
+
+    def test_sqlite_default_source_falls_back_when_table_lacks_cycle_id_column(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "legacy.db"
+            connection = sqlite3.connect(path)
+            try:
+                connection.execute(
+                    "CREATE TABLE agent_message_token_usage ("
+                    "agent_id TEXT, input_tokens INTEGER, output_tokens INTEGER)"
+                )
+                connection.execute(
+                    "INSERT INTO agent_message_token_usage VALUES (?, ?, ?)",
+                    ("agent-a", 1, 2),
+                )
+                connection.commit()
+            finally:
+                connection.close()
+
+            loaded = load_usage_rows(path)
+            self.assertEqual(len(loaded), 1)
+            self.assertIsNone(loaded[0].cycle_id)
+
+            record = build_cycle_record("c1", 1000, path)
+            self.assertEqual(record.decision, ALLOW)
+            self.assertEqual(record.total_tokens, 3)
+            self.assertEqual(record.agents[0]["agent_id"], "agent-a")
+
     def test_sql_contract_names_the_ledger_table(self):
         self.assertIn("agent_message_token_usage", AGENT_MESSAGE_TOKEN_USAGE_SQL)
-        for column in ("agent_id", "input_tokens", "output_tokens"):
+        for column in ("agent_id", "input_tokens", "output_tokens", "cycle_id"):
             self.assertIn(column, AGENT_MESSAGE_TOKEN_USAGE_SQL)
 
     def test_sqlite_source_is_read_only(self):
