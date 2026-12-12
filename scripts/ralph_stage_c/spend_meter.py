@@ -327,10 +327,10 @@ class CycleMeter:
         return type(source).__name__
 
     def meter(self) -> Decision:
-        """Meter the source once and return the decision.
+        """Meter the current source snapshot and return the decision.
 
-        Re-metering accumulates (the source is re-read), which is how a live
-        cycle is sampled; the halt is sticky across calls.
+        Re-metering re-reads the current usage snapshot and replaces cycle
+        totals and per-agent attribution while keeping halt sticky.
         """
         try:
             rows = load_usage_rows(self.usage_source)
@@ -361,12 +361,16 @@ class CycleMeter:
             )
         counted = cycle_rows if cycle_rows else rows
 
+        agents: dict[str, AgentSpend] = {}
+        total = 0
         for row in counted:
-            spend = self._agents.setdefault(row.agent_id, AgentSpend(row.agent_id))
+            spend = agents.setdefault(row.agent_id, AgentSpend(row.agent_id))
             spend.input_tokens += row.input_tokens
             spend.output_tokens += row.output_tokens
             spend.messages += 1
-            self._total += row.total_tokens
+            total += row.total_tokens
+        self._agents = agents
+        self._total = total
 
         if self._halted:
             return Decision(

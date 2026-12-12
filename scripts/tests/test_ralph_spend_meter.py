@@ -197,6 +197,77 @@ class MultiAgentTests(unittest.TestCase):
         self.assertEqual(record.total_tokens, 100)
 
 
+class RemeteringTests(unittest.TestCase):
+    def test_remetering_the_same_snapshot_does_not_double_count(self):
+        meter = CycleMeter(250, [row("agent-a", 100, 0)])
+
+        for _ in range(3):
+            decision = meter.meter()
+            self.assertEqual(decision.decision, ALLOW)
+            self.assertEqual(decision.total_tokens, 100)
+            self.assertEqual(meter.total_tokens, 100)
+            self.assertEqual(meter.agents["agent-a"].messages, 1)
+
+        self.assertEqual(meter.record().total_tokens, 100)
+
+    def test_remetering_reflects_appended_rows_without_recounting(self):
+        rows = [row("agent-a", 100, 0)]
+        meter = CycleMeter(250, rows)
+
+        first = meter.meter()
+        self.assertEqual(first.total_tokens, 100)
+
+        rows.append(row("agent-b", 50, 0))
+        second = meter.meter()
+        self.assertEqual(second.total_tokens, 150)
+        self.assertEqual(meter.agents["agent-a"].messages, 1)
+        self.assertEqual(meter.agents["agent-b"].messages, 1)
+        self.assertEqual(meter.agents["agent-a"].total_tokens, 100)
+        self.assertEqual(meter.agents["agent-b"].total_tokens, 50)
+
+        third = meter.meter()
+        self.assertEqual(third.total_tokens, 150)
+        self.assertEqual(meter.agents["agent-a"].messages, 1)
+        self.assertEqual(meter.agents["agent-b"].messages, 1)
+
+    def test_remetering_sqlite_and_json_snapshots_does_not_double_count(self):
+        rows = [row("agent-a", 30, 30)]
+
+        with TmpSqlite(rows) as sqlite_path, TmpJson(rows) as json_path:
+            for source in (sqlite_path, json_path):
+                with self.subTest(source=source.suffix):
+                    meter = CycleMeter(100, source)
+
+                    first = meter.meter()
+                    second = meter.meter()
+
+                    self.assertEqual(first.decision, ALLOW)
+                    self.assertEqual(second.decision, ALLOW)
+                    self.assertEqual(first.total_tokens, 60)
+                    self.assertEqual(second.total_tokens, 60)
+                    self.assertEqual(meter.total_tokens, 60)
+                    self.assertEqual(meter.agents["agent-a"].messages, 1)
+
+    def test_halt_stays_sticky_without_inflating_or_clearing_on_shrink(self):
+        rows = [row("agent-a", 100, 200)]
+        meter = CycleMeter(300, rows)
+
+        first = meter.meter()
+        self.assertEqual(first.decision, HALT_THRESHOLD_REACHED)
+        self.assertEqual(first.total_tokens, 300)
+
+        second = meter.meter()
+        self.assertEqual(second.decision, HALT_THRESHOLD_REACHED)
+        self.assertEqual(second.total_tokens, 300)
+        self.assertEqual(second.total_tokens, 300, "must not inflate to 600")
+        self.assertEqual(meter.agents["agent-a"].messages, 1)
+
+        rows.clear()
+        third = meter.meter()
+        self.assertEqual(third.decision, HALT_THRESHOLD_REACHED)
+        self.assertTrue(meter.halted)
+
+
 class FailClosedTests(unittest.TestCase):
     def assert_unmetered(self, record):
         self.assertEqual(record.decision, UNMETERED_FAIL_CLOSED)
