@@ -326,6 +326,31 @@ class FailClosedTests(unittest.TestCase):
 
         self.assert_unmetered(build_cycle_record("c1", 1000, ExplodingSource()))
 
+    def test_unmetered_decision_survives_source_recovery(self):
+        # A failed read poisons the cycle: a later successful read must not
+        # downgrade the fail-closed decision to a measured threshold halt.
+        class FlakySource:
+            def __init__(self):
+                self.calls = 0
+
+            def rows(self):
+                self.calls += 1
+                if self.calls == 1:
+                    raise UsageSourceError("connection reset")
+                return [UsageRow("agent-a", 10, 5)]
+
+        meter = CycleMeter(1000, FlakySource(), cycle_id="c1")
+        first = meter.meter()
+        self.assertEqual(first.decision, UNMETERED_FAIL_CLOSED)
+        self.assertIsNone(first.total_tokens)
+        second = meter.meter()
+        self.assertEqual(second.decision, UNMETERED_FAIL_CLOSED)
+        self.assertIsNone(second.total_tokens)
+        self.assertTrue(second.reason.startswith("unmetered"))
+        record = meter.record()
+        self.assertEqual(record.decision, UNMETERED_FAIL_CLOSED)
+        self.assertIsNone(record.total_tokens)
+
     def test_source_object_returning_non_iterable_fails_closed(self):
         class BadSource:
             def rows(self):
@@ -352,7 +377,11 @@ class FailClosedTests(unittest.TestCase):
         meter = CycleMeter(1000, None)
         self.assertEqual(meter.meter().decision, UNMETERED_FAIL_CLOSED)
         meter.usage_source = [row("agent-a", 1, 1)]
-        self.assertEqual(meter.meter().decision, HALT_THRESHOLD_REACHED)
+        # A recovered source must not downgrade the fail-closed decision to a
+        # measured halt: meter() and record() must agree on the same verdict.
+        recovered = meter.meter()
+        self.assertEqual(recovered.decision, UNMETERED_FAIL_CLOSED)
+        self.assertIsNone(recovered.total_tokens)
         self.assertEqual(meter.record().decision, UNMETERED_FAIL_CLOSED)
 
 

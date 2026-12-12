@@ -362,6 +362,17 @@ class CycleMeter:
                 reason=self._reason,
             )
 
+        if self._unmetered:
+            # A failed read poisons the cycle: keep the fail-closed decision
+            # even if the source later recovers, instead of reporting a
+            # measured threshold halt from an incomplete history.
+            return Decision(
+                decision=UNMETERED_FAIL_CLOSED,
+                total_tokens=None,
+                halt_threshold_tokens=self.halt_threshold_tokens,
+                reason=self._reason or "unmetered: source previously failed",
+            )
+
         cycle_rows = [row for row in rows if row.cycle_id == self.cycle_id]
         if not cycle_rows and any(row.cycle_id is not None for row in rows):
             self._unmetered = True
