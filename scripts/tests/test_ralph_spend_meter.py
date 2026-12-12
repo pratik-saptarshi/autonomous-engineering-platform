@@ -326,6 +326,22 @@ class FailClosedTests(unittest.TestCase):
 
         self.assert_unmetered(build_cycle_record("c1", 1000, ExplodingSource()))
 
+    def test_source_object_raising_oserror_fails_closed(self):
+        # An adapter's ordinary I/O error is an unmeterable source, not a crash.
+        class FlakyIO:
+            def rows(self):
+                raise OSError("connection reset")
+
+        self.assert_unmetered(build_cycle_record("c1", 1000, FlakyIO()))
+
+    def test_source_object_failing_mid_iteration_fails_closed(self):
+        class HalfBroken:
+            def rows(self):
+                yield UsageRow("agent-a", 1, 1)
+                raise OSError("stream closed")
+
+        self.assert_unmetered(build_cycle_record("c1", 1000, HalfBroken()))
+
     def test_unmetered_decision_survives_source_recovery(self):
         # A failed read poisons the cycle: a later successful read must not
         # downgrade the fail-closed decision to a measured threshold halt.

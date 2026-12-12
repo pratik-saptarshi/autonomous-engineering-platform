@@ -215,13 +215,22 @@ def load_usage_rows(usage_source: Any) -> list[UsageRow]:
     if isinstance(usage_source, (list, tuple)):
         raw_rows = usage_source
     elif callable(getattr(usage_source, "rows", None)):
-        raw_rows = usage_source.rows()
+        try:
+            raw_rows = usage_source.rows()
+        except UsageSourceError:
+            raise
+        except Exception as exc:  # an adapter failure is unmeterable, not a crash
+            raise UsageSourceError(f"usage source failed: {exc}") from exc
     else:
         raise UsageSourceError(f"unsupported usage source {type(usage_source).__name__}")
     try:
         return [_coerce_row(row) for row in raw_rows]
+    except UsageSourceError:
+        raise
     except TypeError as exc:
         raise UsageSourceError(f"usage rows are not iterable: {exc}") from exc
+    except Exception as exc:  # a failure mid-iteration is unmeterable too
+        raise UsageSourceError(f"usage source failed while reading rows: {exc}") from exc
 
 
 @dataclass
