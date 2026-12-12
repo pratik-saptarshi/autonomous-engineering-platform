@@ -470,6 +470,64 @@ class SqliteSourceTests(unittest.TestCase):
         self.assertEqual([r.agent_id for r in loaded], ["agent-b"])
 
 
+class PreconstructedUsageRowValidationTests(unittest.TestCase):
+    def assert_unmetered(self, record):
+        self.assertEqual(record.decision, UNMETERED_FAIL_CLOSED)
+        self.assertIsNone(record.total_tokens)
+        self.assertIsNone(record.input_tokens)
+        self.assertIsNone(record.output_tokens)
+        self.assertEqual(record.agents, [])
+
+    def test_preconstructed_usage_rows_with_negative_tokens_fail_closed(self):
+        rows = [UsageRow("agent-a", 200, 0), UsageRow("agent-a", -150, 0)]
+
+        direct = build_cycle_record("c1", 100, rows)
+        self.assertEqual(direct.decision, UNMETERED_FAIL_CLOSED)
+        self.assertIsNone(direct.total_tokens)
+
+        class Adapter:
+            def rows(self):
+                return rows
+
+        adapted = build_cycle_record("c1", 100, Adapter())
+        self.assertEqual(adapted.decision, UNMETERED_FAIL_CLOSED)
+        self.assertIsNone(adapted.total_tokens)
+
+    def test_malformed_preconstructed_usage_rows_fail_closed(self):
+        malformed_rows = [
+            ("negative_input_tokens", UsageRow("agent-a", -1, 0)),
+            ("negative_output_tokens", UsageRow("agent-a", 0, -1)),
+            ("bool_input_tokens", UsageRow("agent-a", True, 0)),
+            ("bool_output_tokens", UsageRow("agent-a", 0, True)),
+            ("bool_tokens", UsageRow("agent-a", True, 0)),
+            ("string_tokens", UsageRow("agent-a", "2", 0)),
+            ("string_output_tokens", UsageRow("agent-a", 0, "2")),
+            ("float_tokens", UsageRow("agent-a", 1.5, 0)),
+            ("float_output_tokens", UsageRow("agent-a", 0, 1.5)),
+            ("empty_agent_id", UsageRow("", 1, 1)),
+            ("whitespace_agent_id", UsageRow("  ", 1, 1)),
+            ("non_string_agent_id_none", UsageRow(None, 1, 1)),
+            ("non_string_agent_id_int", UsageRow(123, 1, 1)),
+            ("empty_cycle_id", UsageRow("agent-a", 1, 1, "")),
+            ("whitespace_cycle_id", UsageRow("agent-a", 1, 1, "  ")),
+            ("non_string_cycle_id", UsageRow("agent-a", 1, 1, 123)),
+        ]
+
+        for name, malformed in malformed_rows:
+            with self.subTest(name=name):
+                with self.assertRaises(UsageSourceError):
+                    load_usage_rows([malformed])
+
+                record = build_cycle_record("c1", 100, [malformed])
+                self.assert_unmetered(record)
+
+                class Adapter:
+                    def rows(self):
+                        return [malformed]
+
+                self.assert_unmetered(build_cycle_record("c1", 100, Adapter()))
+
+
 class SourceContractTests(unittest.TestCase):
     def test_injectable_source_object(self):
         class FixedSource:

@@ -107,8 +107,11 @@ def _require_non_negative_int(value: Any, name: str) -> int:
 
 def _coerce_row(raw: Any) -> UsageRow:
     if isinstance(raw, UsageRow):
-        return raw
-    if isinstance(raw, Mapping):
+        agent_id = raw.agent_id
+        input_tokens = raw.input_tokens
+        output_tokens = raw.output_tokens
+        cycle_id = raw.cycle_id
+    elif isinstance(raw, Mapping):
         agent_id = raw.get("agent_id")
         input_tokens = raw.get("input_tokens")
         output_tokens = raw.get("output_tokens")
