@@ -24,7 +24,7 @@ dropped into the runtime; the wiring below is a plan, not a performed change.
 ## What landed
 
 | File | Purpose |
-|---|---|
+| --- | --- |
 | `scripts/ralph_stage_c/__init__.py` | Package marker and scope statement |
 | `scripts/ralph_stage_c/spend_meter.py` | C2: per-cycle token accounting, halt threshold, fail-closed decisions, cycle record + markdown summary |
 | `scripts/ralph_stage_c/triage_attestation.py` | C3: triage disposition vocabulary incl. `attests-existing` keyed on `(failure_class, source_task, event_date)` |
@@ -44,7 +44,7 @@ undecided. Admitting them would mint a second occurrence, breaking the law
 **Vocabulary** (`DISPOSITIONS`):
 
 | Disposition | Meaning | Mints an occurrence? |
-|---|---|---|
+| --- | --- | --- |
 | `admit` | New event: no occurrence shares its same-event key | Yes, exactly one |
 | `duplicate-by-span` | The span ID is already enumerated | No |
 | `attests-existing` | Different span, same `(failure_class, source_task, event_date)` as an enumerated occurrence | No -- linked to the existing occurrence ID |
@@ -95,7 +95,7 @@ count; if none match, the cycle is unmetered (never treated as zero).
 **Decisions**
 
 | Decision | Condition |
-|---|---|
+| --- | --- |
 | `ALLOW` | Metered total strictly below `halt_threshold_tokens` |
 | `HALT_THRESHOLD_REACHED` | Metered total `>=` the threshold (the boundary halts); sticky for the cycle |
 | `UNMETERED_FAIL_CLOSED` | Source missing, unreadable, corrupt, error-reporting or unusable |
@@ -158,7 +158,7 @@ review because `~/workspace/ralph` is not versioned by this repository.
 ## Open owner decisions
 
 | # | Decision | State |
-|---|---|---|
+| --- | --- | --- |
 | C1 | Owner-key attestation mechanism + key custody | Open (G-B owner decision 3). Until it lands H is absent and I' is discounted -- the modules implement that posture. |
 | Stage C cap | Numeric per-cycle halt threshold | Open (G-B owner decision 5, "Stage C per-cycle caps"). The meter requires the number; nothing here picks it. |
 | rw-prog decision 8 | Regrade acceptance as the headline count | Recorded as still open in the G-B ruling. |
