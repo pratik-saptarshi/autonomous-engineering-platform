@@ -216,34 +216,18 @@ def find_opencode() -> str:
 OPENCODE = None  # set in main
 
 
-def api(method: str, path: str, body: dict | None = None, timeout: int = 120) -> dict:
-    cmd = [OPENCODE, "api", method, path]
-    if body is not None:
-        cmd += ["-d", json.dumps(body)]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-    out = (r.stdout or "").strip()
-    if r.returncode != 0:
-        raise RuntimeError(f"opencode api {method} {path} rc={r.returncode}: "
-                           f"{(r.stderr or out)[:500]}")
-    if not out:
-        return {}
-    try:
-        return json.loads(out)
-    except json.JSONDecodeError:
-        raise RuntimeError(f"opencode api {method} {path}: non-JSON output: {out[:300]}")
-
-
-def health_wake(attempts: int = 3) -> list:
-    """GET /api/session doubles as the wake route (documented, TOOLS.md)."""
-    last = None
-    for i in range(attempts):
-        try:
-            res = api("GET", "/api/session", timeout=90)
-            return res.get("data", [])
-        except Exception as e:  # service may need a moment to come up
-            last = e
-            time.sleep(5 * (i + 1))
-    raise RuntimeError(f"health/wake failed after {attempts} attempts: {last}")
+# The service-access core (api / wake / final_assistant_text) lives in
+# opencode_client — Stage 1 of the 2026-12-12 architecture evaluation
+# (option D): one typed client for every caller, instead of per-script
+# copies. The client resolves the opencode binary with the same rule
+# find_opencode() uses above, and its ApiError is a RuntimeError with
+# the same message shape the local copies raised, so behavior here is
+# unchanged. find_opencode() still runs in main() as the startup check.
+try:
+    from opencode_client import api, final_assistant_text, wake
+except ImportError:  # kit dir not on sys.path — resolve script-relative
+    sys.path.insert(0, str(BRIDGE_DIR))
+    from opencode_client import api, final_assistant_text, wake
 
 
 def git_snapshot(workdir: Path) -> dict:
@@ -262,18 +246,6 @@ def git_snapshot(workdir: Path) -> dict:
                 "git_status_error": True}
     return {"git": True, "head": head,
             "dirty_files": 0 if not status else len(status.splitlines())}
-
-
-def final_assistant_text(messages: list) -> str:
-    """Messages arrive newest-first; find the newest assistant text."""
-    for m in messages:
-        if m.get("type") == "assistant":
-            parts = [c.get("text", "") for c in m.get("content", [])
-                     if c.get("type") == "text"]
-            text = "\n".join(p for p in parts if p).strip()
-            if text:
-                return text
-    return ""
 
 
 FALLBACK_MARKER = ("<!-- HARVESTED-NOT-AUTHORED: the session ended without writing "
@@ -476,7 +448,7 @@ def main() -> int:
 
     # 1. health / wake
     try:
-        health_wake()
+        wake()
     except Exception as e:
         return finish(2, status="health_failed", error=str(e))
 
