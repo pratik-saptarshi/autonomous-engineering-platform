@@ -14,3 +14,18 @@
 # .gitleaks.toml); this entry covers the historical commit so the scheduled
 # full-history scan (.github/workflows/secret-scan.yml) stays green.
 bfbb7f2ddd7c97fc12720ed270ff89c8de328af4:reference/neurostrata/PROVENANCE.md:generic-api-key:97
+#
+# 2026-12-12 (PR #287 remediation): upstream Firebase client config, public
+# app identifier. reference/openchamber/packages/mobile/android/app/
+# google-services.json line 18 in commit a54a2c84 (the 2026-11-20
+# OpenChamber 2.7.3 vendoring, PR #181) carries upstream's shipped Firebase
+# current_key, which the gcp-api-key rule matches. The file was
+# path-allowlisted in .gitleaks.toml until 2026-12-12, when an
+# owner-directed exclusion removed it from the snapshot following GitHub
+# secret-scanning alert #1 (resolved as a false positive: identifier-grade
+# client config, public by design, not a usable credential). Retiring the
+# path allowlist exposed this retained historical instance to the scheduled
+# full-history scan (.github/workflows/secret-scan.yml); this entry covers
+# exactly that instance so the scan stays green without muting future
+# findings in the file. See reference/openchamber/PROVENANCE.md.
+a54a2c845a3d3d460eacb2c1201dc795b0b56882:reference/openchamber/packages/mobile/android/app/google-services.json:gcp-api-key:18
