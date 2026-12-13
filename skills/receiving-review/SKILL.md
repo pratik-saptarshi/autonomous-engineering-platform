@@ -1,3 +1,9 @@
+---
+name: receiving-review
+description: "Use when receiving feedback or review comments on your work, before implementing any of the suggestions."
+disable-model-invocation: true
+---
+
 # Receiving Review
 
 ## Evaluate before you implement

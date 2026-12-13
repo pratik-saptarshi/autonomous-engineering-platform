@@ -1,3 +1,9 @@
+---
+name: product-refinement-loop
+description: "Turn approved decisions into implementable SMART work items through a 7-stage loop (product breakdown → analyst critique → judge → optional overseer panel → rework → targeted re-review → beads)."
+disable-model-invocation: true
+---
+
 # Product Refinement Loop
 
 A reusable multi-stage workflow for turning approved decisions or rough requirements into implementable, SMART-scoped work items with beads issues. Use when the user asks to "refine," "break down," or "plan" a body of work with product rigor.

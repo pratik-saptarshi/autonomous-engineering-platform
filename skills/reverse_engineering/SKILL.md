@@ -1,3 +1,9 @@
+---
+name: reverse_engineering
+description: "Explain how a feature in a shipped binary, app, or package works using evidence-based analysis; use when the answer depends on the artifact rather than source you can read."
+disable-model-invocation: true
+---
+
 # Reverse Engineering
 
 Adapted from REA (Reverse Engineer Anything). Use this when a claim depends on a shipped binary or package, on decompilation, or on runtime evidence rather than source you can read. For ordinary analysis of a source repository you can read, use the code_explorer or research skill instead and skip this one.

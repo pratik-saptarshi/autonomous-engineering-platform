@@ -1,3 +1,9 @@
+---
+name: self_test_gym
+description: "Test one of your behavioral rules with deterministic checks in an isolated trial, diagnose failures, and adopt only rules that pass."
+disable-model-invocation: true
+---
+
 # Self-Testing Gym
 
 Adapted from the Self-Reinforced Testing Framework idea: treat a behavioral rule like code, run it against deterministic tests in isolation, and adopt only rules that verifiably pass. The native NeuroPlasticity runner needs Podman containers and a Rust toolchain, neither of which is available here, so this skill implements the same loop with trial subagents and `muse.exec` checks.
