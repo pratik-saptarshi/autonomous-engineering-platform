@@ -131,6 +131,9 @@
     <tr><td>6</td><td>Banned models — silent free routes are upstream exhaustion</td><td>2026-12-13</td></tr>
     <tr><td>7</td><td>Post-merge verification — survivors filed, validator-gated</td><td>2026-12-08</td></tr>
     <tr><td>8</td><td>Gateway discipline — ghg gates every GitHub call</td><td>standing</td></tr>
+    <tr><td>9</td><td>The deep loop — the Standing PR Review Loop</td><td>2026-12-06</td></tr>
+    <tr><td>10</td><td>System map — every PR-review system on the board</td><td>2026-12-13</td></tr>
+    <tr><td>11</td><td>Cross-system dedupe — one census, one panel, one report</td><td>2026-12-13</td></tr>
   </tbody>
 </table>
 
@@ -286,12 +289,162 @@ and report the exact stage reached — never retry around the gate, never set
 <code>GHG_BYPASS=1</code> (operator-only). ghg is an accounting control, not an authorization
 control: passing the gate never sanctions a push, merge, or deletion on its own.</p>
 
+<h2>9. The deep loop — the Standing PR Review Loop</h2>
+<p><strong>Owner-ruled 2026-12-06, live since.</strong> Sections 1–8 describe the upstream
+lane's panel program. The fleet runs a second, larger review system alongside it: the Standing
+PR Review Loop (the deep loop), which covers <strong>212 repositories</strong> — the owner's
+repos, upstream NeuroStrata, and admin repos — tracked in a shared spreadsheet. It reports to
+the NeuroStrata Upstream maintenance chat, or to a repo's owning chat when scope expands
+there. The two systems are companions, not substitutes, and section 11 exists so they are
+never conflated.</p>
+<ul>
+  <li><strong>Stage 1 — census (clock-driven).</strong> An hourly run (at :17) censuses open
+  PRs across the fleet, validates new review material first-hand, and keeps the tracker
+  current. Its stability gate (G-1) is seven consecutive clean runs.</li>
+  <li><strong>Stage 2 — the deep tier (commission-driven, not clock-driven).</strong> Deep
+  reviews, adversarial panels, and judge verdicts run per commission: a triggered panel when
+  a PR draws findings, a weekly full pass, and dedicated judgement runs over the post-merge
+  backlog — PRs merged before they were judged, 48 deep at the time of writing. The next one,
+  run 6, is a pure post-merge judgement run awaiting commission. Parked PRs resurface after
+  7 days.</li>
+  <li><strong>Routing.</strong> Deep-loop seats execute on Muse with native subagents:
+  fresh, blind, independent seats. An OpenCode-bridge routing for review work was made
+  standing on 2026-12-09 and <strong>reversed by the owner the same evening</strong>; the
+  bridge is not used for deep-loop review seats. That reversal does not touch the panel
+  program of sections 1–8, whose bridge seats stand under their own later directions
+  (2026-12-12) for the upstream lane only. Two systems, two routings, each under its own
+  ruling.</li>
+  <li><strong>Stage 4 — publication.</strong> Findings publication is autonomous once two
+  gates pass: independent validation (pins, tallies, cited code; validate-on-main for
+  since-merged PRs) and the outgoing-text gate. Everything consequential stays owner-gated:
+  merges, PR closes and reopens, and auto-merge arming or disarming are never part of the
+  loop's autonomy.</li>
+</ul>
+<p><strong>Where the two systems meet.</strong> The panel-trigger panels upstream NeuroStrata
+PRs at arrival and on substantial change; the deep loop censuses everything, deep-reviews on
+commission, and judges what merged unjudged. Findings from either side enter the same
+disposition discipline: nothing is a finding until verified first-hand, and publication
+follows the gates above.</p>
+
+<h2>10. System map — every PR-review system on the board</h2>
+<p>Every system that censuses, panels, or reports on pull requests, in one table. An agent
+starting review work anywhere in the fleet should be able to tell from this map alone which
+system already owns the PR in front of it.</p>
+<table>
+  <thead><tr><th>System</th><th>Scope</th><th>Cadence</th><th>Seats / routing</th><th>Outputs</th><th>Owner chat</th><th>State / ledger</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Standing PR Review Loop (deep loop)</td>
+      <td>212 repos: the owner's repos, upstream NeuroStrata, admin repos</td>
+      <td>Stage 1 hourly at :17; deep tier on commission; weekly full pass</td>
+      <td>Deep-tier seats on Muse native subagents — fresh, blind, independent (bridge routing reversed 2026-12-09)</td>
+      <td>Census + tracker updates; deep-review verdicts; Stage 4 findings publications after validation + outgoing-text gate</td>
+      <td>NeuroStrata Upstream maintenance (or the repo's owning chat)</td>
+      <td>Shared spreadsheet tracker</td>
+    </tr>
+    <tr>
+      <td>Upstream panel-trigger</td>
+      <td>Cognilogical/NeuroStrata PRs only (non-draft, non-Dependabot)</td>
+      <td>Every 15 minutes; 2-hour run budget</td>
+      <td>Router lane; panel seats via the typed OpenCode client on the bridge (one Go-route seat permitted)</td>
+      <td>Verdicts posted upstream (REQUEST_CHANGES review or comment); merged-PR survivors filed as issues</td>
+      <td>NeuroStrata-upstream-maintenance lane</td>
+      <td><code>~/workspace/upstream-panel-trigger/ledger.json</code> — one panel per head</td>
+    </tr>
+    <tr>
+      <td>Upstream queue watch</td>
+      <td>Cognilogical/NeuroStrata PRs</td>
+      <td>Daily</td>
+      <td>Census only, no panel seats</td>
+      <td>Census/backstop reports; reports merges; surfaces Dependabot and draft arrivals the panel-trigger stays silent on</td>
+      <td>NeuroStrata-upstream-maintenance lane</td>
+      <td>Lane-local watch state</td>
+    </tr>
+    <tr>
+      <td>PR review follow-up sweeps (×4)</td>
+      <td>Each sweep covers its owning chat's repos — eng (AEP, all open PRs; esf, owner-authored), neurostrata, dap, rocinante</td>
+      <td>Every 15 minutes; a head is ripe at 15 minutes old</td>
+      <td>VRC intake by the sweep itself — verification and drafted plans only; remediation on the owner's per-case ruling</td>
+      <td>Intake reports to the owning chat; report-only — no posts, pushes, resolutions, or merges</td>
+      <td>The repo's owning chat (eng: Engineering Platform &amp; Skills)</td>
+      <td>Per-sweep ledgers under the follow-up practice's goal state; AEP items share the comment watch's watermark</td>
+    </tr>
+    <tr>
+      <td>AEP PR comment watch</td>
+      <td>autonomous-engineering-platform, all open PRs</td>
+      <td>Every 2 hours</td>
+      <td>VRC intake — verification only, stops at the drafted plan</td>
+      <td>Reports new actionable review material to the Engineering chat; report-only</td>
+      <td>Engineering Platform &amp; Skills</td>
+      <td><code>~/workspace/aep-pr-watch/state.json</code> — watermark shared with the follow-up sweep</td>
+    </tr>
+    <tr>
+      <td>Auto-merge tripwire sweep</td>
+      <td>AEP, the NeuroStrata fork, document-accessibility-pipeline</td>
+      <td>Hourly</td>
+      <td>No seats; auto-merge state check only</td>
+      <td>Pings the main chat only when auto-merge is armed over unresolved threads or a failing check; never disarms or changes anything itself</td>
+      <td>Main chat</td>
+      <td><code>~/workspace/cron-state/tripwire-sweep-state.json</code> — deduped per PR + head + condition</td>
+    </tr>
+    <tr>
+      <td>dap PR watch</td>
+      <td>document-accessibility-pipeline, open PRs</td>
+      <td>Every 4 hours</td>
+      <td>No seats; census only</td>
+      <td>Pages the owner only when something needs attention: new unresolved threads, CI failures, or auto-merge armed over open threads</td>
+      <td>dap Development</td>
+      <td>The watch's cron state</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>11. Cross-system dedupe — one census, one panel, one report</h2>
+<p>The systems in section 10 overlap in scope by design — a census is cheap insurance, a
+second panel is not. These rules keep the overlap from becoming duplicated work. They bind
+every agent, cloud or local, that runs any part of the board's PR review.</p>
+<ul>
+  <li><strong>One census owner per repo scope.</strong> Each scope has exactly one census
+  owner, per the map: the deep loop's Stage 1 for the 212-repo fleet picture; the queue watch
+  for upstream NeuroStrata's daily backstop; the comment watch for AEP; the dap watch for dap.
+  A system that needs census data outside its own scope reads the owner's output instead of
+  running a parallel census.</li>
+  <li><strong>One panel per head, across systems.</strong> Before any panel fires — panel,
+  deep review, or judge run, in any system — the firing system checks the other systems'
+  ledgers and trackers for an existing claim on that head: the panel-trigger's
+  <code>paneled_heads</code>, the deep loop's tracker, the follow-up practice's processed
+  maps. A head already claimed is recorded as claimed and stood down from; the claiming
+  system's verdict is the one that stands. Disagreements about which system should take a
+  head escalate to the owner — they are never settled by firing first.</li>
+  <li><strong>Shared state over parallel state.</strong> A new or changed system joins an
+  existing watermark or ledger rather than starting a parallel one. The worked example is
+  already live: the PR review follow-up sweep and the AEP PR comment watch share one
+  watermark (<code>~/workspace/aep-pr-watch/state.json</code>), so an item either system has
+  processed is processed for both, and neither re-intakes the other's findings.</li>
+  <li><strong>Report routing.</strong> Findings report to the repo's owning chat, per the
+  map — not to whichever chat the discovering agent happens to sit in. If two systems surface
+  the same item, the first report stands and the second adds only new evidence; a duplicate
+  report with no new evidence is not sent.</li>
+  <li><strong>Shared disposition discipline.</strong> Nothing is a finding until verified
+  first-hand, in every system, under the Verified Remediation Cycle: verification, owner
+  ruling, remediation, independent panel, supreme judge, gated push. A verdict from any one
+  system enters that cycle as a claim to verify, not as a conclusion the next system inherits
+  unexamined.</li>
+  <li><strong>This document coordinates only.</strong> It changes no system's configuration,
+  cadence, routing, or rulings. Each system keeps running under its own owner's directions;
+  where this document and a system's own record disagree, the system's record governs and
+  the disagreement is reported for correction here.</li>
+</ul>
+
 <footer>
   <p>Sources: the review-comment-validation, roundtable_review, and opencode skills; the
   upstream lane's panel ledger and reports; the filings log (batches 1–5 + #613); the
   OpenCode–OpenChamber lane's banned-model investigation (2026-12-13). Companion changes in
   this PR: the banned-models bullet synced into <code>skills/opencode/SKILL.md</code>, and the
   panel trigger's scheduler record at <code>ops/crons/upstream-panel-trigger-cron-record.md</code>.</p>
+  <p>Coordination completion (2026-12-13): sections 9–11 were added on the owner's direction
+  to make this document the board-wide coordination reference — the deep loop folded in, the
+  full system map, and the cross-system dedupe protocol.</p>
 </footer>
 
 </div>
