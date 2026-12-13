@@ -145,6 +145,22 @@ class TestWaitForCompletion(unittest.TestCase):
         self.assertEqual(res["status"], "completed")
         self.assertEqual(res["text"], "via idle")
 
+    def test_idle_before_final_outcome_uses_refetched_outcome(self):
+        # The idle marker can appear before the session record exposes
+        # its final outcome; the re-fetch after polling must decide, so
+        # a final "failed" outcome is not reported as completed.
+        now_ms = int(time.time() * 1000)
+        messages = [{"type": "idle", "time": {"created": now_ms}},
+                    assistant_msg([text_part("partial reply")])]
+        infos = [{}, {"outcome": "failed", "time": {"idle": 1}}]
+        with mock.patch.object(client, "session_info",
+                               side_effect=infos), \
+             mock.patch.object(client, "get_messages",
+                               return_value=messages):
+            res = client.wait_for_completion("ses_x", poll_s=0)
+        self.assertEqual(res["status"], "failed")
+        self.assertEqual(res["outcome"], "failed")
+
     def test_idle_without_text_is_distinct_state(self):
         res = self.run_wait(
             {"outcome": "succeeded", "time": {"idle": 1}},

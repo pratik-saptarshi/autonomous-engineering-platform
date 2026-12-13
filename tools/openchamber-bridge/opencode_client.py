@@ -225,6 +225,18 @@ def wait_for_completion(session_id: str, timeout_s: int = 600, poll_s: int = 5,
             outcome = info["outcome"]
             completed = True
             break
+    if completed:
+        # Re-fetch the final outcome before classifying: the poll loop
+        # can observe the idle marker before the session record exposes
+        # its outcome, and a session whose final record says failed or
+        # interrupted must not be classified as completed (the guard
+        # dispatch.py already applies after its own polling).
+        try:
+            final_outcome = session_info(session_id).get("outcome")
+        except Exception:
+            final_outcome = None
+        if final_outcome:
+            outcome = final_outcome
     text = final_assistant_text(messages)
     result = {"status": "timeout", "outcome": outcome, "error": None,
               "error_kind": None, "text": text, "session_id": session_id}
