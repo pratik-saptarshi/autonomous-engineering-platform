@@ -1,0 +1,67 @@
+---
+name: opencode-bridge-routing
+description: Use when a task needs an independent model seat, a second opinion, or bulk drafting/research offloaded from the main agent to the local OpenCode–OpenChamber setup, or when the OpenCode service or the OpenChamber bridge appears down, unreachable, or quota-blocked
+---
+
+# OpenCode Bridge Routing
+
+## Overview
+
+The seat is the local OpenCode background service. OpenChamber is its control room, not the inference path. All scripted work goes through the service API — `opencode run` hangs in this VM (blocked on I/O, ~0 CPU) and is never the route.
+
+## Topology
+
+| Piece | Where | Check |
+| --- | --- | --- |
+| OpenCode service | `http://127.0.0.1:49374`; state in `~/.local/state/opencode/service.json` (pid, url, password) | `opencode api GET /api/model` |
+| OpenChamber | `http://127.0.0.1:3411`; install `~/workspace/repo-evals/openchamber-live/` | `GET /health` → `openCodeRunning`, `isOpenCodeReady` |
+| Config | `~/.config/opencode/opencode.json` (providers `opencode-go`, `openference`, `openrouter-free`, `numes`) | back up before any edit |
+
+OpenChamber binds 127.0.0.1 only. Its UI password sits in `.ui-password` (chmod 600) in the install dir — read it at call time, never copy it into a file, skill, or chat. A signed-in OpenChamber session is full machine access.
+
+## Bring-Up Ladder
+
+Run the steps in order; stop at the first one that restores a verified catalog.
+
+1. **Probe.** Read the pid from `service.json` and call `opencode api GET /api/model`. A populated catalog means the seat is up — proceed to routing.
+2. **Wake.** The service does not survive VM restarts. Any `opencode api` call wakes it (use the read-only `opencode api GET /api/session`). Wait ~30–45 s before judging the catalog: custom providers cold-load late, and an early empty catalog is a lag, not a failure.
+3. **Verify.** Fetch `GET /api/model` again and count models per `providerID`. Expected shape: `opencode-go`, `opencode`, plus each configured custom provider with exactly its configured models. A custom provider showing the vendor's full catalog means the config used a built-in provider id — stop and fix the id (see Common Mistakes).
+4. **OpenChamber (only when the user wants the control room or session visibility).** `GET http://127.0.0.1:3411/health`. If down, relaunch with `cd ~/workspace/repo-evals/openchamber-live && ./run.sh`, then re-check `/health` for `openCodeRunning: true` and `isOpenCodeReady: true`. Pure inference seats skip this step — the service API is sufficient.
+
+## Routing
+
+| Task | Route | Rule |
+| --- | --- | --- |
+| Independent architecture / technical research seat (different family) | OpenCode Go free models | Verify the current free set live first — the Go free catalog churns; never trust a remembered list |
+| Bulk drafting, summarization, first-pass work | `openrouter-free` free set, or `numes` `:free` set | Zero-priced ids only, read live from the provider's catalog |
+| Openference free models | `openference` provider | Only when the account balance gate is cleared (free models 402 below a $1 balance) — check before promising the seat |
+| Free route quota-blocked (429 / FreeUsageLimitError) | One fallback attempt on `opencode-go` / `deepseek-v4.1-flash` | Label it in every report as the Go subscription route with the free route quota-blocked. Never present it as a free activation |
+
+Hard rules: never register or call a paid OpenRouter model (free-only is the user's standing rule for that setup); never use the provider id `openrouter` in config; never send sensitive or confidential code to free routes — they run on third-party providers.
+
+## Execution Recipe
+
+```text
+POST /api/session            {"model": {"id": "<model>", "providerID": "<provider>"}}
+POST /api/session/<id>/prompt  {"text": "<prompt>"}
+GET  /api/session/<id>/message   (poll until the assistant message completes)
+```
+
+Set the model at session creation. A `model` field in the prompt body is silently ignored and the session falls back to its default model. Assistant messages carry `"type": "assistant"` with a `content` array — match on that, not `"role"`. Report the finish reason and cost from the completed message as the activation evidence.
+
+## Failure Honesty
+
+- A seat that fails to activate is a **NO-SHOW with its reason** (service down, empty catalog, quota, billing gate). Absence is never a pass, and a fallback activation is never relabelled as the route that failed.
+- If bring-up fails after the ladder, report which step failed and what was observed. Do not retry around a quota or billing gate, and do not top up or purchase anything to clear one — that is the user's call.
+
+## Common Mistakes
+
+- Using `opencode run` for scripted work — it hangs in this VM; the service API is the only route.
+- Checking custom providers with the `opencode models` CLI — it lists only built-in providers. Use the service's `GET /api/model` and `GET /api/provider`.
+- Concluding a provider failed to load during the cold-load window — wait and re-fetch.
+- Killing the OpenCode service pid to stop OpenChamber — OpenChamber stops via its own CLI (`cli.js stop -p 3411`); the service stays up.
+- Treating a missing `service.json` as corruption — it simply means the service is down; wake it.
+
+## Provenance
+
+Facts verified live 2026-11-15 through 2026-12-12 in the AI subscriptions lane: service wake behaviour, the 2.4.2+ session API shape, provider-id catalog merging, OpenChamber external-attach health, and the quota-fallback labelling rule (adopted 2026-12-12 in the upstream panel lane). The AEP bridge runbook (`docs/2026-11-20-openchamber-bridge-runbook.html`, §10) carries the operator setup record.
