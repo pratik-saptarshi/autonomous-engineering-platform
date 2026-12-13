@@ -227,7 +227,17 @@ seed by design. The live ledger is runtime data under the bridge home
 (<code>OPENCHAMBER_BRIDGE_HOME</code>) and is not mirrored here.</li>
 <li><strong>Kit currency:</strong> <code>dispatch.py</code>, <code>brief-footer.txt</code>, and
 <code>env.sh</code> in this repo were verified byte-identical to the live executing copies on
-2026-11-23.</li>
+2026-11-23. <strong>2026-12-12:</strong> the kit's service-API core was extracted into a shared
+typed client, <code>opencode_client.py</code> (session create with the model in the create body,
+<code>{"data": ...}</code> unwrapping, <code>type</code>/<code>content</code> text extraction,
+cold-load catalog waits, quota classification; an idle outcome with no assistant text returns a
+distinct <code>completed_no_text</code> state, never success). <code>dispatch.py</code> and
+<code>quota_probe.py</code> now run on it, and the panel trigger's seat code migrated onto it the
+same day. The client carries a one-shot CLI (<code>opencode_client.py seat --model
+&lt;provider&gt;/&lt;model&gt; --prompt ...</code>) and is covered by
+<code>test_opencode_client.py</code> (17 recorded-shape tests). The <code>opencode</code> skill
+names the client as the preferred scripted route, with raw <code>opencode api</code> calls as the
+documented fallback.</li>
 </ul>
 
 <h2>10. Openference provider — operator setup (2026-11-29)</h2>
