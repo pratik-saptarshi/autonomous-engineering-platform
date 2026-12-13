@@ -1,3 +1,9 @@
+---
+name: ralph_loop
+description: "Work through a file backlog autonomously, one verified task per iteration, with role handoffs and reflection learnings."
+disable-model-invocation: true
+---
+
 # Ralph Loop
 
 Adapted from the Ralph agent ecosystem: a backlog-gated autonomous loop. Each trigger (a cron tick or a manual "run the loop" request) processes at most one task from a markdown backlog, verifies it with evidence, updates the backlog, and stops. The loop never runs open-ended.

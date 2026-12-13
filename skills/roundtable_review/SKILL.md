@@ -1,3 +1,9 @@
+---
+name: roundtable_review
+description: "Run a multi-agent adversarial review panel over code, plans, or docs with debate, claim verification, and a judge's verdict, when several independent perspectives are needed."
+disable-model-invocation: true
+---
+
 # Roundtable Review
 
 Run a multi-agent adversarial review panel over code, plans, or docs when you need several independent perspectives before a decision, not one opinion. For a single quick review, use the requesting-review skill instead.
