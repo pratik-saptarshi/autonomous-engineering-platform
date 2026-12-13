@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Scheduled Stage 1 reconcile entrypoint (22 * * * * America/Chicago)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from pr_review_loop.github_client import GitHubClient
+from pr_review_loop.stage1 import run_reconcile_job
+
+DEFAULT_STATE_DIR = Path(__file__).resolve().parent / "state"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run Stage 1 scheduled reconcile.")
+    parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE_DIR)
+    parser.add_argument("--slot-id", default=None)
+    parser.add_argument("--hour-slot", default=None)
+    args = parser.parse_args(argv)
+
+    client = GitHubClient(actor="pr-review-loop-reconcile")
+    res = run_reconcile_job(
+        client,
+        args.state_dir,
+        slot_id=args.slot_id,
+        hour_slot=args.hour_slot,
+    )
+    print(json.dumps(res, indent=2))
+    if res.get("skipped"):
+        return 0
+    return 0 if res.get("ok") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
