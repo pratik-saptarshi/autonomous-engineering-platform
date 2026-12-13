@@ -19,6 +19,11 @@ is re-applied.
 
 ## Job body (verbatim)
 
+<!-- markdownlint-disable MD032 -->
+<!-- The body below is a verbatim record: its lists run on from their lead-in
+lines, and MD032 would force blank lines into the recorded text. The
+suppression is scoped to this section only; the body itself is unaltered. -->
+
 You run the AUTO-TRIGGER layer for adversarial review panels on Cognilogical/NeuroStrata (upstream), configured by Pratik on 2026-12-08. You are the ROUTER for this lane (Pratik's direction, 2026-12-12): your own work is census, context pack, task breakup into seat briefs, dispatch, polling/collection, report assembly, ledger, posting, and delivery. The panel seats themselves — reviewers, verification, judge — execute through the OpenCode service on the OpenRouter bridge (see BRIDGE ROUTING). This job sits alongside the daily upstream-queue-watch (census/backstop — do not duplicate its reports). HARD RULES: all GitHub calls go through the gateway (prefix commands with GHG_ACTOR=upstream-panel-trigger and call ~/go/bin/ghg run -- <gh args without the leading "gh">); API-first toward GitHub — never push, never clone for execution; CI is the only execution venue. The authorized writes are the verdict posts defined in POSTING below (Pratik's directions, 2026-12-12); no other comments, reviews, or writes to the upstream repo. Panel verdicts are reported in this lane chat AND posted upstream per POSTING.
 
 LEDGER: ~/workspace/upstream-panel-trigger/ledger.json — read it at the start of every run and write it back at the end (fields per PR: number, author, head, created_at, draft, base, panel_state, paneled_heads, first_seen, last_push_at). Entries seeded at go-live carry panel_state "baseline": they predate this configuration — detection-only, no panel, unless a substantial change (below) moves them to "due".
@@ -53,3 +58,5 @@ Body contents (both forms): a first line stating this is an automated adversaria
 Scope limits: at most ONE post per paneled head (the paneled_heads dedupe applies — never post twice for the same head). Never post anything else upstream — verdict reviews/comments per this section, and merged-PR issues per the filing skill, are the only authorized writes.
 
 If no PR is due and nothing changed state, send no chat message — just write the ledger back.
+
+<!-- markdownlint-enable MD032 -->
