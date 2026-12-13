@@ -65,6 +65,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | nba | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
 | neurogenesis_teams | pratik-saptarshi/NeuroGenesis | — | |
 | neurostrata_memory | Distilled locally from NeuroStrata docs | MIT | Custom wiring: retrieval before / inscription after loop iterations |
+| opencode | Authored locally | MIT | Drive the OpenCode service API correctly the first time: session/model contract, response shapes, typed client, quota fallback, failure diagnosis |
 | outgoing-text-gate | Authored locally | MIT | Publication gate for issue and PR text: humanizer, factcheck, and conciseness under an independent validator |
 | overnight-parallel-lanes | Authored locally | MIT | Unattended parallel-run setup: isolated worktree per lane, parallel workers, independent reviewers, explicit stop conditions |
 | plan_review_integrator | pratik-saptarshi/opencode-rountable-review | MIT | |
