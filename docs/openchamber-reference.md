@@ -21,7 +21,7 @@ Nothing executes from the vendored tree — it is a study reference, like the ot
 
 ## Caveats
 
-- This is by a wide margin the largest vendored snapshot (~125 MB, 10,411 regular files): a full TypeScript/Bun monorepo with desktop, VS Code, and mobile packages. The bulk is source assets — Electron icon catalogs, documentation images, and the ghostty terminal's font and wasm — preserved byte-exact like every other tree.
+- This is by a wide margin the largest vendored snapshot (~125 MB, 10,410 regular files): a full TypeScript/Bun monorepo with desktop, VS Code, and mobile packages. The bulk is source assets — Electron icon catalogs, documentation images, and the ghostty terminal's font and wasm — preserved byte-exact like every other tree.
 - The tree carries 24 symlinks under `.claude/skills/` pointing at `../../.agents/skills/` inside the tree. They are preserved as symlinks and resolve in-tree; per the `reference/esf` precedent they are not listed in the sha256 manifest, which covers regular files only.
 - A signed-in OpenChamber session is effectively full machine access (upstream's own threat model in its `SECURITY.md`): any deployment belongs on localhost, a tailnet, or its E2EE relay — never port-forwarded. The trial here binds 127.0.0.1 only.
 - Upstream releases every few days and tests against a specific OpenCode pairing (2.3.2; floor 2.2.4). This environment's OpenCode has attached with no warnings at v2.3.0 (with OpenChamber 2.7.3), at v2.4.2 (with OpenChamber 2.7.3 and 2.8.1), and at v2.4.5 (with OpenChamber 2.9.0), but the pairing gap is the first thing to re-check at any re-vendor.

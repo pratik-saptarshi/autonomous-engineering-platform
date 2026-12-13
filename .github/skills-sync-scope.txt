@@ -91,6 +91,8 @@ neurogenesis
 neurogenesis_teams
 neurostrata_memory
 open-code-review-delegate
+opencode
+opencode-bridge-routing
 opencode-runner
 outgoing-text-gate
 overnight-parallel-lanes
