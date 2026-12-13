@@ -11,6 +11,7 @@ is re-applied.
 | --- | --- |
 | Job | `upstream-panel-trigger` |
 | Cadence | Every 15 minutes |
+| Run budget | 7200 seconds (2 hours) per run — raised from 3600s on 2026-12-13 by Pratik, after three runs hit the 1-hour cap mid-panel with seats still outstanding |
 | Owner lane | NeuroStrata-upstream-maintenance |
 | Goal | `upstream-neurostrata-pr-remediation` |
 | Delivers to | The NeuroStrata-upstream-maintenance lane chat |
