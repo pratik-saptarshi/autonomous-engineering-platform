@@ -1,0 +1,139 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Borrow Plan — Anthropic Patterns into AEP — 2026-12-13</title>
+<style>
+:root{--bg:#0f1420;--card:#171e2e;--card2:#1d263b;--text:#e8ecf4;--muted:#a7b0c2;--accent:#7db4ff;--good:#5fd08a;--warn:#ffc857;--bad:#ff7d7d;--line:#2b3650}
+@media(prefers-color-scheme:light){:root{--bg:#f4f6fa;--card:#fff;--card2:#eef2f8;--text:#172033;--muted:#5a657a;--line:#d6dde9}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 60px}h1{font-size:2rem;line-height:1.15;margin:.2em 0}h2{margin-top:2em;border-bottom:2px solid var(--accent);padding-bottom:.3em}h3{margin-top:1.2em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:16px 0}.takeaway{border-left:5px solid var(--accent)}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.92rem}th,td{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}th{background:var(--card2)}
+.badge{display:inline-block;padding:1px 9px;border-radius:999px;font-weight:700;font-size:.8rem}.p0{background:#3d2222;color:var(--bad)}.p1{background:#2c3418;color:var(--warn)}.p2{background:#243447;color:var(--accent)}
+@media(prefers-color-scheme:light){.p0,.p1,.p2{color:inherit}}
+small,.muted{color:var(--muted)}code{background:var(--card2);padding:1px 5px;border-radius:5px}ul{margin:.4em 0 .8em}li{margin:.25em 0}
+.callout{background:var(--card2);border-radius:10px;padding:14px 16px;margin:14px 0}
+</style></head><body><main>
+<p class="muted">Plan — draft for Pratik's approval · 13 December 2026 · Source evaluation: <code>~/workspace/Git-SCM/research/anthropic-repos-eval-2026-12-13/report.html</code> · Destination for every item: <strong>AEP</strong> (<code>pratik-saptarshi/autonomous-engineering-platform</code>, target branch <code>develop</code>)</p>
+<h1>Borrow plan: Anthropic patterns into AEP</h1>
+<p class="muted">12 borrow items from 7 repos · 6 phases · every item lands via feature-pr-pipeline as a PR to AEP <code>develop</code> · this plan ships in the first PR under <code>docs/plans/</code> per the 2026-11-07 rule</p>
+
+<section class="card takeaway"><h2 style="border:0;margin-top:0">Executive takeaway</h2>
+<p>The evaluation found no new capability worth importing — only five mechanisms and a handful of micro-patterns worth borrowing, all as patterns, never as stacks. This plan sequences them into AEP in dependency order. Phase 0 is the precondition for everything else: the precedence and supersession clause that makes existing rules win arguments against imported ones, with the standing CAPS/paragraphing style conflict resolved in the same edit. Phase 1 takes the two cheapest, highest-leverage items (brief clauses that license a “not found” answer and force quote-first evidence; the cron rule that a bookmark advances only after confirmed delivery). Phases 2–3 build the two audit/eval instruments (an AGENTS.md audit rubric adapted from claude-md-management, and a pilot of skill-creator's paired benchmark on four core skills — deliberately not fleet-wide, per the Ralph × Warp token-cap lesson). Phase 4 ports the concrete content (document-skill gotchas, the four code-checked fix gates, the public-tree preflight gaps). Phase 5 packages the templates (lane/cron launch sheet with an external binary-rubric grader, plugin-manifest naming discipline, connector category placeholders). Every phase is a separate PR, separately tappable; no phase auto-starts the next. The hard exclusions from the conflict audit (second memory store, Managed Agents runtime, plugin runtimes, ungated access) are listed as non-goals and are not negotiable inside this plan.</p></section>
+
+<h2>Ground rules (apply to every phase)</h2>
+<ul>
+<li><strong>Vehicle:</strong> feature-pr-pipeline end to end — plan, subagent-driven implementation with fresh implementer + reviewer per task, whole-branch review, scrubbing-public-tree hygiene, PR to <code>develop</code>, CI green + review-comment loop on the exact head, merge only on Pratik's per-PR tap.</li>
+<li><strong>Live-first, sync-second:</strong> per decision D4, a change to a live skill under <code>~/workspace/custom-skills/</code> takes effect in this environment immediately and is a draft until it lands in AEP via the sync PR. Each phase names both the live edit and the AEP destination.</li>
+<li><strong>Fork discipline:</strong> anything adapted from an Anthropic repo is vendored as a recorded fork — <code>FORK.md</code> + <code>fork_of:</code>/<code>fork_version:</code> frontmatter, origin version untouched, no directory renames (2026-11-04 scheme).</li>
+<li><strong>Conflict guard:</strong> each item names the conflict-audit rows (C1–C12 in the evaluation) it must not trip. An item that trips a “hard” row stops and comes back to Pratik.</li>
+<li><strong>Scope discipline:</strong> a phase's GO authorizes that phase only. Estimates are rough (S ≈ one session, M ≈ a day of lane work, L ≈ multi-day).</li>
+</ul>
+
+<h2>Phase 0 — Precedence &amp; supersession (precondition)</h2>
+<div class="card">
+<h3>P0 · Rules that argue back <span class="badge p0">DO FIRST</span></h3>
+<ul>
+<li><strong>Content:</strong> add a precedence ladder + supersession rule to the governing AGENTS.md text: (1) Pratik's explicit instruction in the current task → (2) dated standing rule in AGENTS.md / MEMORY.md → (3) the owning skill → (4) imported reference material; a conflict between levels is surfaced, never silently resolved by the model. Supersession rule: any note that changes a prior rule must name the rule it replaces, with a date, and the old text is struck or moved to history in the same edit.</li>
+<li><strong>Same edit:</strong> resolve the standing style conflict (C10) — decide CAPS and paragraphing once, in the one style file, with the supersession line written explicitly.</li>
+<li><strong>AEP destination:</strong> the AGENTS.md conventions section of AEP (the canonical version of record for the rule stack), plus the live <code>~/AGENTS.md</code> edit.</li>
+<li><strong>Guards:</strong> C10. <strong>Effort:</strong> S. <strong>Gate:</strong> Pratik approves the exact wording before the PR opens — this is a rule about rules, so the text itself is his call.</li>
+</ul></div>
+
+<h2>Phase 1 — Cheap clauses, immediate leverage</h2>
+<div class="card">
+<h3>P1a · Brief clauses: licensed non-answer + quote-first <span class="badge p1">S</span></h3>
+<ul>
+<li><strong>Content:</strong> two standard clauses added to the delegation/brief templates: (1) “give an out” — the worker may return NOT FOUND / insufficient evidence rather than a plausible completion; (2) quote-first — extract the verbatim quote supporting each claim before stating it; no quote → retract. Plus the Ch.9 ordering audit (immediate task + output format last) applied to the same templates.</li>
+<li><strong>AEP destination:</strong> amendment to the <code>delegation</code> skill + brief templates in AEP's skill tree; live edit to <code>~/workspace/custom-skills/delegation/</code>.</li>
+<li><strong>Guards:</strong> C9 (do not import the tutorial's XML-separation or prefill advice with it). <strong>Verification:</strong> two sample briefs run with/without the clauses; fabricated-identifier check on outputs.</li>
+</ul>
+<h3>P1b · Cron rule: confirm delivery, then advance the bookmark <span class="badge p1">S</span></h3>
+<ul>
+<li><strong>Content:</strong> codify the Daily Brief pattern as the standing cron-writing rule: per-source bookmarks with an overlap window (not “last 24h”), a repeat ledger, an unreadable source reported as unreadable (never as an empty result), and bookmarks/ledger advance only after delivery of confirmed items is verified.</li>
+<li><strong>AEP destination:</strong> new standing-check section in the scheduling/cron conventions (AEP docs + the relevant live skill), with a census of existing crons that keep bookmarks (ghg drift check, fork watches, job sweep, Walmart backfill) flagged for later alignment — census only in this phase, fixes are separate taps.</li>
+<li><strong>Guards:</strong> none hard. <strong>Verification:</strong> census table produced and checked against cron definitions on disk.</li>
+</ul></div>
+
+<h2>Phase 2 — The AGENTS.md audit instrument</h2>
+<div class="card">
+<h3>P2 · Audit rubric, forked for AGENTS.md <span class="badge p1">M</span></h3>
+<ul>
+<li><strong>Content:</strong> adapt claude-md-management's method — find all governing files → score against a weighted rubric → report before editing → propose diffs → edit only on approval. Keep its six criteria (Commands/Workflows 20, Architecture 20, Patterns 15, Conciseness 15, Currency 15, Actionability 15) and add Pratik's axes: dead path/command/skill references, global-vs-lane level errors, contradictions with MEMORY.md / NeuroStrata, standing-rule coverage (ghg, deletion rule, review loop). Run the first audit as part of this phase and deliver the report; the fixes the audit proposes are separate, individually approved edits — the audit PR carries the instrument, not a pile of fixes.</li>
+<li><strong>AEP destination:</strong> new skill in AEP's tree (working name <code>agents-md-audit</code>), recorded as a fork of the claude-md-management method; live copy in <code>~/workspace/custom-skills/</code>.</li>
+<li><strong>Guards:</strong> C6 (no second, looser write path into standing files — the audit proposes, the existing cue+lesson+evidence gate disposes). <strong>Effort:</strong> M. <strong>Verification:</strong> the audit must re-derive the known C10 conflict and at least the already-known dead references, red-first, before its report counts.</li>
+</ul>
+<h3>P2b · Progressive-disclosure pass (bundled census) <span class="badge p2">S</span></h3>
+<ul>
+<li><strong>Content:</strong> census of all live custom skills against the skills-repo anatomy: SKILL.md body &lt;500 lines, references loaded on demand with when-to-read pointers, TOC on references &gt;300 lines, deterministic work in <code>scripts/</code>. Output is a census table with per-skill disposition (compliant / split candidate / exempt-with-reason); splits themselves are later per-skill PRs.</li>
+<li><strong>AEP destination:</strong> census artifact lands with the P2 PR under <code>docs/</code>; the anatomy checklist joins the skill-authoring conventions.</li>
+<li><strong>Guards:</strong> C8 (the census must not strip or flag-as-illegal the fork-versioning frontmatter — provenance fields are legal by Pratik's rule).</li>
+</ul></div>
+
+<h2>Phase 3 — Skill-eval pilot (the one real hole)</h2>
+<div class="card">
+<h3>P3 · Paired benchmark for skills, piloted on four <span class="badge p1">M–L</span></h3>
+<ul>
+<li><strong>Content:</strong> a stripped skill-creator loop as an AEP skill + check scripts: for a target skill, run paired with-skill vs baseline executions on fixed tasks → independent grader subagent → <code>benchmark.json</code> (pass rate, time, tokens, mean ± stddev, delta) → analyst pass flagging non-discriminating assertions → blind comparison for description quality → near-miss description test (trigger and near-miss non-trigger queries, train/test split, best description chosen by test score). Pilot set: <code>feature-pr-pipeline</code>, <code>pr-review-loop</code>, <code>documents</code>, <code>humanizer</code>.</li>
+<li><strong>Token budget:</strong> a hard per-skill cap set before the pilot runs, reported against actuals in the PR — the Ralph × Warp criterion-8 lesson (101.5M vs 11.78M cap) is the standing warning; the pilot exists partly to price what fleet-wide would cost, and fleet-wide is <em>not</em> in this plan.</li>
+<li><strong>AEP destination:</strong> new skill (working name <code>skill-eval</code>) + benchmark artifacts under the pilot skills' AEP directories; live copy in custom-skills.</li>
+<li><strong>Guards:</strong> C8. <strong>Verification:</strong> the harness must detect at least one deliberately planted weak description in a fixture skill (red-first) before any real skill is benchmarked.</li>
+</ul></div>
+
+<h2>Phase 4 — Content ports &amp; gates</h2>
+<div class="card">
+<h3>P4a · Document gotchas into the documents skill <span class="badge p2">M</span></h3>
+<ul>
+<li><strong>Content:</strong> port the docx/xlsx verification loops as reference files: docx unpack → edit XML → rezip (never pretty-print), tracked-changes validation, mandatory render → image → visual-inspect; xlsx formulas never hard-coded, LibreOffice recalc step, “clean exit ≠ clean workbook”, avoid XLOOKUP/SORT/FILTER. Ported as <code>references/</code> with when-to-read pointers, per the Phase 2 anatomy.</li>
+<li><strong>AEP destination:</strong> references under the documents skill in AEP's tree; live edit to the documents skill. <strong>Guards:</strong> C5 — port the gotchas only; the Anthropic document skills themselves are never installed (trigger collision).</li>
+</ul>
+<h3>P4b · Four code-checked fix gates in pr-review-loop <span class="badge p2">S–M</span></h3>
+<ul>
+<li><strong>Content:</strong> add PR Review Crew's acceptance rule to the remediation stage: a fix counts only if (1) the proving test passes, (2) no other tests break, (3) no protected files were touched, (4) the patch is non-empty — checked by code, not by the fixing agent's say-so; plus the skeptic threshold question (“would maintainers call this a bug?”) in the validation stage.</li>
+<li><strong>AEP destination:</strong> amendment to <code>pr-review-loop</code> in AEP; live edit likewise. <strong>Guards:</strong> none hard — this strengthens an existing rule, replaces nothing.</li>
+</ul>
+<h3>P4c · Preflight gaps into scrubbing-public-tree <span class="badge p2">S</span></h3>
+<ul>
+<li><strong>Content:</strong> the playground preflight's three gaps: screenshots and transcripts explicitly inside secret-scan scope, a clean-checkout run test (the tree must run following only its README), and a per-entry SPDX licence table; plus a “what did not work” section added to skill/demo README templates.</li>
+<li><strong>AEP destination:</strong> amendment to <code>scrubbing-public-tree</code> in AEP; live edit likewise. <strong>Guards:</strong> C4 — the playground's no-automation publishing rule is explicitly <em>not</em> imported; ghg-gated publish with per-PR tap stands.</li>
+</ul></div>
+
+<h2>Phase 5 — Templates &amp; packaging</h2>
+<div class="card">
+<h3>P5a · Lane/cron launch template (launch-your-agent loop, Muse runtime) <span class="badge p2">M</span></h3>
+<ul>
+<li><strong>Content:</strong> a template for standing up a new lane, cron, or recurring agent: short interview (enumerable answers, one open question max per round) → build sheet read back for an explicit nod → v0 read/analyse/draft only → independent grader scoring 3–6 binary criteria from a rubric kept <em>outside</em> the worker's prompt → golden set (one real past case builds it, 2–4 held back as regression) → schedule only if it recurs → every deferral written into NEXT-DIRECTIONS as numbered increments at the moment it's deferred. The JSON single-boolean task-state pattern from claude-quickstarts' Autonomous Coding (state file where sessions may only flip false→true, never rewrite the test list) is included as the template's default progress format.</li>
+<li><strong>AEP destination:</strong> new template + skill amendment (working home: AEP docs/templates, referenced from the delegation skill). <strong>Guards:</strong> C1, C2 — no Managed Agents, no second memory store, no always-allow tool defaults, no .env credentials; v0 permissions follow the existing scoped-GO and approval practice.</li>
+</ul>
+<h3>P5b · Packaging discipline + connector placeholders <span class="badge p2">S</span></h3>
+<ul>
+<li><strong>Content:</strong> two small conventions: (1) skill/bundle names are immutable slugs — rename via a <code>renames</code> map, never by moving the directory (consistent with the no-rename fork rule); (2) lane skills declare their connectors by category placeholder in a CONNECTORS.md (e.g. “mail”, “calendar”, “code host”) mapped per lane to the actual connected services, so a connector swap doesn't rewrite skills.</li>
+<li><strong>AEP destination:</strong> conventions note in AEP's skill-authoring docs; one worked example applied to the Job Search lane bundle shape (pipeline review over applications, interview-prep ≡ call-prep, gap card ≡ battlecard) as a <em>structure only</em> — no knowledge-work content imported.</li>
+<li><strong>Guards:</strong> C3, C7, C11, C12 — no plugin runtimes, no .mcp.json imports, no TASKS.md, no channel plugins.</li>
+</ul></div>
+
+<h2>Sequencing &amp; decision gates</h2>
+<table><tr><th>Phase</th><th>Items</th><th>Depends on</th><th>Effort</th><th>Gate</th></tr>
+<tr><td>0</td><td>Precedence + supersession; C10 resolved</td><td>—</td><td>S</td><td>Pratik approves exact clause wording</td></tr>
+<tr><td>1</td><td>P1a brief clauses · P1b cron bookmark rule + census</td><td>Phase 0 (rules land under the new precedence)</td><td>S + S</td><td>One PR each; merge taps</td></tr>
+<tr><td>2</td><td>P2 audit instrument + first audit report · P2b disclosure census</td><td>Phase 0</td><td>M</td><td>Audit fixes are separate approvals, not in the PR</td></tr>
+<tr><td>3</td><td>P3 skill-eval pilot (4 skills)</td><td>Phase 2 anatomy (P2b)</td><td>M–L</td><td>Token cap set by Pratik before the pilot runs</td></tr>
+<tr><td>4</td><td>P4a doc gotchas · P4b fix gates · P4c preflight gaps</td><td>P2b anatomy for P4a; others independent</td><td>S–M each</td><td>One PR per item; merge taps</td></tr>
+<tr><td>5</td><td>P5a launch template · P5b packaging conventions</td><td>Phase 1 (template uses the new brief clauses)</td><td>M + S</td><td>Merge taps</td></tr>
+</table>
+<p>Execution home once approved: the <strong>Eng — AEP / Defense Factory</strong> lane, one phase at a time, reporting per phase. This plan document travels with the Phase 0 PR into AEP under <code>docs/plans/</code>.</p>
+
+<h2>Non-goals (from the conflict audit — not in this plan, not implied by it)</h2>
+<ul>
+<li><strong>C1:</strong> no second memory store — no Managed Agents memory, no knowledge-work two-tier CLAUDE.md memory, no Daily Brief memory stores. NeuroStrata stays the memory of record; only the <code>[source | as-of]</code> provenance format is borrowed (inside P1a's quote-first clause).</li>
+<li><strong>C2:</strong> no always-allow tool defaults, no unrestricted networking, no credentials in .env files. ghg gating, the outbound-access log, and vault-only credentials stand.</li>
+<li><strong>C3/C11/C12:</strong> no plugin runtimes, no imported .mcp.json or hooks, no channel plugins, no Slack/Notion/HubSpot/M365 connector configs. Plugins are read as text only.</li>
+<li><strong>C5:</strong> the Anthropic document skills are never installed alongside the existing documents skill.</li>
+<li><strong>C7:</strong> no TASKS.md or plugin dashboard — Goals, tracking, and Muse Dash remain the task source of truth.</li>
+<li><strong>C9:</strong> none of the tutorial's stale material (prefill, manual scratchpads, temperature and XML-separation advice) is imported.</li>
+<li>No fleet-wide skill benchmarking; no Managed Agents; nothing in this plan authorizes a merge, a publish, or a new standing cron by itself.</li>
+</ul>
+
+<div class="callout"><h3 style="margin-top:0">What approval means</h3>
+<p>Approving this plan approves the <em>sequence and destinations</em>, not the individual changes. Each phase still runs feature-pr-pipeline, still produces its own PR to AEP <code>develop</code>, and still merges only on Pratik's per-PR tap. Phase 0 additionally needs his approval of the clause wording itself, and Phase 3 needs a token cap named before it runs. Any item that trips a hard conflict row (C1–C3) stops and returns to him rather than adapting around it.</p></div>
+
+<p class="muted">Method: derived entirely from the 2026-12-13 evaluation report (same folder); every borrow item in that report's shortlist and per-repo transfer notes is accounted for above — playground preflight items ride in P4c, knowledge-work structure in P5b, quickstarts' JSON task state inside P5a, the tutorial's ordering audit inside P1a. Watch/skip verdicts produced no plan items, by design.</p>
+</main></body></html>
