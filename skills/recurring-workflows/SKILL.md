@@ -1,3 +1,9 @@
+---
+name: recurring-workflows
+description: "Use when the user wants a recurring loop in their life specified as a workflow: triggers, checkpoints, and briefs, ready to automate."
+disable-model-invocation: true
+---
+
 # Recurring Workflows
 
 Design specs for the recurring loops in the user's life so they can be delegated to automation. A **loop** is a repeated pattern: a morning routine, inbox triage, a weekly review. Picturing life as loops within loops reveals how predictable its activities are, which is what makes them worth automating.

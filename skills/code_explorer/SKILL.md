@@ -1,3 +1,9 @@
+---
+name: code_explorer
+description: "Use before editing, reviewing, or debugging unfamiliar code: delegate repository exploration to a read-only subagent that returns file-and-line citations, then verify by reading the cited ranges yourself."
+disable-model-invocation: true
+---
+
 # Code Explorer
 
 Adapted from the FastContext Explorer pattern (Jakevin/fastcontext-agent-tools, wrapping Microsoft FastContext): separate repository exploration from code solving. A read-only explorer answers one narrow question, which files and line ranges to inspect, and you verify the citations yourself before acting.

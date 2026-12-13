@@ -1,3 +1,9 @@
+---
+name: teach
+description: "Use when the user wants to learn a topic over multiple sessions: run a stateful tutoring workspace with missions, lessons, and learning records."
+disable-model-invocation: true
+---
+
 # Teach
 
 Teach the user a topic over multiple sessions. This is stateful: they intend to build real understanding, not get a one-off answer.

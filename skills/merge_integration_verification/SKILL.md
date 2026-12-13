@@ -1,3 +1,9 @@
+---
+name: merge_integration_verification
+description: "Verify a merge of two diverged branches tree-wide by file type and by execution, so splice damage outside the changed directories is caught before the merge is called clean."
+disable-model-invocation: true
+---
+
 # Merge Integration Verification
 
 ## Census conflicts by class before resolving anything

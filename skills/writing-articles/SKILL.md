@@ -1,3 +1,9 @@
+---
+name: writing-articles
+description: "Use when the user wants to write an article: mine raw fragments first with no structure, then assemble them beat by beat with every concept grounded."
+disable-model-invocation: true
+---
+
 # Writing Articles
 
 Write an article with the user in two phases: **explore** first (gather raw material, no structure), then **exploit** (commit to a path and build the piece). Build the article as an editable document with the artifact tools so the user watches it take shape.
