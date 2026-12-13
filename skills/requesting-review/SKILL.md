@@ -1,3 +1,9 @@
+---
+name: requesting-review
+description: "Use after completing a task or major deliverable, or before merging, publishing, or shipping, to get an independent review."
+disable-model-invocation: true
+---
+
 # Requesting Review
 
 ## Know when to request it

@@ -1,3 +1,9 @@
+---
+name: to-questionnaire
+description: "Use when the user faces a decision they cannot resolve alone and needs to pull knowledge out of someone else via a written questionnaire."
+disable-model-invocation: true
+---
+
 # To Questionnaire
 
 Turn a decision the user cannot fully answer into a **questionnaire**: a Markdown document they hand to one person to fill in async, or fill out together in a meeting. The recipient holds knowledge the user lacks; the questionnaire pulls it out of them.

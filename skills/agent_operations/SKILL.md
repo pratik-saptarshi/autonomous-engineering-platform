@@ -1,3 +1,9 @@
+---
+name: agent_operations
+description: "Use when running multi-step autonomous work: gather context before acting, contact the user with structured questions, fail compactly and escalate, keep control flow deterministic."
+disable-model-invocation: true
+---
+
 # Agent Operations
 
 Distilled from the 12-factor agents principles (humanlayer/12-factor-agents, CC BY-SA 4.0), adapted for Muse. It covers the operational factors not handled by other skills: gather-before-act, deliberate context assembly, structured human contact, compact failure handling, and deterministic control flow.

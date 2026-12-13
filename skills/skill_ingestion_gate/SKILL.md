@@ -1,3 +1,9 @@
+---
+name: skill_ingestion_gate
+description: "Run a third-party skill through the SkillSpector security gate before installing it, and act on the full scanner findings rather than guessing why it was blocked."
+disable-model-invocation: true
+---
+
 # Screen a Third-Party Skill Through the Security Gate
 
 ## Run the pre-ingestion gate
