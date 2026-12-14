@@ -1,3 +1,8 @@
+---
+name: neurostrata_memory
+description: "Decide what is worth remembering from the work you do and record it in the right place, so future sessions keep the lessons without the noise."
+---
+
 # Memory Hygiene
 
 Distilled from NeuroStrata, a long-term memory system for AI agents. Its core insight is that memory fails when agents treat it as a dumping ground. You extract facts deliberately, inscribe them before finishing work, and keep retrieval clean.

@@ -1,6 +1,6 @@
 ---
 name: preregistered-pilot
-version: 1.0.1
+version: 1.1.0
 author: pratik-saptarshi
 description: >-
   Run a tool or capability pilot whose verdict cannot be negotiated after
@@ -72,6 +72,19 @@ Before anything relies on the method, enter every seam it cannot prove or cover 
 - A split result is ruled by the owner as a partial success or a negative; that ruling, not a reinterpretation of the criteria, is what closes the pilot.
 - Precedent: Kani Stage 1 froze the criterion "ALL harnesses pass"; it closed at 9/13, the owner accepted a partial success, and the pilot closed on the delivered split.
 - A mutant or test that survives is a result, not an inconvenience to be tuned away. The only exception is one bounded repair cycle per surviving item, and only if it was pre-registered.
+
+#### The measured-no-go disposition
+
+When a pre-registered remeasurement or ship gate fails on its own numbers, the pilot's output is a named disposition — a **measured no-go** — not a quiet stop. A measured no-go requires all four of the following:
+
+1. Publish the measurement.
+2. Publish the protocol that produced it.
+3. State the environment-scoped re-entry conditions: a pass in a named different environment reopens the question for that environment only.
+4. Leave whether the tracked issue stays open or closes as a no-go as an owner decision.
+
+This is a verdict the evidence earned under this step's "judge strictly" rule — not a renegotiation of the frozen criteria. It is distinct from adoption-evaluation's ADOPT/REJECT verdicts on external tools: a measured no-go gates an in-house feature on a remeasured performance claim, rather than deciding whether to adopt an external tool.
+
+- Precedent: upstream NeuroStrata issue #405 (embedder idle-unload). The plan's remeasurement ship gate FAILED on this managed VM — best release 36.5% vs the required ≥50% sustained, so no implementation PR was proposed. The verdict was posted on the issue. A rerun is marked for a Mac and a standard unmanaged VM/KVM under the same protocol and pass bar; a pass in either reopens the question for that environment only. Disposition of #405 — leave open vs close as a measured no-go — awaits the owner.
 
 ### Step 6 — Comparison variant
 

@@ -41,6 +41,7 @@ craft-anything-protocol
 debloat
 dedash
 defect-class-census
+dependabot-batch-freeze-and-shadow-coordination
 dependency-triage-by-source
 detool
 diagnosing-superpowers
@@ -91,6 +92,8 @@ neurogenesis
 neurogenesis_teams
 neurostrata_memory
 open-code-review-delegate
+opencode
+opencode-bridge-routing
 opencode-runner
 outgoing-text-gate
 overnight-parallel-lanes
@@ -98,6 +101,7 @@ overseer
 paperthin-attribution
 plan-review-integrator
 planning-wringer
+post-merge-judgement-backlog-triage
 post-merge-spot-check
 pr-fleet-review
 prepare-to-checkpoint

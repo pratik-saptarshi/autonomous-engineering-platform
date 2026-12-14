@@ -1,3 +1,9 @@
+---
+name: delegate_code_review
+description: "Review a git diff with deterministic file selection and language-specific rules from a local CLI, performing the review yourself with full coverage discipline."
+disable-model-invocation: true
+---
+
 # Delegate Code Review
 
 Run a disciplined diff review where a local CLI handles the deterministic parts (which files to review, which rules apply per file) and you perform the actual review with your own judgment. Adapted from Alibaba OpenCodeReview's delegation mode. No LLM API key is needed: the CLI never calls a model in this mode.

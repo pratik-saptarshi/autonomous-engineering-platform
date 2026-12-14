@@ -1,3 +1,9 @@
+---
+name: direct_drive_execution
+description: "Use when coordinating a plan directly in the driving session: dispatch bounded implementers and reviewers yourself, record every dispatch in the ledger, and refuse delegated coordination that spawns its own workers."
+disable-model-invocation: true
+---
+
 # Direct-Drive Execution
 
 ## Keep coordination in the driving session

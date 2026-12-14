@@ -1,3 +1,9 @@
+---
+name: shape_assumption_audit
+description: "Surface defects hidden by linear, quiescent, single handle and valid input fixture shapes by auditing the implicit shape assumptions of a stateful system before merge, when internal reviews have passed but the system handles graphs, concurrency, storage or untrusted input."
+disable-model-invocation: true
+---
+
 # Shape Assumption Audit
 
 ## Enumerate the shape assumptions

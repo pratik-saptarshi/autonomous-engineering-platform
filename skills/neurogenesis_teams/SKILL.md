@@ -1,3 +1,9 @@
+---
+name: neurogenesis_teams
+description: "Assemble small subagent teams with maker-checker verification, adversarial review panels, and strict anti-fabrication integrity gates when work is complex or mistakes are costly."
+disable-model-invocation: true
+---
+
 # Design High-Integrity Agent Teams
 
 Assemble a small team of specialized subagents for work that is complex, high-stakes, or easy to get subtly wrong. Use the maker-checker pattern and adversarial review so mistakes get caught before they reach the user.
