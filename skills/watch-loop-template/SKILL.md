@@ -1,6 +1,6 @@
 ---
 name: watch-loop-template
-version: 1.0.1
+version: 1.1.0
 author: pratik-saptarshi
 description: >-
   Template for periodic watch loops that monitor an external surface (open
@@ -46,6 +46,18 @@ A watch loop polls a surface on a cadence and speaks only when something changed
 - Unchanged flags persist silently in the watermark and run log; they stay tracked without being re-delivered.
 - Silent runs still update the watermark and the run log, so the record shows the watch ran and held the item, not that it missed it.
 
+## Named mode: head-age gating
+
+- A watch may refuse intake until the watched item's head is at least a stated age old, so a review batch finishes arriving before intake spends verification on a partial set.
+- The age is measured from the head's push/commit time recorded in the watermark, not from when the watch first noticed it.
+- An unripe head is recorded, not reported: the run logs it and holds it, and intake begins only once the head clears the stated age.
+
+## Named mode: shared watermark
+
+- Two watches over the same surface may share one state file — or one watch's entries in it, typed (e.g. `FOLLOWUP_RUN`) — so no item is intake-processed twice.
+- Each watch advances only the markers for items it handled; it never moves another watch's markers, however stale they look.
+- The shared file's ownership is named in both job definitions, so either watch's spec answers who owns the file and which entry types are whose.
+
 ## Dark window
 
 - A watch may declare a dark window (for example overnight hours). Runs inside it still observe and log, but deliver nothing and do not advance the marker.
@@ -85,3 +97,5 @@ Fill in, in the new watch's job definition:
 - **Authority**: report-only, or the specific extra grant, quoted from the owner.
 
 Existing instantiations: `pr-watch` (dap PR review threads, CI, auto-merge state), `aep-pr-comment-watch` (AEP PR comments feeding Verified Remediation Cycle intake), `fork-sync-check` (fork fleet divergence against a versioned baseline), `ops-watchdog-drift-check` (live watchdog script vs the repo `ops/` copy).
+
+Precedent for both named modes: the PR review follow-up practice (built 2026-12-08) — four 15-minute sweeps (`pr-followup-eng`, `pr-followup-neurostrata`, `pr-followup-dap`, `pr-followup-rocinante`) that follow up a PR once its head is at least 15 minutes old (head-age gating), with the AEP leg sharing the `aep-pr-comment-watch` watermark, its entries typed `FOLLOWUP_RUN` (shared watermark), and dedupe keyed on repo + PR + head SHA + thread/comment/review IDs.

@@ -1,6 +1,6 @@
 ---
 name: product-pr-workflow
-version: 1.0.3
+version: 1.1.0
 author: pratik-saptarshi
 description: >-
   The PR-lifecycle umbrella: sequence an open PR — or a fleet of them — from
@@ -42,6 +42,8 @@ Cross-cutting: `humanizer` and `factchk` for the outgoing-text gate (below); `fe
 
 Pin the PR's head SHA before reading anything. Review the diff against the base at that head. For a single PR needing depth, empanel `overseer` or `roundtable_review`; for a batch, run `pr-fleet-review`. A review produces findings with severity and file:line evidence — nothing enters the taxonomy as an impression.
 
+Standing intake source: the 15-minute PR review follow-up (AGENTS.md; jobs `pr-followup-*`) censuses comments on every covered PR once its head is 15 minutes old and delivers VRC-verified intake reports to the owning chat. Findings that arrive through it enter the lifecycle here, at Stage 1, with their verification record attached — do not run a parallel intake over the same threads.
+
 ### Stage 2 — Verdict
 
 Every reviewed PR leaves with exactly one verdict:
@@ -55,6 +57,8 @@ Every reviewed PR leaves with exactly one verdict:
 ### Stage 3 — Owner ruling
 
 The verdict and its evidence go to the owner. The ruling sets scope: which findings are fixed, waived, or filed; whether the PR lands; and in what form. Work proceeds on the ruling as given, even when it widens or narrows the recommendation.
+
+**Cross-PR sequencing ruling.** When two open PRs share a surface — the same files, the same skill scope, or a dependency of content — the owner may rule an explicit merge order for them. The sequencing ruling is recorded with both PRs named, identifying the leader and the follower. The follower is not treated as independently green: after the leader lands, the follower is re-verified at its live head — its findings re-checked against the new base state — before its own landing proceeds. Precedent: #289 was sequenced behind #288 by owner ruling on 2026-12-12; #288 was validated and merged on 2026-12-13 (squash `cded35eb`, 2026-12-13T04:16:17Z); #289's confirmed Codex P2 closed on re-check at its new head `668f1a0a`.
 
 ### Stage 4 — Remediation
 
