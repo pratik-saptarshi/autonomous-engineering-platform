@@ -28,8 +28,8 @@ dropped into the runtime; the wiring below is a plan, not a performed change.
 | `scripts/ralph_stage_c/__init__.py` | Package marker and scope statement |
 | `scripts/ralph_stage_c/spend_meter.py` | C2: per-cycle token accounting, halt threshold, fail-closed decisions, cycle record + markdown summary |
 | `scripts/ralph_stage_c/triage_attestation.py` | C3: triage disposition vocabulary incl. `attests-existing` keyed on `(failure_class, source_task, event_date)` |
-| `scripts/tests/test_ralph_spend_meter.py` | 58 unit tests for C2 |
-| `scripts/tests/test_ralph_triage_attestation.py` | 39 unit tests for C3 |
+| `scripts/tests/test_ralph_spend_meter.py` | 63 unit tests for C2 |
+| `scripts/tests/test_ralph_triage_attestation.py` | 42 unit tests for C3 |
 | `docs/plans/2026-12-11-ralph-stage-c-prereqs-handoff.md` | This document |
 
 ## C3 -- `attests-existing` triage disposition (F-B9-1)

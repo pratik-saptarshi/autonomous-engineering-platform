@@ -177,6 +177,11 @@ def _json_payload_rows(payload: Any) -> list[Any]:
     if isinstance(payload, list):
         return payload
     if isinstance(payload, Mapping):
+        # A reported error wins over any rows the payload also carries: an
+        # explicitly failed source must never authorize continued spending,
+        # and partial rows would be reported as complete measured usage.
+        if "error" in payload:
+            raise UsageSourceError(f"usage source reported error: {payload['error']!r}")
         for key in ("rows", "usage"):
             if key in payload:
                 rows = payload[key]
@@ -185,8 +190,6 @@ def _json_payload_rows(payload: Any) -> list[Any]:
                 return rows
         if {"agent_id", "input_tokens", "output_tokens"} <= set(payload):
             return [payload]
-        if "error" in payload:
-            raise UsageSourceError(f"usage source reported error: {payload['error']!r}")
     raise UsageSourceError("JSON usage source has no recognizable rows")
 
 

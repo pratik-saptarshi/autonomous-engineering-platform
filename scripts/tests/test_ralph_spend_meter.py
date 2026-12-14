@@ -305,6 +305,29 @@ class FailClosedTests(unittest.TestCase):
             self.assert_unmetered(record)
             self.assertIn("database is locked", record.reason)
 
+    def test_error_accompanying_row_container_fails_closed(self):
+        # An explicitly failed source must never authorize spending, even if
+        # it also carries an (empty or partial) rows container.
+        partial = {"agent_id": "agent-a", "input_tokens": 5, "output_tokens": 0}
+        for payload in (
+            {"rows": [], "error": "connection reset; usage unavailable"},
+            {"rows": [partial], "error": "connection reset"},
+            {"usage": [], "error": "connection reset"},
+        ):
+            with self.subTest(payload=payload):
+                with TmpJson(payload) as path:
+                    self.assert_unmetered(build_cycle_record("c1", 1000, path))
+
+    def test_error_accompanying_single_row_object_fails_closed(self):
+        payload = {
+            "agent_id": "agent-a",
+            "input_tokens": 5,
+            "output_tokens": 0,
+            "error": "connection reset",
+        }
+        with TmpJson(payload) as path:
+            self.assert_unmetered(build_cycle_record("c1", 1000, path))
+
     def test_malformed_rows_fail_closed(self):
         bad_rows = [
             [{"agent_id": "", "input_tokens": 1, "output_tokens": 1}],
