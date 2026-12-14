@@ -99,6 +99,22 @@ The playbook above scrubs the working tree before publication. When the leak —
 
 **Precedent:** the Kani PR #113 branch — the leak scoped to exactly 3 lines in 2 files, `git filter-repo` replaced `/Users/neo/` with `~/`, force-pushed with lease `609dd1c8` → `e3f32441`, and the tree diff was exactly those 3 lines. The other published Kani branches were grep-clean and needed no rewrite.
 
+## Vendored Reference Snapshots — the Pre-Commit Secret Scan
+
+Vendored trees under `reference/` enter this repo as wholesale snapshots of an upstream pin: byte-identical to the pin minus documented exclusions. The playbook above does not cover them — you never edit a vendored tree to clean it. But a credential shipped in upstream source arrives verbatim and stays in history, so the control point is **before** the snapshot commit, while exclusion is still cheap.
+
+1. **Scan the whole candidate tree.** Before any snapshot commit — a new tree or a re-vendor at a new pin — run gitleaks (the version CI pins; see the checksum-verified install in `.github/workflows/ci.yml`) over the full candidate tree exactly as it will be committed: every file, not a changed-file list, not the diff. A snapshot is a whole-tree act, so the scan is a whole-tree scan.
+2. **Any finding blocks the commit.** No snapshot commit lands while a finding is undispositioned. "CI will catch it" is not a disposition.
+3. **Disposition every finding explicitly, before committing.** Each finding gets exactly one:
+   - **Exclude** the file from the snapshot, and record the exclusion in the tree's `PROVENANCE.md`.
+   - **Scrub** it — only where the tree's byte-fidelity rules permit editing. Vendored trees are byte-identical minus documented exclusions, so in practice scrubbing means exclusion.
+   - **Exception** — the owner rules the finding acceptable (a synthetic fixture, a public identifier mislabeled by a rule). Record the ruling in `PROVENANCE.md`; for a false positive, also allowlist the path in `.gitleaks.toml` following the comment pattern already there, so the next scan starts from the recorded decision.
+4. **Never let Push Protection set the scope.** A file is never excluded or allowlisted solely because GitHub Push Protection or secret scanning blocked or flagged it. Those fire after the content is already written; the scan-and-disposition step runs first, covers the whole tree, and its record is what `PROVENANCE.md` carries.
+
+**Boundary:** CI's gitleaks run and GitHub secret scanning are backstops, not this gate. A `.gitleaks.toml` allowlist does **not** suppress a GitHub secret-scanning alert, so a disposition that relies on an allowlist must state, in `PROVENANCE.md`, how the corresponding GitHub alert is handled if one fires: an owner disposition on the alert itself, not silence.
+
+**Precedent:** the OpenChamber snapshot at the v2.7.3 pin (2026-11-19): `packages/web/server/lib/quota/providers/google/oauth.ts` carried upstream's built-in Google OAuth client ID and secret values, and the file was excluded only after Push Protection rejected the push (GH013) — the reactive pattern this step replaces. Scanning first would have dispositioned that file before the first commit was attempted.
+
 ## Common Mistakes
 
 | Mistake | Why it hurts | Fix |
