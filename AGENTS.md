@@ -11,6 +11,7 @@ Operating guide for agents working in this repository.
 - Keep changes focused; do not rewrite shared history. Require conversation resolution before merge. Never bypass branch protection.
 - Plans that change autonomous-loop guards (iterations, strikes, leases) must change code + tests, not prompts alone.
 - Sign all PR titles/descriptions and all PR/issue comment text from this session with the local name given in the agent's environment (e.g. in its IDENTITY.md), ending with a `— <local name>` signature line; if the environment gives no local name, sign as `Terminator3000-DarkCrouton`. This applies to every PR body and every review/issue comment posted in this session, including replies to review threads.
+- For PR review coordination across agents, follow the standing reference at `docs/2026-12-13-pr-review-learnings.html` — the PR review learnings, the system map, and the cross-system dedupe protocol.
 
 ## Workflow lint gate (mandatory before any push)
 
