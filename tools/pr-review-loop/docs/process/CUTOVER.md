@@ -20,13 +20,16 @@ snapshot, not current truth.
 ## Preflight (read-only, before stopping the old release)
 
 1. **No legacy lock sidecars.** Any `*.meta.json` in `pr_lock` is crash evidence:
+
    ```sh
    find "$STATE_DIR/pr_lock" -maxdepth 1 -name '*.meta.json' -print
    ```
+
    Expect no output. If there is output, see "Legacy lock sidecar" below; do not
    cut over until each one is decided.
 
 2. **No row-level lease fields.**
+
    ```sh
    python3 - "$STATE_DIR/state_index.json" <<'PY'
    import json, sys
@@ -37,14 +40,17 @@ snapshot, not current truth.
            print(key, present)
    PY
    ```
+
    Expect no output. If there is output, see "Row-level lease fields" below.
 
 3. **Single writer, old jobs drained.** Stop and unload the old release's scheduled
    jobs first, and confirm no old writer is still running. Then:
+
    ```sh
    find "$STATE_DIR" "$STATE_DIR/pr_lock" -maxdepth 1 -name '*.lock' -exec lsof {} +
    find "$STATE_DIR" -maxdepth 1 -name 'job_*.meta.json'
    ```
+
    Both must print nothing. Read the output, not the exit status. `.lock` files
    themselves may remain; they carry no authority. Do not remove a lock held by a
    process, and do not delete sidecars as part of this check.
@@ -52,6 +58,7 @@ snapshot, not current truth.
 4. **Index still parses and rows are well formed.** The new reader needs the §8
    required fields and an integer `fencing_token` on every row. Run from the candidate's
    repository root:
+
    ```sh
    PYTHONDONTWRITEBYTECODE=1 python3 - "$STATE_DIR/state_index.json" <<'PY'
    import json, sys
@@ -65,6 +72,7 @@ snapshot, not current truth.
            print(key, "invalid fencing_token")
    PY
    ```
+
    Expect no output. A row listed here cannot be written by the new release.
 
 ## Legacy lock sidecar (`pr_lock/*.meta.json`)

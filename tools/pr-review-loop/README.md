@@ -8,7 +8,7 @@ names the commit it judged.
 ## Layout
 
 | Path | Contents |
-|---|---|
+| --- | --- |
 | `pr_review_loop/` | The engine: census, validation, ledger, gate policy (G-1…G-4), witness and snapshot commit, park migration, pilot policy |
 | `tests/` | The full suite (`unittest`) |
 | `run_*.py`, `verify_*.py`, `prune_stage0_scope.py` | Operator entry points |

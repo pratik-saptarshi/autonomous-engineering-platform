@@ -7,7 +7,7 @@ The baseline is the root commit f54af98. BASELINE.sha256 covers all 23 imported 
 The investigator checked every ID at that revision. The following dispositions distinguish controlled observations from policy counterexamples. M1 eval IDs refer to SPEC.md. The remaining milestones require separate decisions under REMEDIATION.md.
 
 | ID | Priority | Evidence at baseline and expected decision |
-|---|---|---|
+| --- | --- | --- |
 | F-01 | P1 | verify_stage1_g1.py 150–171. Temporary seven-hour history with one reconciliation and no validation passed. Must reject. |
 | F-02 | P1 | Same checker 105–130. Empty workbook population and one open indexed PR passed. Must reject. |
 | F-03 | P1 | storage.py 309–345, 527–591. Lock acquisition replaces lease evidence. Old test demands killing a child by PID. L1–L4 supersede that behavior. |

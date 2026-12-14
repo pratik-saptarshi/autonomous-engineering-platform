@@ -20,7 +20,7 @@ Nothing below is counted as passed unless this section says so.
 ## 1. Roadmap
 
 | # | Milestone | Plan source | Stage effect | Status |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | MS-0 | Foundation and live census | Stage 0, M0 | G-0 closed; Stage 1 running | **DONE** (Stage 0, M0) / **LIVE** (Stage 1) |
 | MS-1 | M1 close-out | M1 + gate report | Worker-safe code for Stage 2; cutover input | **CLOSED** (1.1–1.4 reviewed, not deployed) |
 | MS-2 | G-1 evidence rebuild | M2 | Makes G-1 provable by the fixed verifier | **IN PROGRESS** (2.1, 2.2, 2.4 done) |
@@ -57,7 +57,7 @@ Run subtasks serially, one delegated agent per subtask.
 **Subtasks:** none open. Recorded closures:
 
 | ID | Closure | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | C-0.1 | Stage 0 + G-0 | Owner/coordinator ruling; plan §9 |
 | C-0.2 | M0 baseline | `f54af98`, 23 input hashes, 13/13 baseline tests ([EVALUATION.md](EVALUATION.md)) |
 | C-0.3 | Live Stage 1 jobs | Three labels, minutes 07/12/22 ([manage_stage1_launchd.sh:4–39](manage_stage1_launchd.sh)) |
@@ -74,7 +74,7 @@ Run subtasks serially, one delegated agent per subtask.
 **Unblocks:** the worker-safe cutover in MS-4; Stage 2 workers require this plus MS-4.5.
 
 | ID | What | Findings | Test / eval first | Done when |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1.1 | Patch census-owned fields on a leased row instead of rejecting the fleet generation: update head, leave lease bytes intact, do not mark vanished, let validation proceed. | P3-1 | New test: leased row + changed head → census `COMPLETE`, head updated, lease bytes identical, validation not `WAITING_ON_CENSUS`; red on `fb37b9a` (`PARTIAL`, `state_conflict`). | Red/green captured; DoD complete; `CUTOVER.md` P3-1 section updated to “fixed”; full suite green. |
 | 1.2 | Apply the owner's P3-4 ruling (D-01): either accept and document the first-hour legacy receipt, or require a `census_generation` for receipts after a cutover marker. | P3-4 | Test asserting the chosen behaviour: legacy receipt `COMPLETE` with `census_generation: None`, or post-marker receipt rejected; extend `tests/test_legacy_compat.py`. | D-01 recorded; test red then green; `CUTOVER.md` states the rule; full suite green. |
 | 1.3 | Independent gate re-review of the whole diff `0920149..HEAD`, covering 1.1/1.2 and the final `CUTOVER.md` wording. Re-run every closure claim in [m1-gate-report.md §7](.superpowers/sdd/SPEC/m1-gate-report.md) and the §2 break attempts in a `mktemp -d` state dir. | F-03, F-13, F-05, P3-2, P3-3; gate P2-1 | No new test; re-run cited tests and repros D/X plus the suite. Reviewer must differ from the M1 author model. | Report rules every L1–L4/S1–S3/T1–T3 clause and every P3 closure MET/UNMET with command output; zero open P1/P2; suite exit 0. **M1 accepted only on this report.** |
@@ -98,7 +98,7 @@ Run subtasks serially, one delegated agent per subtask.
 **Unblocks:** G-1 re-proof in MS-4.6; Stage 2 entry.
 
 | ID | What | Findings | Test / eval first | Done when |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 2.1 | Switch all hourly keys to UTC (keep Chicago display/scheduling); bind census, validation and reconcile receipts plus ledger events to one generation ID, sorted-scope hash and sorted unique `(repo, PR, head)` hash; persist the census manifest; add generation to tracker/index metadata; keep old history readable but ineligible. | F-01 | `tests/test_stage1.py`: spring-forward, both fall-back hours, stale receipts, future timestamps, replay, mixed versions. | All cases pass; every hourly artifact carries one generation; old history cannot satisfy a window; suite green. **DONE** (`f82845f..b9a49d3`, 121/121 tests, independent review PASS in `.superpowers/sdd/SPEC/ms21-review-r2.md`; carry `P3-Note-8` into 2.4). |
 | 2.2 | Population check in `verify_stage1_g1.py`: unique repo identities in the ruled 20, scope and Repos tab; bidirectional index/workbook vs manifest and checked PRs; counts and per-repo totals; reject missing tabs, blanks, duplicates, head changes, same-count substitutions; header-only passes only for a proven-empty population. | F-02 | `tests/test_stage1.py` with a fixed clock: each rejection case plus the proven-empty control. | Every negative fixture exits nonzero with the named reason; the empty control passes only with completeness proof. **DONE** (`4fbf6ce..b7e50a5`, 158/158 tests, independent review PASS in `.superpowers/sdd/SPEC/ms22-review-r2.md`). |
 | 2.3 | Independent witness: enroll the owner-selected append-only store (D-02), verify the full chain against retained evidence, have the owner attest the initial head, then append each new sequence/hash/time/release/generation by monotonic CAS and read it back. **2.3a DONE** (offline client vs fake adapter: `pr_review_loop/witness.py`, `tests/test_witness.py`; `29b8084..18d71e3`, 215/215 tests zero skips; R1/R2/R3 independent reviews, R3 PASS-WITH-CARRIES with C1 landed at `18d71e3`). Carries to 2.3b: **C2** explicit writer credential + identity/scope assertion, never ambient `gh` auth (Handoff 8-E: no repo-resident credential pollution found); **P3-5** GitHub replica/transport-timeout/permission-rejection races. **2.3b** (real GitHub enrollment, Drive mirror copy, initial-head attestation) remains owner-gated. | F-07 | `tests/test_witness.py`: truncation with both mirrors rewritten, stale acknowledgement, retry after a lost acknowledgement, unavailable custody. | Hold+alert on every negative; a regressed or missing prior checkpoint can never be bootstrapped; readback equals the appended head. **2.3a done; 2.3b pending owner execution.** |
@@ -124,7 +124,7 @@ Run subtasks serially, one delegated agent per subtask.
 **Unblocks:** G-2 measurement (Stage 2 exit), Stage 3 confirmation semantics, Stage 4 legality, accurate plan text.
 
 | ID | What | Findings | Test / eval first | Done when |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 3.1 | Encode the one-confirmation-round policy: identical `(head, patch_id, base_tree)`, distinct completed pass IDs/seats, full reviewer+verifier work, triggered panel, passing oracle on both, retry dedupe, re-pin history only, changed head resets the pair, findings/failed evidence/changed pin invalidate, cap confirmation retries, weekly coverage invalidates on adverse evidence, retraction resets, parked admission blocked. | F-04 | `tests/test_gate_policy.py`: same-pin success, duplicate completion, rebase between rounds, oracle failure, weekly review after a clean pair, retraction, parked. | Every clause has a named test; plan §§4.1/5.2/9 amended by the approved text; no scheduler/publication path changed before its test exists. **DONE** (`1b15422..83de888`, 304/304 tests, R2 PASS-WITH-CARRIES in `.superpowers/sdd/SPEC/ms31-review-r2.md`; carries C1–C9). |
 | 3.2 | Encode the G-2 cohort (D-04 as ratified): clock starts at `min(first census observation, head commit committer ts UTC)` clamped to now with source recorded; Chicago Monday–Monday weeks; UTC elapsed to valid verdict; carryover deduped by `(repo, pr, head_sha)` once per week; superseded is a miss only if unjudged; no clock pausing; parked head changes start on eligible exit; evaluate only after 24h maturity; unfinished = infinite; rank `ceil(0.95n)` with min n=10/week (at n≤19 the rule is effectively all-within-24h); ≤24h for two successive nonempty qualifying weeks; 100% valid pins; zero parked cycles. | F-10 | `tests/test_gate_policy.py`: unresolved Sunday arrival on Tuesday, empty week, 19 vs 20 with one miss, overdue carryover. | All cases pass; cohort rule is a pure function of ledger/state snapshot + clock; G-2 verdict needs two nonempty weeks. **DONE** (`2432ab3..20a1867`, 331/331 tests, R2 PASS-WITH-CARRIES in `.superpowers/sdd/SPEC/ms32-review-r2.md`; carries P3-3…P3-6). |
 | 3.3 | Tracker-only park migration before Stage 4: inventory, then under PR lock move confirmed unpublished tracker parks to a revalidation queue once per migration ID+pin; preserve owner holds, quarantines and posted parks; ambiguous provenance → owner review; revalidate against current head and main; re-park only on confirmed posting. | F-08 | `tests/test_migration.py`: restart, stale head, mixed holds, duplicate intent. | Replay is inert; no posted or held PR is requeued; every migrated ID+pin appears once; suite green. **DONE** (`b1ce7d5..eea3106`, 361/361 tests, R2 PASS-WITH-CARRIES in `.superpowers/sdd/SPEC/ms33-review-r2.md`; carries P3-6 producer → Stage 4, P3-1…P3-4). |
@@ -147,7 +147,7 @@ Run subtasks serially, one delegated agent per subtask.
 **Unblocks:** Stage 2 entry (with D-08).
 
 | ID | What | Findings | Test / eval first | Done when |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 4.1 | Full-suite acceptance in the admitted checkout; replay historical evidence as diagnostics; inject every M1–M3 failure and compare old/new verdicts; retain output. | F-01…F-13, P3-1, P3-4 | Fault-injection matrix, one row per applicable ID, each with expected verdict. | Every row observed as specified; no injection silently passes; suite exit 0, no unexplained skips. **DONE** (`7f71d65..64926bc`, 424/424 tests, R2 PASS-WITH-CARRIES in `.superpowers/sdd/SPEC/ms41-review-r2.md`). |
 | 4.2 | Independent correctness, testing and evaluation panel plus an independent judge; rule every ID. | All | Panel checklist against 4.1 output and the clause tables. | Every ID ruled; any unresolved applicable blocker holds the stage; judge signs the result. **DONE-WITH-CARRIES** (independent judge zai-glm-5-3-flash at `b595e31`, record `.superpowers/sdd/SPEC/ms42-judge-ruling.md`; every ID CLOSED-ON-BRANCH, zero open applicable P1/P2; blockers for 4.5/4.6 are owner-gated MS-2 items 2.3b/2.5b/2.6). |
 | 4.3 | Rehearse `manage_stage1_launchd.sh:4–39` against an isolated destination: executable paths, script hashes, state compatibility, three labels, minutes 07/12/22; simulate overlap, interrupted switch and recovery. | — | `tests/test_launchd_rehearsal.py` with temp `HOME`; parse generated plists. | Plists match label/minute/path/hash; no file written under the real `~/Library/LaunchAgents`; overlap and interrupted-switch cases recover without two writers. **DONE** (`689d933..405cf85`, 436/436 tests, R2 PASS-WITH-CARRIES in `.superpowers/sdd/SPEC/ms43-review-r2.md`; carries: script writer-lock + hardcoded ROOT → 4.5/separate authorized change, snapshot-mtime flake N1). |
@@ -173,7 +173,7 @@ Run subtasks serially, one delegated agent per subtask.
 **Unblocks:** G-2; Stage 3.
 
 | ID | What | Findings | Test / eval first | Done when |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 5.1 | Deep/delta worker: queue admission in risk order, global 2 in-flight, lease TTL 30m / cap 4h / 5m heartbeat, fencing token checked on every mutation, single-flight, coalesce-never-backfill. | — | `tests/test_worker.py`: cap, expiry, queue order, missed slots, stale token. | Cap never exceeded; expiry fences once and queues/park at two attempts; no backfill; lease identity used by every write. |
 | 5.2 | Reviewer seat and pin discipline: one independent reviewer per PR, tuple `(head, patch_id, base_tree)` at start, same-patch/base re-pin without re-review, `STALE` on substantive change. | — | `tests/test_pins.py`: pin at start, mid-review head change, re-authored commit, base change. | 100% of verdicts carry a tuple that existed at start; no verdict survives a base change; no post path. |
 | 5.3 | Verifier and delta: first-hand re-check of load-bearing claims, whole-diff delta since the last pin, two consecutive clean rounds from distinct passes for `MERGE-READY`, reset on findings/retraction/pin change. | F-04 (policy) | `tests/test_delta.py`: uncited-line defect, clean-round reset, re-pin does not increment. | A new defect on an uncited line is caught by delta; clean rounds only from distinct passes; reset rules asserted. |
@@ -197,7 +197,7 @@ Run subtasks serially, one delegated agent per subtask.
 **Unblocks:** G-3; Stage 4.
 
 | ID | What | Findings | Test / eval first | Done when |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 6.1 | Panel triggers (disagreement, second-pass consequential verdict, case watch, weekly pass), reason codes, 4/week cap, global 2 in-flight, deferral when capped. | — | `tests/test_panel.py`: each trigger, cap reached, non-watch deferral, new-PR no-panel control. | Only reason-coded triggers convene a panel; cap holds; no un-reasoned panel. |
 | 6.2 | Assessor/judge plus `external_oracle` ledger object; emitter and gate downgrade any `MERGE-READY`/`DO NOT MERGE` without a passing oracle to `AWAITING_OWNER`. | — | `tests/test_oracle.py`: missing, FAIL, PASS, owner spot-check, downgrade. | No consequential verdict reaches a gate or publication without a passing oracle; provenance (seat, model, content hash) recorded. |
 | 6.3 | `weekly-pass`: verdict for every admissible PR, off-PR mootness against `main` with landing SHA, parked PRs untouched. | — | `tests/test_weekly.py`: admissible set, MOOT with SHA, parked exclusion, unresolved finding retained. | 100% admissible coverage in the pass; every moot closure cites a landing SHA; zero parked touches. |
@@ -220,7 +220,7 @@ Run subtasks serially, one delegated agent per subtask.
 **Unblocks:** G-4 and steady-state publication.
 
 | ID | What | Findings | Test / eval first | Done when |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 7.1 | Gate inventory (C-10) read before posting: rulesets, required checks, doc gates; refuse a comment form that would create a required-resolution object where not opted in; per-repo routing for the after-the-fact report. | — | `tests/test_gate_inventory.py`: missing ruleset, no-opt-in thread refusal, comment allowed, per-repo route. | No post occurs without a recorded inventory; refusal is explicit, never a silent downgrade. |
 | 7.2 | Publish pipeline: write-ahead intent, four-step gate, hunk re-anchor, pre/post TOCTOU, text gate, ledger receipt (pin, base, IDs, hunk/text hashes, seat/model, oracle), wrapper forbids approve/request-changes/merge/close/reopen/auto-merge, after-the-fact report. | — | `tests/test_publish.py`: stale pin aborts, head raced, failed anchor → `UNANCHORED`+`STALE`, retry no double post, forbidden call rejected. | Every post has a full receipt and TOCTOU record; zero forbidden calls reach the API; duplicate retries are inert. |
 | 7.3 | Threads and retraction: opt-in thread max one per head; correction comment quoting the claim; close follow-up with `retracted`; `resolveReviewThread` only for a bot thread matching a ledger retraction; `disputed_flag` set/clear; immediate alert; no autonomous un-retraction. | — | `tests/test_retraction.py`: retraction resolves bot thread, refuses foreign thread, disputed set/clear, un-retraction rejected. | Retracted thread cannot hold a merge gate; disputed share and flag match the ledger; owner alert recorded. |
@@ -238,7 +238,7 @@ Run subtasks serially, one delegated agent per subtask.
 ## 4. Traceability
 
 | Item | Sev | Where handled | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F-01 | P1 | 2.1, 2.4 | Closed on branch at 62474e8; not deployed |
 | F-02 | P1 | 2.2 | Closed on branch at b7e50a5; not deployed |
 | F-03 | P1 | MS-1; accepted by 1.3 at `f745cd7` | Closed on branch; not deployed |
@@ -266,7 +266,7 @@ M1 gate P3-2 and P3-3 were closed in the `fb37b9a` follow-up (`7ff42e6`, `ab3415
 ## 5. Owner decisions, in blocking order
 
 | ID | Decision | Blocks | Needed by | Default if undecided |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | D-01 | P3-4: accept and document the first-hour legacy-receipt grace, or require a generation after a cutover marker. | 1.2, cutover preflight | MS-1.2 | **Ruled: accept and document**; bound to the cutover hour and single use. |
 | D-02 | F-07 store: the GitHub checkpoint repository is the authoritative, separately administered append-only witness; a dedicated Drive folder is a non-authoritative, hash-verified recovery copy. One protected ref, fast-forward only, force-push and deletion blocked, empty bypass list; a dedicated non-admin writer identity with `contents:write` on that repository only (not the the review bot token). CAS = new commit's parent equals the previously read head, pushed non-force; duplicate `seq` with a different hash = hold, identical `(seq, entry_hash)` = idempotent retry. Record `(seq, entry_hash, ts_utc, release, generation, bundle_root)`; the gate reads GitHub only, requires exact head equality with the local ledger head, and holds on unavailable custody, regression, truncation or a missing prior checkpoint. Drive is never a gate input. Enrollment only after full-chain verification against retained evidence and owner attestation of the initial head; recovery only on an owner-declared incident after full-chain verification with a new epoch marker; never bootstrap from mirrors. An owner-held off-Mac signing key or custodian is an optional additional control whose feasibility the owner must state. | 2.3, 2.5, 4.6 | MS-2.3 (fixture builds may start now; real enrollment is owner-gated) | Hold real enrollment; 2.3/2.5 build against fixtures only; no cutover without an enrolled witness. |
 | D-03 | F-04: one confirmation round after one clean full pass at the identical `(head_sha, patch_id, base_tree_sha)`, requiring a distinct completed pass ID and a distinct seat/model from the first round. A distinct diff commit cannot count: it is a new pin and starts a fresh first round, so plan §9's "or distinct diff commits" is struck. The panel trigger is the second-pass consequential verdict only. At most two infrastructure retries of the same confirmation pass per pin, then `AWAITING_OWNER`. A finding or failed oracle resets `clean_rounds = 0` and starts a new first round. Weekly adverse evidence invalidates readiness, a retraction resets both credits, and parked PRs are non-admissible. | 3.1, 5.3, 5.4 | MS-3.1 | Hold enforcement; Stage 2 cannot reach a second round by rule. |
