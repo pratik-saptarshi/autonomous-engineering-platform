@@ -1,0 +1,5 @@
+# AnyJev — typed-decision readout for the local routing pilot.
+# Pinned at the version audited and trialled in the AnyJev evaluation
+# (~/workspace/Git-SCM/research/anyjev/). Nothing in this repository
+# consumes the dependency yet; the routing pilot is a separate step.
+anyjev==0.3.0
