@@ -1,3 +1,9 @@
+---
+name: plan_review_integrator
+description: "Fold structured review findings into an implementation plan with traceability, epistemic-weighted triage, governance gates, and rollback-safe edits."
+disable-model-invocation: true
+---
+
 # Plan Review Integrator
 
 Fold structured review findings into an implementation plan with full traceability. Use after a roundtable review, or any review with severity-rated findings, when the findings belong in the plan rather than scattered comments.

@@ -1,3 +1,9 @@
+---
+name: neurogenesis
+description: "Use when bootstrapping a project's true architecture, risks, and constraints through an evidence-backed interview and generating the project's initial agent and panel definitions."
+disable-model-invocation: true
+---
+
 # NeuroGenesis Skill
 
 ## Description

@@ -114,7 +114,7 @@ b2ba3c3219307cd8cd4868840e53bd2ba695ae5076dce66532d7013677aa0374  ./.opencode/co
 acc92f1e1c7be807b5534c0b49999d1e25c2cfa5fc1251498f745633967c690c  ./Caddyfile
 f697b170458867f4fba2f1854df9c52c768b8c32a6a2b160c8cd9ebd5fb09e05  ./Dockerfile
 1f6e869a3feff6b4eb07907afc89176562b1f4324389f163d9fd94f09864b44e  ./LICENSE
-b80432c85918839f885a04b9f17a1c35c862fb368a540320610369d0b59d4f69  ./PROVENANCE.md
+45c40ac1eb4966ac6542a30b5fd57b5b75367231c1ff5277036481b162fc0e04  ./PROVENANCE.md
 1eb722652168be7736747dfac5d759d6183cad78fa57b98d8c0e8d9ad0c0c443  ./README.md
 cbe99eb14ea9722f0d8edc9ee1ad183efc5838d976adc93f42da76d1cd6daf5e  ./SECURITY.md
 f78cb9377b5ab6357b1871ab872ded95fd7512f5668bcd248f0b09598ba74350  ./bun-patches/@codemirror%2Fview@6.43.15.patch
@@ -1377,7 +1377,6 @@ ac9663c4ddef7316b830631b936e25cebf93d2f6a7af544ffad21218dbf841be  ./packages/mob
 99c54e51ee601a60fbde8016b2cbf717483bc2e92773be86c9247d02a7fa6ea4  ./packages/mobile/android/app/.gitignore
 461d40ae3c39b4152560adf4e92a94844fd1d0fa22db73e5920eeae3c85afa4f  ./packages/mobile/android/app/build.gradle
 7d979232c9e8b1f6751efc097fcee2b772781681cd72b014e1a2844c64441e07  ./packages/mobile/android/app/capacitor.build.gradle
-5a98426595997ea821e5ec0a8ccd27b734bd4954986558c84ecbbc3ac35611af  ./packages/mobile/android/app/google-services.json
 1cf8c57e8f79c250b0af9c1a5a4edad71a5c348a79ab70243b6bae086c150ad2  ./packages/mobile/android/app/proguard-rules.pro
 b5fdb179b95b8482b94ec95d4f439c304d227ec9e3cbee5f26e11879c53e84a6  ./packages/mobile/android/app/src/androidTest/java/com/openchamber/app/LauncherShortcutsTest.java
 f5f89e9e944b2bcbca47afcead93554945fe7eb658d62108060f12fab40b69b7  ./packages/mobile/android/app/src/androidTest/java/com/openchamber/app/SharedIntentReaderTest.java

@@ -1,3 +1,9 @@
+---
+name: ci_gate_polling
+description: "Poll pull request CI to a trustworthy completion verdict by pinning the head SHA and the expected check set before trusting any poller output."
+disable-model-invocation: true
+---
+
 # CI Gate Polling
 
 ## Pin the expected verdict before polling
