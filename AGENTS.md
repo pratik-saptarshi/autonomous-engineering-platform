@@ -5,7 +5,7 @@ Operating guide for agents working in this repository.
 ## Rule precedence and supersession (adopted 2026-12-13)
 
 - **Precedence ladder.** When governing texts conflict, the higher level wins: (1) Pratik's explicit instruction in the current task → (2) a dated standing rule in AGENTS.md / MEMORY.md → (3) the owning skill → (4) imported reference material. A lower level never overrides a higher one.
-- **Conflicts are surfaced, never silently resolved.** If the ladder does not settle a conflict — the texts sit at the same level, or the higher text is ambiguous — the conflict is reported to Pratik with both texts cited. The model does not pick a winner.
+- **Conflicts are recorded, and escalated only when unresolved.** When the ladder settles a conflict, record the conflict and its disposition (which level won, and why) in the work record. If the ladder does not settle it — the texts sit at the same level, or the higher text is ambiguous — the conflict is reported to Pratik with both texts cited. The model does not pick a winner.
 - **Supersession.** Any note that changes a prior rule must name the rule it replaces, with a date, and the old text is struck or moved to history in the same edit. A note that names nothing it replaces supersedes nothing.
 
 ## Git and review
