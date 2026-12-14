@@ -15,18 +15,19 @@ Use this to **establish or repair** SSOT — messy, legacy, or freshly-scaffolde
 
 ## Workflow
 
-1. Name the truth in scope — the specific fact, value, spec, decision, status, or definition being tracked, not the whole document.
-2. Audit read-only first: enumerate every occurrence across the given artifacts and platforms.
-3. Re-enumerate by a second method — a different search term, synonym, or tool — and confirm it surfaces no occurrence the first pass missed.
-4. Classify each occurrence: exact copy, paraphrase, partial, stale, or contradictory.
-5. Pick the canonical home — the most authoritative and most-maintained location, closest to where the fact actually changes. Never promote a weak copy just because it is convenient; extract a new canonical home if none exists.
-6. Decide the action per non-canonical occurrence: **dedupe** (redundant copy), **reference** (docs should link to canonical, code should import/source/include it, config should use a shared read), or **reconcile** (it disagrees and needs a human call).
-7. Report the audit before editing: a table of occurrences (location · kind · action), the proposed canonical home with a one-line justification, unique details that must be folded into it, contradictions that need a decision, and the exact mutation plan.
-8. Ask for explicit approval to execute the mutation plan. If approval is not given, stop after the read-only report.
-9. Make or extract the canonical home complete and current — fold in any unique detail that lived only in a copy. Never lose information to consolidation.
-10. Reconcile contradictions in the canonical home first; when the correct value is ambiguous, confirm it before replacing anything.
-11. Replace each duplicate with a live reference to the canonical home — for docs, use a link, a "see <home>", a quote-with-link, or a transclude where the platform supports it; for code, use an import/source/include of the shared home; for config, use a shared read from the one maintained file.
-12. Remove the now-redundant copies. Where removal would orphan a reader, leave a one-line pointer instead of deleting outright.
+1. Premise-check, before the audit proper: verify each alleged or seeded conflict the audit was commissioned to find actually exists in the live set, first-hand. A seed that does not exist is struck from the audit's exit criteria and reported as absent — never "found" by construction. Draw the audit's pinned set from verified ground truth, and exclude quarantined content by rule: named, counted, never read around. This is the audit-side form of the rule below — never invent drift to justify a consolidation. Precedent: the 2026-12-13 AEP Phase 1 instruction audit — the seeded writing-style conflict (sentence case vs Title Case, paragraph caps) was verified absent across the active instruction set (sentence case unanimous; Title Case only in skill.yaml title metadata; the STE paragraph cap STE-scoped), and the audit's one true conflict was found elsewhere (the publication-signature fallback).
+2. Name the truth in scope — the specific fact, value, spec, decision, status, or definition being tracked, not the whole document.
+3. Audit read-only first: enumerate every occurrence across the given artifacts and platforms.
+4. Re-enumerate by a second method — a different search term, synonym, or tool — and confirm it surfaces no occurrence the first pass missed.
+5. Classify each occurrence: exact copy, paraphrase, partial, stale, or contradictory.
+6. Pick the canonical home — the most authoritative and most-maintained location, closest to where the fact actually changes. Never promote a weak copy just because it is convenient; extract a new canonical home if none exists.
+7. Decide the action per non-canonical occurrence: **dedupe** (redundant copy), **reference** (docs should link to canonical, code should import/source/include it, config should use a shared read), or **reconcile** (it disagrees and needs a human call).
+8. Report the audit before editing: a table of occurrences (location · kind · action), the proposed canonical home with a one-line justification, unique details that must be folded into it, contradictions that need a decision, and the exact mutation plan.
+9. Ask for explicit approval to execute the mutation plan. If approval is not given, stop after the read-only report.
+10. Make or extract the canonical home complete and current — fold in any unique detail that lived only in a copy. Never lose information to consolidation.
+11. Reconcile contradictions in the canonical home first; when the correct value is ambiguous, confirm it before replacing anything.
+12. Replace each duplicate with a live reference to the canonical home — for docs, use a link, a "see <home>", a quote-with-link, or a transclude where the platform supports it; for code, use an import/source/include of the shared home; for config, use a shared read from the one maintained file.
+13. Remove the now-redundant copies. Where removal would orphan a reader, leave a one-line pointer instead of deleting outright.
 
 ## Rules
 
