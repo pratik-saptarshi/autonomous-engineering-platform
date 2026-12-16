@@ -4,7 +4,7 @@ c1e771443489255924688abf8a2343fba45ad5ec1900f573cc591bf43c2823ce  ./adopting-ext
 093fc6a2ca87cef0344728c55b06a5759a65eb560a244b68cf09ca9702f54e00  ./aim/SKILL.md
 f79b8dd4c4ff1dc59f0ce9034059707931afee13eeb2c4b8b496030b849e82fd  ./api-only-flag-fallback-route/SKILL.md
 b799ab081703e7821ae5096d2c1abdf14bbdc75e8ea1c4045998c36ed6db9706  ./archify/LICENSE
-cbbb4c47facd2d605e72074e8cbee243f2a552852c6b209255efa900760823af  ./archify/SKILL.md
+a7149332ca459481143a992bcd7e968fa9731f7d5221d2631fd74fa2b60f955c  ./archify/SKILL.md
 9e79324166fc7ef416be72aa5af69dc645d21c111f19e33992d543e358507813  ./archify/THIRD_PARTY_NOTICES.md
 c1ab7c666206842a02b35b30770dac0d7a10156ed401c9defc3f02a754d89e90  ./archify/assets/JetBrainsMono-OFL.txt
 4fe243de7448f83d2123e987db5ec2539b662480a6e3ce3c90deb9e0c9ad11ef  ./archify/assets/template.html
@@ -124,7 +124,7 @@ dcdf298ff1fa4c19edd19e27001fe5655580e658d0cda3f945dc8eb38c757435  ./archify/refe
 bf5d73ea65e18b5c60ce31099b0d5166b319bd4fe8b04aab93a8281469c9fca5  ./archify/references/authoring-contract-modes.md
 baecc021ac32d93794a47e9cb8bec148e78d44a4ab38d2956168383edbd01968  ./archify/references/authoring-contract-repository.md
 ac8bb40d2beb0afd3a49ff77d52044b189374119f090af1afa6b2b7643294314  ./archify/references/authoring-contract.md
-11a2c60b31cb8a4bc19e83ff2e8351c1b5af93cfa091512e6d053a13288eaf6c  ./archify/references/authoring-defaults.md
+55cfb44800af3a82011128c93875736bd8af0eb3e440e6466fe42bacfec7d65d  ./archify/references/authoring-defaults.md
 d6e1a6ceafd07e48f27caf01655ea642365a5416ed0543b4022ca62750b58f0f  ./archify/references/brand-marks.md
 f7141134daebda473c8be8062b85231edf140174745e7275297ecf841db403c6  ./archify/references/delivery-browser-and-static-checks.md
 86418a8307ae0cfd55f8431afbe197529596bf5afc45c9cdd33c7870655c4ff7  ./archify/references/delivery-compare-recovery.md
@@ -152,7 +152,7 @@ ed180a39c00bec377bde0c48c8af798bb93e97d0cf006dd321a9ba14d5c50d7e  ./archify/rend
 a646f6e5450bfcde6bd0aac23487d0f9d7feb947b307079f9a6f2df27087fe93  ./archify/renderers/explainer/render-explainer.mjs
 f245c6000c6f42a122071b0125d3a209f56a93ff20c6a2a5cb9d1c92095ba2b4  ./archify/renderers/lifecycle/README.md
 b700af01fa3848d7dfdf492b9efaccc7b384e6ad509a75bf9ac9af2038e4efc6  ./archify/renderers/lifecycle/render-lifecycle.mjs
-6e721c4f0c39b4aef69aa62880e30c51e4f0325eaa8afa2345822eeddc629c56  ./archify/renderers/sequence/README.md
+563aa8ed99b6c8209747486ead27cd8d36932fe728a32a8e836700fd7ab16c03  ./archify/renderers/sequence/README.md
 249689c4de5636bf7d746a04b3369f5576b91f76ea533502b313f943da4a8a95  ./archify/renderers/sequence/render-sequence.mjs
 f804d66d1801ac2dadc9d0a4c334645cfbb7a8cd1a7de112ddfb952c056a580b  ./archify/renderers/shared/atomic-output.mjs
 3f3b63cd9cfd242968a739ca703291d7788567ec5699b5e7d6a11a4079e15917  ./archify/renderers/shared/automatic-labels.mjs
@@ -192,7 +192,7 @@ df95d32ef3b790c9b830f5e7a5741d71ae14b9f602d65db84bc60235a74d3290  ./archify/rend
 a84fa7570341166e9190892b4ab9bd5fd1ac63290cc9ec5a48dcaaf8a4183a3f  ./archify/renderers/workflow/workflow-compiler.mjs
 47729f32eae163c05c249cc0a663949fae745a9c74fe9548c83eb361b31e285a  ./archify/renderers/workflow/workflow-migration-geometry.mjs
 3ee6e83c3a5279e1af2b06db39fd39c3348264b2daa159a94cda3e1d8de5ed7c  ./archify/renderers/workflow/workflow-placement-repair.mjs
-02a2cd568f7348b5593d840157d7e7a3972b33c41381e977fcc73961dd13d342  ./archify/schemas/README.md
+833ae93573fbe9d3d84c4770ffcefb099dad8dc21da164676cf21268efb611bf  ./archify/schemas/README.md
 aef992b585a18a4016b8207254fe43a6227b0d45322a1ba95e0f69a80fc8f8c1  ./archify/schemas/architecture.schema.json
 0ecfb9948563166c4f23df784d618ddd93f003ee61402a9349c5f63b0284ff2a  ./archify/schemas/class.schema.json
 3bb6bde1122ebc1d47f73cf12400015baa0c7e5650e5780b0e89773d7ead4def  ./archify/schemas/common.schema.json
