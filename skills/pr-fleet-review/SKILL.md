@@ -1,6 +1,6 @@
 ---
 name: pr-fleet-review
-version: 1.0.2
+version: 1.0.3
 author: pratik-saptarshi
 description: >-
   Batch review of a fleet of open PRs on one repository: pin the inventory
@@ -30,6 +30,9 @@ Do NOT use for: a single PR (ordinary review suffices), findings on our own PR u
 - **A red CI is not a finding against the PR until proven otherwise.** A failure claimed to be a pre-existing flake must be proven as such against the base branch — the same failure reproduced or observed on the base — never assumed.
 - **Merges are always the owner's separate decision.** No verdict, however clean, arms auto-merge or merges anything.
 - **Publication is gated.** Nothing is posted to GitHub until the owner directs publication, and every posted text passes the outgoing-text gate (factcheck, humanizer, conciseness) first.
+- **A review trigger is a change, not a clock.** An unchanged head is never due from elapsed time; only a head SHA change (new commit/push or base-merge head movement) or an explicit owner request or author request for re-review triggers a review. One review per (PR, head), deduplicated across lanes: if any lane already reviewed the current head, suppress the repeat post unless the owner explicitly requests re-review.
+- **The merge gate is evaluated at the merge instant.** A merge is honored only when the pinned and merged heads match, formal approval exists on the exact head (comment-level approval is not formal merge clearance), and every required check completed success before the merge timestamp; a failing or pending required check at merge is a breach recorded as NOT HONORED.
+- **Attribute a red main test, never assume flake.** After merge, check the base-branch CI at the merge commit and later runs; a modified test introduced by the PR that turns red on main is a follow-up finding (introduced by the PR), while a failure already present on base is inherited and attributed to its origin commit on base, not to this PR.
 
 ## The Programme
 
@@ -48,7 +51,8 @@ Stage 6: Re-review  → finding-by-finding on every author fix push
 - Enumerate every open PR in scope from the live repo state: number, title, author, head SHA, base branch, additions/deletions, changed-file count, draft state.
 - Record the inventory in the run's records directory before any review starts; it is the baseline every later drift check compares against.
 - **Out-of-scope states stay on record.** A PR in the programme's scope that is no longer open still gets an inventory entry with its state: closed by an automated guard (see Guard-closed PRs below), or already merged under a target a later ruling superseded (see Stale-target merges below). Such entries are not reviewed as open PRs and are not dropped as routine closures or routine merges.
-- **Gate:** inventory complete and recorded; no in-scope PR missing.
+- **Re-review trigger and same-head dedup (standing lanes).** Read a shared per-PR ledger of reviewed heads and lanes before selecting work. An unchanged head is never due from elapsed time (there is no 5-hour repeat); the only due reasons are never-reviewed, revised head, or an explicit owner request or author request for re-review. Record every reviewed (PR, head, lane) and let any lane's review on the current head suppress posting from all other lanes.
+- **Gate:** inventory complete and recorded; no in-scope PR missing; no due item is an unchanged already-reviewed head.
 
 ### Stage 1 — Independent review
 
@@ -83,14 +87,17 @@ Stage 6: Re-review  → finding-by-finding on every author fix push
 - On the owner's direction only, publish each PR's review. Every text passes the outgoing-text gate and carries the publication signature.
 - Each review opens with its **merge-status label line**, mapped mechanically from the verdict (e.g. "Merge status: MERGE WITH FIXES"), so the verdict is readable without opening the body.
 - Post in COMMENT state by default. CHANGES_REQUESTED or APPROVE follow-ups are posted only where the owner directs them per PR.
+- **Same-head repost gate:** before posting, compare the current head SHA with the PR's reviewed-head ledger and baseline state (tree, state, check IDs, latest comment/review IDs). If unchanged since an existing review on that head, suppress the post unless the owner explicitly requested a re-review; never queue a timer that re-posts an unchanged head.
 - **Gate:** published reviews match the judged verdicts exactly; nothing posted beyond the owner's direction.
 
 ### Stage 5 — Landing
 
 - Merges execute only on the owner's separate, per-PR direction. Immediately before each merge, verify the live head still equals the pinned head; a moved head returns that PR to Stage 1.
 - **Execution-time re-verification (fleet context):** in a landing sequence, each PR's head and diff identity is re-verified at its own execution moment, not just at Stage 0 census time — earlier landings, owner actions in the UI, and author pushes can all move a later PR's head after the census. Where a moved head turns out to be a parallel hand (the owner's or another lane's), apply the **Execution-Time Parallel-Hand Verification limb of `authorization-currency-check`**: verify the parallel work byte-for-byte against the verified pin; identical work proceeds with the parallel hand reported honestly, a different diff stops that PR's landing and is surfaced — never duplicated, overridden, or silently absorbed. The limb itself lives in that skill; this stage only invokes it.
+- **Merge-instant gate check:** record pinned head, merged head, merge timestamp, formal review state at the exact head, and required-check completion timestamps. Require formal approval on the exact merged head (comment-level approval is not formal approval) and every required check completed success before the merge timestamp. After merge, classify mismatched head, missing formal approval, formal CHANGES_REQUESTED at head, required check failed before merge, or required check pending/in-progress/queued at merge as breaches — NOT HONORED.
+- **Inherited failures:** when a required check fails with a shape already present on base, prove it from base content/diff and attribute it to the origin commit on base; an inherited failing required check still means the head is not green and blocks merge absent a recorded owner override.
 - Execute in the Stage 3 sequence; verify the merge result and the new base head after each landing before starting the next.
-- **Gate:** each merge verified against its pinned head, or the PR is out of the sequence with the reason recorded.
+- **Gate:** each merge verified against its pinned head, plus the merge-instant gate check, or the PR is out of the sequence with the reason recorded.
 
 ### Stage 6 — Finding-by-finding re-review
 
@@ -99,6 +106,12 @@ Stage 6: Re-review  → finding-by-finding on every author fix push
 - Re-list review threads after fetching the latest state — new findings may have landed post-fix — and verify thread state, not just code state.
 - Update the PR's verdict per finding (closed / open / re-scoped) and overall; return to Stage 4 for any publication the owner directs.
 - **Gate:** every original finding carries a current disposition backed by its closing hunk or a stated reason it remains open.
+
+### Post-merge follow-up audit
+
+- After a PR merges, check base-branch CI at the merge commit and the next run. Attribute any red test first-hand: **introduced by the PR** when the PR diff touched the failing file/test, the PR patch introduced the failing shape, the file's latest main commit is the PR merge, and base lacks the failing shape; **inherited** when base already carried the failing shape (attribute to the origin commit on base, not this PR); **unknown** when neither is proven, which is reported as unknown and never assumed to be a flake.
+- A modified test introduced by the PR that turns red on main later is a follow-up finding even if the merge-time snapshot looked green; record it under FOLLOW-UP FINDINGS — no revert with the attribution evidence.
+- **Gate:** every merged PR's main-CI follow-up is classified introduced, inherited, or unknown with its evidence; no red main test is silently dropped.
 
 ## Guard-closed PRs, stale-target merges, and mid-programme intake
 
