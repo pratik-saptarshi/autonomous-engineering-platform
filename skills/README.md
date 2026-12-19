@@ -72,6 +72,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | plannotator-gate | Authored locally | MIT | Mechanical plan-approval gate over the pinned Plannotator tool: owner reviews and annotates plans, decision archive preserved; pattern in ops/tool-adoption/ |
 | plannotator-inbox | Authored locally | MIT | Asynchronous owner decision queue over the Plannotator Inbox: batched rulings routed back to the asking session; pattern in ops/tool-adoption/ |
 | post-merge-spot-check | Authored locally | MIT | Gate battery on a merged PR at its pinned head: merged-tree behaviour, byte comparison, independent oracle, attribution proof |
+| post-merge-verification | Authored locally | MIT | Re-verify a merged PR's unfixed panel findings against main; file survivors, reconcile filed issues |
 | pr-fleet-review | Authored locally | MIT | Batch review of a repo's open PRs: pinned inventory, one reviewer per PR, fixed verdict taxonomy, gated publication |
 | prepare-to-checkpoint | Authored locally | MIT | Agent prepares to the irreversible step; the owner executes it |
 | prism | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
