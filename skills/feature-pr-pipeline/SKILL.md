@@ -58,6 +58,19 @@ Stage 7: Merge      → auto-merge (`gh pr merge --squash --auto`) on repos unde
 
 - Follow `writing-plans`. Additionally, give every task a **TDD check script** (shell assertions in `/tmp`, never committed): it must FAIL on the unmodified tree (RED) and PASS after the edit (GREEN).
 - **Idempotence prompt:** if a task touches persistent state, crash recovery, or an ingest boundary, its plan must answer two questions — what happens if the operation runs twice, and what happens if the previous run crashed halfway? — by stating the expected end state compared with a single clean run, or by naming any difference from that end state as accepted.
+- **Shared-gate stress + failure-mode prompt:** if a task touches a
+  shared gate, lock, reservation, or ledger, its check script must
+  additionally include (a) a concurrency stress run with a stated
+  trial count — run it multiple times against the unmodified tree and
+  record the failure range (RED), then the same trial count green
+  after the fix (GREEN); and (b) a fail-open / fail-closed
+  classification for each call shape the change touches, with a
+  residuals line naming any call shapes left uncovered. Reference the
+  governing contract for the gate's semantics (e.g. the ghg gateway's
+  classification of mutating vs read calls) rather than copying its
+  exit-code tables into the plan — the contract stays the single
+  source of truth.
+- Capture repo-specific rules in the plan's Global Constraints (e.g. no `bd` in worktrees, provenance hash updates, Markdown-only).
 - Capture repo-specific rules in the plan's Global Constraints (e.g. no `bd` in worktrees, provenance hash updates, Markdown-only).
 - **Refile runs:** when this run is the refile of a Dependabot PR that an automated guard closed for touching a protected tree, the plan opens with the refile packet and copies its three enumerated values into the Global Constraints: the corrected target tree, the dependency change, and the ruling that authorises the refile. The branch is built against the corrected target tree from Stage 0 onward. The run never reopens the closed Dependabot PR, edits the protected tree, or modifies the guard that closed it — if the packet's corrected tree and the change's actual diff disagree, stop and return the packet for a fresh ruling.
 - **Gate:** plan covers every task with a RED-verified check script; Global Constraints recorded.
