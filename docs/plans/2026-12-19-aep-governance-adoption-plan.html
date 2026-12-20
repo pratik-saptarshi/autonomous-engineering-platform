@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Execution Plan v2 — Citation-Stub Index for AEP (GOVERNANCE.md)</title>
+<style>
+  body { font-family: Georgia, 'Times New Roman', serif; max-width: 880px; margin: 2em auto; padding: 0 1.2em; color: #1a1a1a; line-height: 1.55; background: #fdfdfa; }
+  h1 { font-size: 1.55em; border-bottom: 3px double #444; padding-bottom: .3em; }
+  h2 { font-size: 1.2em; margin-top: 1.6em; border-bottom: 1px solid #bbb; padding-bottom: .15em; }
+  h3 { font-size: 1.05em; margin-top: 1.2em; }
+  .meta { color: #555; font-size: .92em; }
+  .verdict { background: #eef4ee; border-left: 4px solid #3a7d3a; padding: .7em 1em; margin: 1em 0; }
+  .skip { background: #f7eeee; border-left: 4px solid #a33; padding: .7em 1em; margin: 1em 0; }
+  .note { background: #f4f1e6; border-left: 4px solid #b89b3e; padding: .7em 1em; margin: 1em 0; }
+  table { border-collapse: collapse; width: 100%; margin: .8em 0; font-size: .95em; }
+  th, td { border: 1px solid #bbb; padding: .4em .6em; text-align: left; vertical-align: top; }
+  th { background: #eee; }
+  code { font-family: 'SF Mono', Consolas, monospace; font-size: .9em; background: #f0f0ea; padding: 0 .25em; }
+  ul, ol { margin: .4em 0 .8em 0; }
+  li { margin: .25em 0; }
+</style>
+</head>
+<body>
+
+<h1>Execution Plan v2 — Citation-Stub Index for AEP</h1>
+<p class="meta">Status: <strong>DRAFT for owner review.</strong> Decisions D1′ and D2′ were approved 2026-12-19. D1′ (the admission test as a standing rule in the environment <code>AGENTS.md</code>) is already in force and needs no work under this plan. This plan covers <strong>Item 2 only</strong>: the conditioned citation-stub index. No repo change and no environment-file change is authorized until the owner approves this plan.<br>
+Governing texts: proposal v2 (<em>Scoped Proposal v2 — Governance Machinery for AEP</em>, 2026-12-19) and the adversarial panel record behind it. This plan <strong>supersedes the v1 execution-plan draft of the same date</strong>, which was written against the panel-killed v1 scope and was never committed or pushed.<br>
+Execution follows the feature-pr-pipeline for the repo work: plan → implement (subagent-driven) → independent review → hygiene → PR → gate. Merges are the owner's tap.</p>
+
+<h2>Executive takeaway</h2>
+<p>One PR lands a <code>GOVERNANCE.md</code> at the AEP repo root that is an <strong>index, not a register</strong>: per entry, a permanent <code>AEP-</code> ID, a one-line obligation statement, and a source pointer to the owning text — no restated law, except full text for rules that have no owning skill, carried from the higher-precedence runtime text. Around that PR sit three conditioned pieces of work: a tranched census (contested wordings capped at 10 owner-decision items per tranche, shipped as a separate artifact so adjudication never blocks enumeration), a one-line amendment to the precedence ladder ranking the index at level 4, and a drift check for the index folded into the daily skill-sync census, which this lane owns. Expected size at the approved narrow scope: ~55–75 entries; expected owner-decision queue: 15–30 items across tranches.</p>
+
+<h2>Conditions carried from D2′ (all binding on this plan)</h2>
+<table>
+<tr><th>Condition</th><th>How the plan honors it</th></tr>
+<tr><td>Narrow scope (D5)</td><td>Census sources are limited to the set in T1. Other projects' rules and the wider skill tail are out.</td></tr>
+<tr><td>Citation-stub form</td><td>T3's entry format: ID + one-line obligation + source pointer. Full text only for skill-less rules, per the divergence default below — and see open item C1.</td></tr>
+<tr><td>Owner + cadence</td><td>Owner: the Eng — AEP lane, acting through the daily skill-sync census (T6). Index amendments ride the same PR as the rule change they track (steady state, after this plan).</td></tr>
+<tr><td>Ladder amendment</td><td>T5: one dated line added to the precedence ladder in the environment <code>AGENTS.md</code>, ranking the index at level 4 as a citable pointer subordinate to the owning texts.</td></tr>
+<tr><td>Stability criterion</td><td>T1 dates every rule's last substantive change; only rules unchanged ≥ 60 days are indexed. Younger rules are listed as pending-stability and join a later tranche.</td></tr>
+<tr><td>Tranched census</td><td>T2: contested wordings ship as a separate artifact, ≤ 10 per tranche, both texts cited; enumeration and the index PR never wait on adjudication.</td></tr>
+<tr><td>Pre-decided class</td><td>T0: repo text the environment repudiates (the repo <code>AGENTS.md</code> signature line is the known instance) is dispositioned before counting begins — recorded as pre-decided, never indexed, never queued.</td></tr>
+<tr><td>Divergence default (replaces v1's D4)</td><td>The higher-precedence text is carried and the divergence flagged; for skill-less rules, <code>AGENTS.md</code> over <code>MEMORY.md</code>. Nothing is silently resolved.</td></tr>
+<tr><td>Form rules</td><td>IDs <code>AEP-&lt;FAMILY&gt;-&lt;n&gt;</code>, permanent, never reused; families per T3; in-line ledger in the source's shape (Retired / Deleted / Moved), one ledger, one home; a citation of an ID must quote the rule's operative sentence — stated in the index's own header so the convention travels with the file.</td></tr>
+<tr><td>Pointer-only for environment-wide rules</td><td>Deletion, ghg, and their peers get pointer entries, never restatements — the index never claims to be their home. (See C1 for the one place v2's texts pull against each other.)</td></tr>
+<tr><td>Lineage</td><td>Per-section attribution in the ledger; Apache-2.0 credit attaches only to the adapted machinery (ID / ledger / admission-test forms), never to AEP-original rules.</td></tr>
+</table>
+
+<div class="note">
+<h3 style="margin-top:0">Open item C1 — one internal tension in v2, surfaced for the owner's ruling at plan review</h3>
+<p>Proposal v2 states in one place that full text appears in the index "only for rules with no owning skill (the deletion-rule class), carried from the higher-precedence runtime text," and in its form rules that "environment-wide rules (deletion, ghg) get pointer entries, never restatements." The deletion rule is both skill-less and environment-wide, so the two statements prescribe different forms for the same entry. Per the standing conflict rule, this plan does not pick a winner. <strong>Working assumption for drafting (flagged, reversible):</strong> the form rule governs — deletion and ghg are pointer-only — because it is the more specific statement and the one the conditions list repeats; the skill-less full-text clause then applies to any in-scope rule that is neither environment-wide nor skill-owned. If the owner rules the other way at plan review, exactly two entries change form. Nothing else in the plan depends on the answer.</p>
+</div>
+
+<h2>Global constraints</h2>
+<ul>
+<li>Branch model: PRs target <code>develop</code>; branch name <code>feat/governance-index</code>; Conventional Commit subjects and PR titles; commit author <code>Musebot-Astro &lt;6238157+pratik-saptarshi@users.noreply.github.com&gt;</code>.</li>
+<li>All GitHub calls through the ghg gateway (<code>GHG_ACTOR=governance-index</code>); pre-flight pushes with <code>ghg check</code>; on exit 75, stop and report the stage reached. Run the repo's <code>actionlint</code> gate before any push if workflows are touched (none are expected).</li>
+<li>No substance changes: the index restates nothing and settles nothing. Any census finding that would change what a rule <em>means</em> goes to the tranche queue, not into the index.</li>
+<li>The PR body passes the pipeline's Stage 5 scrub + humanizer checklist before posting and after every body edit. Run the policy-delta differ; if it requires a token, the token goes in the body and is regenerated after any new commit.</li>
+<li><code>GOVERNANCE.md</code> is Markdown under the repo's own conventions and must pass the repo's markdownlint config with zero issues.</li>
+<li>The environment <code>AGENTS.md</code> ladder amendment (T5) is a separate, dated edit made by this lane at execution time — it is not part of the repo PR, and it names this adoption as its authority.</li>
+</ul>
+
+<h2>Tasks</h2>
+
+<h3>T0 — Pre-decisions and exclusions (before any counting)</h3>
+<p>Enumerate the pre-decided class: repo texts the environment repudiates or that are not rules at all (the repo <code>AGENTS.md</code> signature instruction is the known instance). Each gets a one-line disposition in the census record: <em>not a rule — excluded, pre-decided</em>, with the reason. This list is closed before T1 counting begins, so the census denominator is honest.</p>
+<p><strong>Check.</strong> The census record's exclusion list exists and is dated before the first census row; every exclusion names its reason.</p>
+
+<h3>T1 — Census at narrow scope</h3>
+<p><strong>Sources (the whole scope):</strong> the environment <code>AGENTS.md</code> (standing-rules sections); <code>MEMORY.md</code> and the AEP topic file it points to (<code>~/memory/topics/aep-neuro.md</code>); the <code>pr-review-loop</code> skill; the panel rules as recorded in the panel triggers and lane records; the AEP lane charter (this lane's memory file). The repo's own <code>AGENTS.md</code> is swept for completeness, with T0's exclusions applied.</p>
+<p><strong>Method.</strong> Two passes, reconciled, as in the v1 draft (section-by-section read, then a normative-marker sweep). Each census row records: short obligation statement (one line), every source location, the owning text under the precedence ladder, the date of the rule's last substantive change (from the dated notes and skill history — this feeds the stability criterion), any divergence between sources, and a proposed family. Rows are classified: <em>index-ready</em> (stable ≥ 60 days, uncontested), <em>pending-stability</em> (younger than 60 days), or <em>contested</em> (divergent wordings — to T2).</p>
+<p><strong>Output.</strong> The census artifact (HTML, in the AEP goal's <code>hidden_files/</code>), with counts per class. Expected total at this scope: ~55–75 index-ready + pending entries.</p>
+<p><strong>Check (RED→GREEN).</strong> RED: no enumerated inventory of these sources exists today (count 0). GREEN: every named source shows both sweep marks; every row carries a source location, an owning text, and a last-change date or an explicit <em>undated</em> flag (undated rows default to pending-stability, never index-ready).</p>
+
+<h3>T2 — Owner-decision tranches</h3>
+<p>Contested rows are batched into tranches of ≤ 10, each shipped to the owner as its own artifact (both texts quoted, the ladder's reading stated, a recommendation attached but the decision left open). Adjudication proceeds at the owner's pace and never blocks T3: the index is drafted from index-ready rows plus any tranches already adjudicated; un-adjudicated rows are simply absent until a follow-up amendment PR adds them (T7). Expected queue: 15–30 items, i.e. 2–3 tranches.</p>
+<p><strong>Check.</strong> No tranche exceeds 10 items; every item cites both texts; the queue count in the census artifact equals the sum of tranches shipped + items remaining.</p>
+
+<h3>T3 — Draft GOVERNANCE.md</h3>
+<p>Structure: a short header (what this file is — a citation index, not a source of law; the ladder ranks it at level 4; the citation convention: quoting an ID means quoting the rule's operative sentence); the register grouped by family — families as approved: <code>REV</code> (review loop), <code>PNL</code> (panels), <code>MRG</code> (merges), <code>VAL</code> (validation of findings and review comments), <code>GHG</code> (gateway), <code>DEL</code> (deletion / destructive actions), <code>BRN</code> (branch &amp; release model), <code>GOV</code> (governance meta, incl. precedence and admission), with the census free to propose peer families if the enumeration demands them (any addition is named in the PR body). Per entry: ID, one-line obligation, source pointer (file + section; for skills, the skill name). Full text only where the C1 ruling allows. The in-line ledger closes the file: initial allocation recorded at creation; Retired / Deleted / Moved sections present from day one, empty until used; per-section attribution per the lineage condition.</p>
+<p>IDs are allocated in census order within each family and <strong>freeze when the PR opens</strong>; an entry dropped afterward retires in the ledger, its ID never reused.</p>
+<p><strong>Checks.</strong> markdownlint zero issues; a mechanical pass verifies every ID matches <code>AEP-[A-Z]+-[0-9]+</code> with no duplicates; every source pointer resolves to a real file and section (scripted against the census sources); every index-ready census row appears exactly once in the draft, and nothing appears that the census does not carry.</p>
+
+<h3>T4 — Independent fidelity audit</h3>
+<p>A fresh reviewer (never a census or drafting hand) checks: every entry's one-line obligation against its owning text — does the line faithfully carry the obligation without strengthening, weakening, or widening it? (All entries: the count is small enough that sampling is unnecessary.) Plus the pointer-resolution and census-completeness checks from T3, re-run independently. Any failure is a finding: fix the line, reclassify the row to T2, or drop the entry — never ship a line the audit flags.</p>
+<p><strong>Gate.</strong> Zero unresolved audit findings; the T2 queue and the pending-stability list are final as of the draft.</p>
+
+<h3>T5 — Ladder amendment (environment AGENTS.md)</h3>
+<p>One dated line added to the precedence ladder in the environment <code>AGENTS.md</code>: the citation index (<code>GOVERNANCE.md</code> in the AEP repo) ranks at level 4, as a citable pointer subordinate to the owning texts it points to. The edit follows the supersession discipline (it names the ladder it amends and its authority: D2′, 2026-12-19). Sequenced with the PR: the amendment is applied when the index PR opens, so the ranking exists from the index's first day.</p>
+<p><strong>Check.</strong> The ladder section reads consistently end-to-end after the edit (no other rung's text altered — verified by diff).</p>
+
+<h3>T6 — Skill-sync census extension (the drift check)</h3>
+<p>Extend the daily skill-sync census with an index check, run against the repo's <code>GOVERNANCE.md</code> on <code>develop</code>: (a) every ID is well-formed and unique; (b) every source pointer still resolves (file exists; section heading still present); (c) the ledger's counts match the register's entries. A failure is reported in the sync run's record like any other drift — it never auto-edits the index. The extension is a change to the sync run's checklist/record, not to any repo file.</p>
+<p><strong>Check.</strong> A dry run against the pre-PR tree reports the index as absent (expected state, not an error); the first post-merge run reports the check passing.</p>
+
+<h3>T7 — The PR, and follow-up tranche PRs</h3>
+<p><strong>PR 1</strong> carries exactly: <code>GOVERNANCE.md</code> (new), a one-line discoverability pointer in the repo <code>AGENTS.md</code> (flagged here as a plan addition for the owner's review — v2 does not name it; it is how a repo reader finds the file), and this plan under <code>docs/plans/</code>. Gates: Stage 3 whole-branch review, Stage 4 hygiene, CI green, the pr-review-loop census on the exact head (~15 min after opening and after any push), Codex clean on the final head, zero unresolved threads, policy-delta token current. Sourcery's quota exhaustion (until 2027-01-06) is recorded as a NO-SHOW if it does not review — never as a pass. <strong>Stage 7 stops for the owner's merge tap.</strong></p>
+<p><strong>Follow-ups (steady state, not part of PR 1's gate):</strong> as T2 tranches are adjudicated and pending-stability rules cross 60 days, small amendment PRs add their entries — each riding, where applicable, the same PR as the rule change it tracks. Each follow-up re-runs T3's mechanical checks and the pr-review-loop.</p>
+
+<h2>Out of scope (binding)</h2>
+<div class="skip">
+<ul style="margin-bottom:0">
+<li>No full-text register, no guarantees list, no separate constitutional instruments, no resident or always-loaded text — the panel killed v1's form and this plan does not revive any part of it.</li>
+<li>No change to any rule's substance; no changes to skills, ghg, branch protection, or panel triggers.</li>
+<li>No vendoring of the source repo.</li>
+<li>Other projects' rules (DAP, replay-core, NeuroStrata) and the wider skill tail stay out of the index.</li>
+<li>Adoption of ID citations in lane charters and panel verdicts is encouraged by the convention note in the file's header, not mandated or executed under this plan.</li>
+</ul>
+</div>
+
+<h2>Risks and mitigations</h2>
+<table>
+<tr><th>Risk</th><th>Mitigation in this plan</th></tr>
+<tr><td>Unowned drift — the index quietly goes stale (Risk Assessor P1)</td><td>A named owner (this lane) plus a mechanical drift check inside an existing daily census (T6); amendments ride the rule-change PR, so freshness is a by-product of the change itself.</td></tr>
+<tr><td>Precedence inversion — the index read as law above its sources (Risk Assessor P1)</td><td>The ladder amendment (T5) ranks it at level 4 in the governing text itself; the file's header states it is a pointer, not a source; entries carry no operative text beyond one line.</td></tr>
+<tr><td>Unbounded census disputes stall the work (Risk Assessor P1)</td><td>Tranches cap owner items at 10 and ship separately (T2); the index never waits on adjudication.</td></tr>
+<tr><td>The one-liner drifts from the rule it names</td><td>T4 audits every line against its owning text; the citation convention (quote the operative sentence) keeps citers anchored to the source, not the stub.</td></tr>
+<tr><td>Scope creep back toward a register</td><td>The out-of-scope box is part of the approved conditions; expansion needs a new owner decision.</td></tr>
+</table>
+
+<h2>Definition of done</h2>
+<ul>
+<li>T0 exclusions recorded; census complete with both passes reconciled and every row classified.</li>
+<li>Tranche 1 of the owner-decision queue shipped (further tranches proceed at the owner's pace and do not block the rest).</li>
+<li><code>GOVERNANCE.md</code> drafted per T3, lint-clean, pointers resolving, fidelity audit clean.</li>
+<li>Ladder amendment applied to the environment <code>AGENTS.md</code> (T5) when the PR opens.</li>
+<li>Skill-sync census extension live, with its first post-merge run passing (T6).</li>
+<li>PR 1 open against <code>develop</code>, gate-clean on its final head, stopped at Stage 7 for the owner's merge tap.</li>
+</ul>
+
+<p class="meta">Cost, per the panel's feasibility seat: ~2–4 days elapsed at this scope, plus the owner's adjudication time on the tranched queue (~1–2 hours total, batched). Steady state: ~10–20 minutes per rule change, inside the same PR.<br>
+Prepared 2026-12-19 by the Eng — AEP / Defense Factory lane. Working state: this draft sits uncommitted on the local branch <code>docs/governance-adoption-plan</code>; nothing has been pushed. On plan approval, the execution branch is cut fresh from the then-current <code>develop</code> and this file travels with PR 1.</p>
+
+</body>
+</html>
