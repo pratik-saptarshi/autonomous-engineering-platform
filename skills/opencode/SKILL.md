@@ -78,7 +78,7 @@ Configured providers (in `opencode.json`): built-ins `opencode` and `opencode-go
 
 ### Standing routing rules (the user's, not defaults)
 
-- **OpenRouter: free models only.** Never register or call a paid OpenRouter model.
+- **OpenRouter: free models only.** Never register or call a paid OpenRouter model — sole exception: the dedicated provider `openrouter-paid`, which carries exactly two paid models, `mistralai/mistral-5-flash` and `mistralai/mistral-5-nano` (added 2026-12-19 at the user's direction).
 - **Openference free models 402 below a $1 account balance** — check the gate before promising the seat; never top up to clear it (the user's call).
 - **Quota fallback:** when a free route fails specifically with a quota error (HTTP 429 / `FreeUsageLimitError`), make **one** fallback attempt on `opencode-go` / `deepseek-v4.1-flash`. Label it in every report as the Go subscription route with the free route quota-blocked — never present it as a free activation. Non-quota failures do not trigger the fallback.
 - **Never send sensitive or confidential code to free routes** — they run on third-party providers.
