@@ -176,7 +176,7 @@ The five diagram schemas reference `common.schema.json#/$defs/...`:
   bundled catalog for `locale`, then English
 - `portableOutputPath` — the portable POSIX-relative `.html` path used by
   `meta.output`; see the two output-path boundaries in the
-  [delivery contract](../references/delivery-contract.md#output-path-contracts)
+  [output path contracts](../references/delivery-output-paths.md)
 - `brandMark` — one optional built-in brand ID or explicit HTTP(S) site URL
 - `variant` — `default`, `emphasis`, `security`, `dashed` (sequence messages
   extend this list locally with `return`)
