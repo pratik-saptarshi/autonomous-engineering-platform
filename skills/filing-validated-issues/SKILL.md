@@ -74,6 +74,36 @@ Verdicts: **VALIDATED** / **VALIDATED-WITH-NOTES** / **REJECTED**.
 
 Self-review, a co-drafter's review, and "the evidence is in the log" are not this gate.
 
+## Batch Filings
+
+When one verification programme produces findings across many PRs,
+the filing shape is a decision, not a default. This section adds
+three mechanics only; the Draft Shape and the Validation Gate above
+apply unchanged to whatever shape is chosen.
+
+- **Consolidate or file individually.** Consolidate into one issue
+  when the findings are numerous, span multiple PRs, and share one
+  verification programme: the body carries the disclaimer, a summary,
+  **all P1 rows**, and per-PR counts; the remainder goes verbatim
+  into numbered comments, with the total count reconciled between
+  body and comments. File individually when a set is small, coherent
+  around a single defect, or the owner has directed individual
+  tracking.
+- **Coverage search before filing.** Before filing anything, search
+  existing consolidated issues for coverage of the same findings. A
+  finding already carried by a live consolidated issue is not filed
+  again; the new record links to the covering issue instead.
+- **Scale the validator gate with size.** The Validation Gate's
+  spot-check depth scales with the filing's size — e.g. the 12-anchor
+  spot-check used at 656 findings — rather than a fixed sample
+  regardless of count.
+
+Origin: issue #632 (190 findings consolidated); issue #746 (656
+findings — P1s in the body, the remaining 637 in 4 numbered comments,
+count reconciled); issues #634–#646 filed individually after the
+owner's correction; issues #778 and #781 coverage-checked against
+existing consolidated issues before filing.
+
 ## Filing Mechanics **[fleet]**
 
 - All GitHub via ghg (`~/go/bin/ghg` or `ghg` on PATH; native Windows: `tools\ghg\bin\ghg.cmd`). Pre-flight with the correctly formed check, then run:
