@@ -37,7 +37,7 @@ Run the steps in order; stop at the first one that restores a verified catalog.
 | Openference free models | `openference` provider | Only when the account balance gate is cleared (free models 402 below a $1 balance) — check before promising the seat |
 | Free route quota-blocked (429 / FreeUsageLimitError) | One fallback attempt on `opencode-go` / `deepseek-v4.1-flash` | Label it in every report as the Go subscription route with the free route quota-blocked. Never present it as a free activation |
 
-Hard rules: never register or call a paid OpenRouter model (free-only is the user's standing rule for that setup); never use the provider id `openrouter` in config; never send sensitive or confidential code to free routes — they run on third-party providers.
+Hard rules: never register or call a paid OpenRouter model (free-only is the user's standing rule for that setup; sole exception: the dedicated provider `openrouter-paid`, which carries exactly two paid models, `mistralai/mistral-5-flash` and `mistralai/mistral-5-nano`); never use the provider id `openrouter` in config; never send sensitive or confidential code to free routes — they run on third-party providers.
 
 ## Execution Recipe
 
