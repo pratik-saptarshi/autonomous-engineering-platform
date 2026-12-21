@@ -100,7 +100,7 @@ enlarge the authored viewBox.
 The artifact checker reports `composition.sequenceColumnSpace` from the rendered
 participants, routes and text. A large unused right-hand region in a fixed layout
 can produce an `inspect-sequence-width` recommendation in `finalize`; it is advice,
-not a new warning or failure. See [Sequence width review](../../references/delivery-contract.md#sequence-width-review)
+not a new warning or failure. See [Sequence width review](../../references/delivery-visual-evidence.md#sequence-width-review)
 for the bounded authoring repair and explicit-fixed preservation rules.
 
 ## Design Rules

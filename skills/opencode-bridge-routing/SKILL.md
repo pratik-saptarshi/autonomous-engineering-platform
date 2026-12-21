@@ -37,7 +37,7 @@ Run the steps in order; stop at the first one that restores a verified catalog.
 | Openference free models | `openference` provider | Only when the account balance gate is cleared (free models 402 below a $1 balance) — check before promising the seat |
 | Free route quota-blocked (429 / FreeUsageLimitError) | One fallback attempt on `opencode-go` / `deepseek-v4.1-flash` | Label it in every report as the Go subscription route with the free route quota-blocked. Never present it as a free activation |
 
-Hard rules: never register or call a paid OpenRouter model (free-only is the user's standing rule for that setup); never use the provider id `openrouter` in config; never send sensitive or confidential code to free routes — they run on third-party providers.
+Hard rules: never register or call a paid OpenRouter model (free-only is the user's standing rule for that setup; sole exception: the dedicated provider `openrouter-paid`, which carries exactly two paid models, `mistralai/mistral-5-flash` and `mistralai/mistral-5-nano`); never use the provider id `openrouter` in config; never send sensitive or confidential code to free routes — they run on third-party providers.
 
 ## Execution Recipe
 
@@ -53,6 +53,25 @@ Set the model at session creation. A `model` field in the prompt body is silentl
 
 - A seat that fails to activate is a **NO-SHOW with its reason** (service down, empty catalog, quota, billing gate). Absence is never a pass, and a fallback activation is never relabelled as the route that failed.
 - If bring-up fails after the ladder, report which step failed and what was observed. Do not retry around a quota or billing gate, and do not top up or purchase anything to clear one — that is the user's call.
+
+## Fail-Fast Route Abandonment
+
+- If the OpenCode service or the bridge route is down, or a seat route
+  repeatedly fails its gate (activation failures, quota blocks, silent
+  completions with no assistant text), abandon the route for this task:
+  the main agent does the work directly instead of waiting on the seat.
+- Do not poll a dead route, and do not schedule future re-checks or
+  retries to revive it. A failed seat is substituted locally — the main
+  agent fills the seat — and the substitution is recorded in the report
+  alongside the NO-SHOW reason.
+- Resuming the route requires a fresh explicit instruction naming it.
+  The route coming back on its own does not resume its use.
+
+Origin: HackerRank Orchestrate lane, 2026-12-12 — the owner superseded
+the lane rule: stop using OpenCode when it is down, do not wait, do not
+schedule future actions; the scheduled re-checks were cancelled. The
+upstream panel lane's standing practice fills a failed bridge seat
+locally and records the substitution.
 
 ## Common Mistakes
 

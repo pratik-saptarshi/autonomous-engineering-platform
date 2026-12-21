@@ -103,6 +103,7 @@ plan-review-integrator
 planning-wringer
 post-merge-judgement-backlog-triage
 post-merge-spot-check
+post-merge-verification
 pr-fleet-review
 prepare-to-checkpoint
 preregistered-pilot
