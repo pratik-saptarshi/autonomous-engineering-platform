@@ -1,8 +1,8 @@
 # Provenance — vendored harness-profiler reference snapshot
 
 - **Upstream:** https://github.com/afurmanov/harness-profiler
-- **Pinned commit:** `14cec5653ed3d8f33ae72a71222ad646ac83640f` ("Release 0.4.0") — the commit `package.json` publishes as `harness-profiler` **v0.4.0**
-- **Snapshot date:** 2026-11-28
+- **Pinned commit:** `29fb180dca086bbdac351d8c2c9fa0b3e40fbf29` ("Leave out the cached share when a branch spent no tokens") — one commit past the `14cec565` "Release 0.4.0" commit; `package.json` still publishes `harness-profiler` **v0.4.0** at this pin
+- **Snapshot date:** 2026-12-21 (re-vendor; previous snapshot 2026-11-28 at `14cec565`)
 - **License:** MIT (copyright 2026 Aleksandr Furmanov — see `LICENSE`). `LICENSE` is preserved verbatim at the tree root and again at `plugin/LICENSE`; both are part of the pinned upstream tree.
 - **Excluded from the vendor:** `.git` (history). The snapshot was produced from GitHub's tarball API with `--strip-components=1`, so the upstream tree is otherwise complete: 86 files, 21 of them Markdown, 3.8 MB on disk. There are no symlinks in the tree.
 - **Purpose:** reference snapshot of a session profiler for Claude Code / Codex agent harnesses: a hook-based recorder plus a renderer that turns recorded calls into a call tree (contexts nested by subagent/skill, timings, token spend). AEP consumes the pin's own record builder, serializer, masker and renderers from `plugin/libexec/hp.js` to profile opencode sessions; it does not execute the upstream Claude Code hook install path.
@@ -26,13 +26,19 @@ Secret scan: gitleaks v8.24.3 with the default rules — the same engine and ver
 
 Neither is a credential; both exist to prove the masker works. No other file in the snapshot is allowlisted, and no credential files exist in the tree. The `test/capture.test.js` file also contains a fake PAT-shaped string in the same masking test; gitleaks v8.24.3's default rules do not flag that line, so the two findings above are the complete set. The 2026-11-28 re-scan of this v0.4.0 snapshot found exactly these same two findings, at the same file and lines — the fixtures did not move or change, no new findings appeared, and the `.gitleaks.toml` allowlist is unchanged.
 
-<!-- vendor-freshness: {"branch": "main", "decision_date": "2026-11-28", "parent": null, "parent_branch": null, "pin": "14cec56", "policy": "repin", "repo": "afurmanov/harness-profiler", "review_due": "2026-12-28", "tree": "harness-profiler"} -->
+<!-- vendor-freshness: {"branch": "main", "decision_date": "2026-12-21", "parent": null, "parent_branch": null, "pin": "29fb180", "policy": "repin", "repo": "afurmanov/harness-profiler", "review_due": "2027-01-20", "tree": "harness-profiler"} -->
+
+## Disposition (2026-12-21 re-vendor)
+
+- Upstream `main` head `29fb180d` is the pin: one commit past the previous pin (`14cec565`, "Release 0.4.0"). Content delta vs the previous snapshot: 4 files — `plugin/libexec/hp.js` (one line in `renderBranchTree`: the "of tokens cached" label is omitted when a branch spent no tokens and `cachedShare` is undefined), `plugin/libexec/branch.html` and `e2e/branch/output/branch.html` (regenerated render output), and `test/branch.test.js` (regression test). File set unchanged: 86 upstream files + `PROVENANCE.md`, no symlinks.
+- Pin-compatibility check (the check used at the 0.4.0 pin): the `module.exports` list of `plugin/libexec/hp.js` is byte-identical between `14cec565` and `29fb180d` — every export AEP consumes (`buildRecord`, `buildEventRecord`, `serialize`, `mask`, `contextsOf`, `renderTree`, `renderHtml`, `buildForest`, `spentTokens`, `contextSpend`) is present with an identical signature, and no export was added or removed.
+- Secret scan: the commit does not touch `test/capture.test.js`, so the two allowlisted synthetic fixtures recorded in the 2026-11-28 annotation above are unchanged at the same file and lines; no new files enter the tree, and no new allowlist entries are needed.
 
 ## Freshness
 
 This file is the single source of truth for this tree's pin. The one-line `vendor-freshness` block above is machine-readable and is parsed by `scripts/vendor_graph.py` and `scripts/vendor_freshness.py`. Every re-vendor updates the block's `pin` in the same PR.
 
-- **Current state:** **repin** — re-vendored at the current upstream head on 2026-11-28; next freshness review 2026-12-28.
+- **Current state:** **repin** — re-vendored at the current upstream head on 2026-12-21; next freshness review 2027-01-20.
 - **Owner:** the AEP maintainer (repository owner).
 - **SLA:** a weekly non-gating detector opens or updates one tracking issue within 7 days of detected drift; it never auto-syncs or auto-merges.
 - **Known out-of-scope drift for this lane:** `harness2` (2 behind upstream), `neurostrata` (170 behind, 604 ahead), and `craft-anything` (decision due) are reported by the detector, not fixed by the 2026-11-19 migration.
