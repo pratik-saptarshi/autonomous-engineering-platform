@@ -71,7 +71,6 @@ Stage 7: Merge      → auto-merge (`gh pr merge --squash --auto`) on repos unde
   exit-code tables into the plan — the contract stays the single
   source of truth.
 - Capture repo-specific rules in the plan's Global Constraints (e.g. no `bd` in worktrees, provenance hash updates, Markdown-only).
-- Capture repo-specific rules in the plan's Global Constraints (e.g. no `bd` in worktrees, provenance hash updates, Markdown-only).
 - **Refile runs:** when this run is the refile of a Dependabot PR that an automated guard closed for touching a protected tree, the plan opens with the refile packet and copies its three enumerated values into the Global Constraints: the corrected target tree, the dependency change, and the ruling that authorises the refile. The branch is built against the corrected target tree from Stage 0 onward. The run never reopens the closed Dependabot PR, edits the protected tree, or modifies the guard that closed it — if the packet's corrected tree and the change's actual diff disagree, stop and return the packet for a fresh ruling.
 - **Gate:** plan covers every task with a RED-verified check script; Global Constraints recorded.
 

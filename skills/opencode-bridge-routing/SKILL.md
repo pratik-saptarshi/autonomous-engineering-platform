@@ -49,6 +49,21 @@ GET  /api/session/<id>/message   (poll until the assistant message completes)
 
 Set the model at session creation. A `model` field in the prompt body is silently ignored and the session falls back to its default model. Assistant messages carry `"type": "assistant"` with a `content` array — match on that, not `"role"`. Report the finish reason and cost from the completed message as the activation evidence.
 
+## Unavailable-Model Diagnostic (automatic trigger)
+
+The user's rule (2026-12-20): models often appear unavailable because the harness is unhealthy — so unavailability signals trigger a harness diagnostic automatically, before any model verdict is recorded.
+
+**Triggers** (any one fires the diagnostic): a `provider.no-route` / "model unavailable" error; a prompt failure; a completion with no assistant text; repeated activation failures on one route; or several unrelated models failing in the same window (a cluster is a harness signature, not a provider coincidence).
+
+**Steps, in order:**
+
+1. Run the bridge kit's diagnostic: `python3 <bridge-kit>/harness_check.py --model <provider>/<model>` — read-only, probes the service over HTTP without waking it, checks the service pid's state, the live catalog, and OpenChamber `/health`. If the service is not answering, also run `~/workspace/repo-evals/openchamber-live/liveness.sh`.
+2. `harness_unhealthy` (service down, wedged in D state, or unresponsive): the failure is a **harness NO-SHOW**, not a model verdict. Work the Bring-Up Ladder; a wedged (D-state) process that the wake route cannot revive is killed and re-woken. Then re-run the one failed seat once on the healthy harness and record both attempts.
+3. `provider_side_likely` (service answering, model present in catalog) or `catalog_missing` (service answering, model absent after the cold-load wait): the harness is cleared — classify the failure provider-side (quota, no-route, churn) with the sampled session error as evidence.
+4. Report which layer failed. Never record a model as unavailable on evidence gathered while the harness was unhealthy.
+
+Bridge dispatches run step 1 automatically on prompt failures and failed outcomes — the verdict lands in the dispatch result and ledger as `harness_diagnostic`. Seat-style work through the typed client runs it manually per this section.
+
 ## Failure Honesty
 
 - A seat that fails to activate is a **NO-SHOW with its reason** (service down, empty catalog, quota, billing gate). Absence is never a pass, and a fallback activation is never relabelled as the route that failed.

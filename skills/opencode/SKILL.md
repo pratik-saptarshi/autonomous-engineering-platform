@@ -86,6 +86,8 @@ Configured providers (in `opencode.json`): built-ins `opencode` and `opencode-go
 
 ## Failure Diagnosis
 
+**Harness first (the user's rule, 2026-12-20).** Models often *appear* unavailable when the harness — the OpenCode service or its OpenChamber attach — is unhealthy or down. Before reporting any model or route as unavailable, no-route, silent, or flaky, run the harness diagnostic: the bridge kit's `harness_check.py --model <provider>/<model>` (read-only; it probes the service over HTTP without waking it, checks the service pid's state, the live catalog, and OpenChamber `/health`), plus `~/workspace/repo-evals/openchamber-live/liveness.sh` when the service is not answering. A failure observed while the diagnostic says `harness_unhealthy` is a harness NO-SHOW, never a model verdict: repair the harness (bring-up ladder), then re-check. Only a failure that survives a healthy harness — verdict `provider_side_likely` or `catalog_missing` — may be classified as provider-side, and then only with the sampled session error as evidence. Bridge dispatches run this diagnostic automatically on prompt failures and failed outcomes and record it as `harness_diagnostic` in the result and ledger. A cluster of unrelated models failing at once is a harness signature, not a coincidence of providers.
+
 Work this table before reporting any seat or route as broken:
 
 | Symptom | Likely cause | Check |
