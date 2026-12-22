@@ -1,4 +1,4 @@
-f52438aa2c56d817560537a145f56461b4ae3b8e688170e9cc77d23d44a10e95  ./adopting-external-skills/SKILL.md
+d2d9148f21f0b53b939218e16a6cd440da1d5239234c2d3bcfd77f33ade47172  ./adopting-external-skills/SKILL.md
 58eb6586f3d41c730f217b48462c95c8246e595279ccbf25ab41e90d5e49ff53  ./adoption-evaluation/SKILL.md
 53c8ad8f9eced57454f028f9a1339e0e4e8b44491c2c6c6fd213e0cf76e08e8b  ./agent_operations/SKILL.md
 093fc6a2ca87cef0344728c55b06a5759a65eb560a244b68cf09ca9702f54e00  ./aim/SKILL.md
@@ -318,7 +318,7 @@ c989a1f11d96b22bc83323b2a4353fe73ac00193cef8849abad7f804b09e67db  ./humanizer/FO
 0f23126b603dab77b78d06ee2098fd890d4cfddc8cb7f39c9cfa8d3c0b333513  ./lockfile-repair-by-regeneration/SKILL.md
 4f7808b62054416ad983043c4cd5dc107ece312a07a872c3b64e4113a20c80d2  ./macrothink/SKILL.md
 2cffb3a6e4b856305136516b4677c656f61af329db891420a8244bd35e5b6d0b  ./mandela/SKILL.md
-02988a33b57b900043a16fce0253140a9c01b0d0059ea8ad606be86afe0a5e16  ./measure-first/SKILL.md
+1f47d28de9face7f4b95aaccf9c9956bbe6de17e172ee681689b5f7e074028c6  ./measure-first/SKILL.md
 4b3436a1cccefc1c226c78cfdd8e62a73e088404dda95a7e722778bf4d21198f  ./merge_integration_verification/SKILL.md
 35941e09102120f3dc47faa1a1bbfd735a99424a7d06f5800b994243f404e9ed  ./merging-gated-prs/SKILL.md
 e8c04bfd320361a039a65bed21d098df6122b68ae83006b4dff53a6b014a7769  ./modelchk/SKILL.md
@@ -347,7 +347,7 @@ a3f8d514b2bdd3e16ed555c53add0b3381d3890fe2af312859c0b043867c1fb3  ./paperthin-at
 92ad2dd409e69bffca6dd0a52937714926738b91124d5aa07d3ba96b5fa128fb  ./paperthin-attribution/README.md
 05d3cb2410d26c15ff070520509dceecf4e9fcb5325ab718ca37791514b21b0a  ./plan-review-integrator/FORK.md
 1555b6200f2431e417a2a0e45fae287ed58f8a4a32d6075971df311cde78dda2  ./plan-review-integrator/SKILL.md
-66086354aa305bc7f6a02b03e38b50345895aea8c492dbdbf003d5375ee7c55a  ./planning-wringer/SKILL.md
+e985aba83f47eaa1f63b141a2f934555757184838152b61278546d4d52cb63bf  ./planning-wringer/SKILL.md
 be95cf1d9bb804610364e5736e811e8b52acf53df26a77be5c6dc45add06e499  ./post-merge-judgement-backlog-triage/SKILL.md
 e1c089e0160bdb62cc477c7f50b424000d14e7c31a8743f36b5d1e6c8961943d  ./post-merge-spot-check/SKILL.md
 9d53d2609943569bb106fa3bf3105dae463e3fc76630999ac25d9b955486ac2d  ./post-merge-verification/SKILL.md

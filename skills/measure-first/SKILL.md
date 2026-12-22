@@ -16,7 +16,7 @@ When a premise is a magnitude claim no existing ledger can confirm, no shaping o
 1. Kill or suspend every build/shaping phase in the plan; MEASURE is the sole surviving phase (disposition per `planning-wringer`'s taxonomy).
 2. Pre-register before the first scored run: the fixture set, the fact count, the citation form, and the scoring rules — recorded in a pre-registration artifact (the kit's `preregistration.html` shape).
 3. Self-check the scorer against its own fixtures at full marks (the arm-(i) bar: 32/32) — a scorer below full marks on its self-check is fixed or the run does not start.
-4. Run a synthetic-distractor negative control: facts designed to be missed by a shallow matcher must in fact be missed by it in the targeted way — a control that cannot distinguish a boundary-aware scorer from a substring matcher invalidates the run. No negative control result, no headline, no re-pose.
+4. Run a negative control appropriate to the measured quantity — a control that cannot distinguish a sound measurement from a broken one invalidates the run. For fact-retrieval measurements: run a synthetic-distractor control — facts designed to be missed by a shallow matcher must in fact be missed by it in the targeted way; a control that cannot distinguish a boundary-aware scorer from a substring matcher invalidates the run. No negative control result, no headline, no re-pose.
 5. Run the measurement; report the headline figure with its construction bias stated in the same sentence or the next.
 6. Re-pose the build question to the owner with the measurement attached; no build phase resumes on the measurer's own judgement of materiality.
 

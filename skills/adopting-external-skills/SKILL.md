@@ -164,11 +164,14 @@ proceeds past this gate only with the owner's explicit exception, recorded.
 This section applies to every adoption or borrow plan that reaches the
 Phase 3 owner-decision gate.
 
-Before the owner decision is presented, every item in the adoption plan
-carries exactly one disposition from the `planning-wringer` Survivor Disposition taxonomy
-(killed / demoted-to-specced-backlog / relocated-as-acceptance-criteria /
-trigger-gated residue / sole-surviving-MEASURE). The taxonomy is
-referenced here, not restated.
+Before the owner decision is presented, every item the panel review
+killed, demoted, relocated, gated, or replaced with measurement carries
+exactly one disposition from the `planning-wringer` Survivor Disposition
+taxonomy (killed / demoted-to-specced-backlog /
+relocated-as-acceptance-criteria / trigger-gated residue /
+sole-surviving-MEASURE). Items retained for execution are presented as
+"retained for execution" and are not forced into the taxonomy. The
+taxonomy is referenced here, not restated.
 
 The Phase 3 presentation shows the disposition table alongside the panel
 verdicts, so the owner rules on items, not on the plan in bulk.
@@ -179,7 +182,8 @@ item as killed; it does not reopen it.
 
 Checklist before the gate:
 
-- Every item is dispositioned exactly once.
+- Every removed or deferred item is dispositioned exactly once.
+- Retained items are marked retained-for-execution, not taxonomy-dispositioned.
 - Demoted items name the bound surface.
 - Relocated items name the receiving milestone.
 - Gated items name their trigger.

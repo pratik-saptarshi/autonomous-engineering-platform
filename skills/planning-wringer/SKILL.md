@@ -38,7 +38,7 @@ Synthesize as judge: adjudicate disagreements against ground truth, keep every P
 
 ## Survivor Disposition
 
-This section applies to borrow and adoption plans — plans whose items come from an evaluation verdict — after the wringer has run; it is not a step for ordinary implementation plans. A borrow plan is not done until every item carries an explicit disposition.
+This section applies to borrow and adoption plans — plans whose items come from an evaluation verdict — after the wringer has run; it is not a step for ordinary implementation plans. A borrow plan is not done until every item carries an explicit disposition. The taxonomy dispositions the items a review removes or defers; an item retained for execution is not dispositioned here.
 
 | Disposition |
 | ------- |
