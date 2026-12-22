@@ -159,6 +159,32 @@ later.
 silence is not consent. A standing-rule conflict flagged at Phase 0
 proceeds past this gate only with the owner's explicit exception, recorded.
 
+## Borrow-Plan Disposition
+
+This section applies to every adoption or borrow plan that reaches the
+Phase 3 owner-decision gate.
+
+Before the owner decision is presented, every item in the adoption plan
+carries exactly one disposition from the `planning-wringer` Survivor Disposition taxonomy
+(killed / demoted-to-specced-backlog / relocated-as-acceptance-criteria /
+trigger-gated residue / sole-surviving-MEASURE). The taxonomy is
+referenced here, not restated.
+
+The Phase 3 presentation shows the disposition table alongside the panel
+verdicts, so the owner rules on items, not on the plan in bulk.
+
+A sustained KILL with no accepted reshape remains an evidenced
+non-adoption, as the Phase 2 gate states. The disposition records that
+item as killed; it does not reopen it.
+
+Checklist before the gate:
+
+- Every item is dispositioned exactly once.
+- Demoted items name the bound surface.
+- Relocated items name the receiving milestone.
+- Gated items name their trigger.
+- Load-bearing claims are re-verified first-hand before disposition.
+
 ## Phase 4 — SDD execution
 
 Execute per the refined plan under the `subagent-driven-development` skill

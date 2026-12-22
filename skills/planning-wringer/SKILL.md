@@ -36,6 +36,26 @@ Synthesize as judge: adjudicate disagreements against ground truth, keep every P
 
 **Phase 5 — Execution handoff.** Present the final plan: panel verdicts, what changed and why, and any scope ruling the panel produced (e.g., "delivers the work but does not close the item"). End with the execution-mode question (recommend one); do not start implementation until answered.
 
+## Survivor Disposition
+
+This section applies to borrow and adoption plans — plans whose items come from an evaluation verdict — after the wringer has run; it is not a step for ordinary implementation plans. A borrow plan is not done until every item carries an explicit disposition.
+
+| Disposition |
+| ------- |
+| **killed** (removed outright; the killing evidence is cited) |
+| **demoted-to-specced-backlog** (recorded in the plan only, as a spec binding the next PR that touches that surface; a legitimate terminal state, not a deferral) |
+| **relocated-as-acceptance-criteria** (moved into the owning project's milestone as acceptance criteria) |
+| **trigger-gated residue** (a note that activates only on a named trigger) |
+| **sole-surviving-MEASURE** (the plan's build phases are killed and only a pre-registered measurement phase survives — executed per `measure-first`) |
+
+- [ ] Every plan item has exactly one disposition from the taxonomy.
+- [ ] Each disposition cites its evidence (panel finding, owner ruling, or re-verification result).
+- [ ] Every load-bearing factual claim in the plan was re-verified first-hand before disposition (a survivor’s premise can be falsified at this stage — that falsification is itself a disposition input).
+- [ ] Demoted items name the surface whose next PR they bind.
+- [ ] Relocated items name the milestone that received them.
+- [ ] Trigger-gated items name their trigger.
+- [ ] No item is dispositioned by silence or by caveat.
+
 ## Quick Reference
 
 | Phase | Input | Output | Kill signal |
@@ -54,3 +74,4 @@ Synthesize as judge: adjudicate disagreements against ground truth, keep every P
 - **Decided values the decision never decided.** Tiers and classes are not single values. Quote the decision text; if the value isn't there, the plan invents it.
 - **Closing against the item's own notes.** Read the issue's notes before planning closure — an unrebutted "keep this gate in progress" forbids it regardless of what the plan delivers.
 - **Skipping Phase 4 because the panel was harsh.** The panel argued with the draft; the independent reviewer checks the rewrite. Different job, still needed.
+- **Disposition by silence.** A borrow-plan item nobody explicitly killed, demoted, relocated, or record-only’d is still live scope. If it isn’t in the disposition table, it didn’t get decided.
