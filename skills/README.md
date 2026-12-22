@@ -60,6 +60,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | live-store-capture | Authored locally | MIT | Capture a live production store without mutating it: guard-hash before and after, work from a backup copy under a scratch HOME, reconcile to the expected count |
 | macrothink | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
 | mandela | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
+| measure-first | Authored locally | MIT | Pre-registered measurement as the sole surviving phase before any build justified by a magnitude claim |
 | merge_integration_verification | Authored locally | MIT | Verify a merge of diverged branches tree-wide by file type and by execution, catching splice damage outside the changed directories |
 | modelchk | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
 | nba | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |

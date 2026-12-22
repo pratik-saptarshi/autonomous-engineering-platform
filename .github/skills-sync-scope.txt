@@ -84,6 +84,7 @@ live-store-capture
 lockfile-repair-by-regeneration
 macrothink
 mandela
+measure-first
 merge_integration_verification
 merging-gated-prs
 modelchk
