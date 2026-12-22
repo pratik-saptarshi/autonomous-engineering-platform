@@ -297,6 +297,8 @@ aa9dc655b6283588ed80d8d234b21694fd200e5c1a1b70156ffbd8312fe0b7de  ./filing-valid
 1ce4d3cde72954268951f68f9ccf74170a0754c1c9e3b27358b6c71fc321201c  ./fix-validation-protocol/SKILL.md
 80b02ec473847b04b7012870537595160df281f18749f8882c9f057eef41cd90  ./fork-fleet-maintenance/SKILL.md
 23cc61886fcb9581c5ca1d4f7be7027a04fb6a62681988f5ccf17e458b89dc2b  ./fork-sync-tree-delta/SKILL.md
+192aa1c25d37d3cf890a2b0c4b15ba49e174adc72ddc4f161ead8a72c11cd6aa  ./governance-rule-census/SKILL.md
+8b614ea14407b1e3faaa2f41d0fd7973a1a2f15b1b6b9e0dc4bc1fcd93a723e1  ./governance-rule-census/census-row-template.md
 84dd786cb5a21dd654d5b32ca4ec91be57e0c221403dcfd5701a48443ee14de9  ./governed-exception/SKILL.md
 caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637  ./grill-me/SKILL.md
 c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b  ./grill-me/agents/openai.yaml
