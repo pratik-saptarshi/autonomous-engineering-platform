@@ -149,6 +149,7 @@ subagent-driven-development
 systematic-debugging
 teach
 test-driven-development
+three-way-reconciliation
 to-questionnaire
 untangle-codebase
 upstream-issue-filing

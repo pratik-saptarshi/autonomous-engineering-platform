@@ -111,6 +111,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | systematic-debugging | pratik-saptarshi/superpowers | MIT | Extended locally: inscribes root causes to NeuroStrata; dependency-bisect section and SkillSpector-gate remediation (2026-11) |
 | teach | pratik-saptarshi/skills | MIT | |
 | test-driven-development | pratik-saptarshi/superpowers | MIT | |
+| three-way-reconciliation | Authored locally | MIT | Reconcile genuine two-sided divergence between a live tree and its canonical repo per file, with a published loss ledger |
 | to-questionnaire | pratik-saptarshi/skills | MIT | |
 | upstream-issue-filing | Authored locally | MIT | File a defect upstream only after reproduction with controls, correct target repo, and duplicate checks |
 | vendored-codeql-disposition | Authored locally | MIT | Disposition CodeQL alerts originating in vendored snapshots: verify at the origin, file or refute there, dismiss at the vendor repo |
