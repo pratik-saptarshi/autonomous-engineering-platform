@@ -1,0 +1,76 @@
+{
+ "{{BASELINE_WS_01}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_01}}"
+  ]
+ },
+ "{{BASELINE_WS_05}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_05}}"
+  ]
+ },
+ "{{BASELINE_WS_04}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_04}}"
+  ]
+ },
+ "{{BASELINE_WS_03}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_03}}",
+   "{{BASELINE_WS_03}}/src-tauri"
+  ]
+ },
+ "{{BASELINE_WS_02}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_02}}"
+  ]
+ },
+ "{{BASELINE_WS_06}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_06}}"
+  ]
+ },
+ "{{BASELINE_WS_07}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_07}}"
+  ]
+ },
+ "{{BASELINE_WS_08}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_08}}"
+  ]
+ },
+ "{{BASELINE_WS_09}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_09}}"
+  ]
+ },
+ "{{BASELINE_WS_10}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_10}}"
+  ]
+ },
+ "{{BASELINE_WS_11}}/.cargo/config.toml": {
+  "sha256": "c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a",
+  "workspaces": [
+   "{{BASELINE_WS_11}}"
+  ]
+ },
+ "{{WT_FIX}}/.cargo/config.toml": {
+  "sha256": "ce035d0ff9fe337338877f7e38ca116549e7d77215d8aa22bc85d36279581e3e",
+  "workspaces": [
+   "{{WT_FIX}}"
+  ],
+  "semantics": "guard"
+ }
+}

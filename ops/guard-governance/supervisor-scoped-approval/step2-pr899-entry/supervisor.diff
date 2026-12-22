@@ -1,0 +1,4 @@
+703c703
+< SCOPED_CONFIG_APPROVALS = {'{{BASELINE_WS_01}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa07
+---
+> SCOPED_CONFIG_APPROVALS = {'{{BASELINE_WS_01}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa07
