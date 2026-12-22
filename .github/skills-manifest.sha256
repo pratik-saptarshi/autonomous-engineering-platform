@@ -223,7 +223,7 @@ b3dd527a9d0f8990fcc6be530513db02093fc5c659148d16b1da682223ea7a4a  ./autobahn/SKI
 0b5ccbbd57f62d3ed88993f7940b5ee0e5c0fc9b21c550c623da4f6292e47daf  ./brainstorming/scripts/stop-server.sh
 579e87ba4851fd3ddbece7c12ea31c04e52ad39e3ba5bd3426598c9bf29f1a96  ./brainstorming/visual-companion.md
 0805a569bd711f16fc163881bbc1017d77d25c756fb4ed33ed7c2a1d19ba9924  ./catchup/SKILL.md
-3ace3a7c73a120085cbe98d770477a1485cca4075db8a8ff1f071d813490e70f  ./census-to-standing-check/SKILL.md
+10689dc61412953c767f24fd7bfea2199f9779ca1fb0607a2eb9227f6dd860f9  ./census-to-standing-check/SKILL.md
 36b9a6bf4a6ba7249e8bcc4a3c7b26e255c7d51b712ac77e4a475b2dfd34857b  ./ci_gate_polling/SKILL.md
 662ac14c0e28025f99b08c348b31d71fd1647c40944f4e512c0dd2ce3fc27b08  ./code_explorer/SKILL.md
 a952d2432202f387d91c24adb4a2e8c4f8e8313038853649ef64be73d96bc433  ./consecutive-clean-run-gate/SKILL.md
@@ -317,7 +317,7 @@ c989a1f11d96b22bc83323b2a4353fe73ac00193cef8849abad7f804b09e67db  ./humanizer/FO
 4f7808b62054416ad983043c4cd5dc107ece312a07a872c3b64e4113a20c80d2  ./macrothink/SKILL.md
 2cffb3a6e4b856305136516b4677c656f61af329db891420a8244bd35e5b6d0b  ./mandela/SKILL.md
 4b3436a1cccefc1c226c78cfdd8e62a73e088404dda95a7e722778bf4d21198f  ./merge_integration_verification/SKILL.md
-35941e09102120f3dc47faa1a1bbfd735a99424a7d06f5800b994243f404e9ed  ./merging-gated-prs/SKILL.md
+8e402eedc87b5d461509c0d6222ecda879d07db877da5bcbd50e0c38fb196c4a  ./merging-gated-prs/SKILL.md
 e8c04bfd320361a039a65bed21d098df6122b68ae83006b4dff53a6b014a7769  ./modelchk/SKILL.md
 ca95493abdbcd3c21b50692392f1d731591b72e87f98cf6a710d6b6c4103ba15  ./nba/SKILL.md
 34d7f510292da33029974c8e5b9e83a02c8b3399c42f6039775b12d963415d69  ./neurogenesis/LICENSE
