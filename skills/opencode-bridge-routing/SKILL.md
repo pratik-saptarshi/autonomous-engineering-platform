@@ -49,7 +49,7 @@ GET  /api/session/<id>/message   (poll until the assistant message completes)
 
 Set the model at session creation. A `model` field in the prompt body is silently ignored and the session falls back to its default model. Assistant messages carry `"type": "assistant"` with a `content` array — match on that, not `"role"`. Report the finish reason and cost from the completed message as the activation evidence.
 
-## Unavailable-Model Diagnostic (automatic trigger)
+## Unavailable-Model Diagnostic
 
 The user's rule (2026-12-20): models often appear unavailable because the harness is unhealthy — so unavailability signals trigger a harness diagnostic automatically, before any model verdict is recorded.
 
@@ -62,7 +62,9 @@ The user's rule (2026-12-20): models often appear unavailable because the harnes
 3. `provider_side_likely` (service answering, model present in catalog) or `catalog_missing` (service answering, model absent after the cold-load wait): the harness is cleared — classify the failure provider-side (quota, no-route, churn) with the sampled session error as evidence.
 4. Report which layer failed. Never record a model as unavailable on evidence gathered while the harness was unhealthy.
 
-Bridge dispatches run step 1 automatically on prompt failures and failed outcomes — the verdict lands in the dispatch result and ledger as `harness_diagnostic`. Seat-style work through the typed client runs it manually per this section.
+The script and the automatic trigger on prompt failures belong to an external bridge-kit version that provides `harness_check.py`; the repo copy in `tools/openchamber-bridge/` provides neither, so its dispatches run no harness diagnostic. Where the kit provides the script, a dispatch's verdict lands in the dispatch result and ledger as `harness_diagnostic`. Seat-style work through the typed client runs the check manually per this section.
+
+**Fallback when the script is absent:** check harness health manually before any model verdict — is the service answering (`opencode api GET /api/model`), is the model present in the live catalog, and does OpenChamber `GET /health` report `openCodeRunning` and `isOpenCodeReady`? Do not record a model as unavailable unless that check was done.
 
 ## Failure Honesty
 
