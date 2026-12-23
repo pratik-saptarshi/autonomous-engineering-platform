@@ -286,6 +286,39 @@ class PostMergeSpotCheckEvals(_SkillEval):
         )
 
 
+class MergeInstantCheckAuditEvals(_SkillEval):
+    """The after-merge audit judges required checks as they stood at merged_at."""
+
+    CORE = {
+        "judged as of merged_at": (r"as it stood at `?merged_at",),
+        "latest run completed by merge instant": (
+            r"latest run[^\n]*completed at or before",
+            r"latest run[^\n]*completed[^\n]*merge instant",
+        ),
+        "merge-time receipt accepted": (r"merge-time receipt",),
+        "rerun cannot un-honour": (r"rerun[^\n]*neither[^\n]*overturn",),
+        "rerun cannot rescue": (r"rerun[^\n]*rescue",),
+        "started but unfinished is pending": (
+            r"started but not completed[^\n]*pending",
+        ),
+    }
+
+    def test_check_state_is_frozen_at_merge_instant(self):
+        self.assert_contract("merging-gated-prs", self.CORE)
+        self.assert_contract("post-merge-spot-check", self.CORE)
+        self.assert_contract("pr-fleet-review", self.CORE)
+
+    def test_pre_merge_census_still_uses_latest_run(self):
+        self.assert_contract(
+            "merging-gated-prs",
+            {"census keeps latest run": (r"pre-merge census[^\n]*latest run",)},
+        )
+        self.assert_contract(
+            "pr-fleet-review",
+            {"census keeps latest run": (r"pre-merge census[^\n]*latest run",)},
+        )
+
+
 class ProductPrWorkflowEvals(_SkillEval):
     def test_same_head_trigger_and_merge_gate_in_umbrella(self):
         self.assert_contract(

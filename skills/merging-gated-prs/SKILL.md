@@ -126,7 +126,9 @@ from Codex is recorded as pending, never as earned.
    to the censused SHA.
 4. **Merge-instant audit (also after an already-landed merge):** compare
    `merged_at` with each required check's `completed_at` and each formal
-   review's `submitted_at`. Report HONORED only when the merged head
+   review's `submitted_at`. Judge each required check as it stood at `merged_at`: use the latest run that had completed at or before the merge instant, or a recorded merge-time receipt.
+   A rerun started after the merge neither overturns an honoured merge nor rescues one whose check had failed or was unfinished at the merge instant; a run started but not completed by then still counts as pending.
+   The pre-merge census keeps using the latest run. Report HONORED only when the merged head
    equals the pinned head, formal approval exists on the merged head, and
    every required check completed success before the merge instant.
    Otherwise report NOT HONORED naming the breaches: head mismatch,

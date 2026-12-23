@@ -86,7 +86,7 @@ A second battery, distinct from the tree gate battery above. That battery asks w
 
 - the exact head merged vs the judged pin;
 - formal approval at the exact merged head, reduced to each reviewer's effective state at the merge instant: a later APPROVED or DISMISSED by the same reviewer clears their earlier CHANGES_REQUESTED, a COMMENTED review changes nothing, and another reviewer's outstanding request still blocks (comment-level approval is not formal approval; a missing formal APPROVED review or an outstanding formal CHANGES_REQUESTED at head after that reduction is a breach);
-- required checks completed success before the merge timestamp (record `completed_at` vs `merged_at`; a required check failed, pending, in-progress, queued, skipped, or finishing after the merge instant is a breach);
+- required checks completed success before the merge timestamp (record `completed_at` vs `merged_at`; a required check failed, pending, in-progress, queued, skipped, or finishing after the merge instant is a breach). Judge each required check as it stood at `merged_at`: use the latest run that had completed at or before the merge instant, or a recorded merge-time receipt. A rerun started after the merge neither overturns an honoured merge nor rescues one whose check had failed or was unfinished at the merge instant; a run started but not completed by then still counts as pending;
 - gate receipts present;
 - review threads resolved;
 - PR-body corrections applied;
