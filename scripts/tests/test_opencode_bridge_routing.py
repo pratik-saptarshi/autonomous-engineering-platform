@@ -92,6 +92,97 @@ class BridgeDiagnosticFallbackTest(unittest.TestCase):
         )
 
 
+ABANDONMENT_HEADING = "## Fail-Fast Route Abandonment"
+
+
+def abandonment_section():
+    lines = SKILL.read_text(encoding="utf-8").splitlines()
+    start = next(
+        i for i, line in enumerate(lines) if line.startswith(ABANDONMENT_HEADING)
+    )
+    end = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")),
+        len(lines),
+    )
+    return "\n".join(lines[start:end])
+
+
+def normalized(text):
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+class AbandonmentPrecedenceTest(unittest.TestCase):
+    """R1-R6: the harness diagnostic precedes abandonment (owner decision 2026-12-23).
+
+    The 2026-12-20 Unavailable-Model Diagnostic rule wins over the older
+    fail-fast abandonment rule for harness failures: diagnose and repair the
+    harness, re-run the failed seat once, and abandon only on a healthy
+    harness. Quota/billing gates and the no-polling rule are unchanged.
+    """
+
+    def setUp(self):
+        self.section = abandonment_section()
+        self.text = normalized(self.section)
+
+    def assertSectionRegex(self, pattern):
+        self.assertRegex(
+            self.text, pattern, f"abandonment section does not match {pattern!r}"
+        )
+
+    def test_r1_harness_diagnostic_runs_first(self):
+        # R1: a down service/route or a silent/failed seat gets the harness
+        # diagnostic FIRST.
+        self.assertSectionRegex(r"harness diagnostic.{0,160}first")
+        self.assertIn("down service", self.text)
+        self.assertIn("silent", self.text)
+        self.assertIn("failed seat", self.text)
+
+    def test_r2_unhealthy_harness_is_repaired_then_one_rerun(self):
+        # R2: harness_unhealthy -> repair via the Bring-Up Ladder, re-run that
+        # seat exactly once, record both attempts.
+        self.assertIn("harness_unhealthy", self.text)
+        self.assertIn("bring-up ladder", self.text)
+        self.assertSectionRegex(r"re-?run.{0,80}exactly once")
+        self.assertIn("both attempts", self.text)
+
+    def test_r3_abandon_on_healthy_harness(self):
+        # R3: abandon (main agent fills the seat, NO-SHOW recorded) when the
+        # failure occurs on a healthy harness, including a failed re-run.
+        self.assertSectionRegex(
+            r"healthy harness.{0,240}(abandon|fill)|(abandon|fill).{0,240}healthy harness"
+        )
+        self.assertIn("main agent fills the seat", self.text)
+        self.assertIn("no-show", self.text)
+        self.assertSectionRegex(r"including a failed re-?run")
+
+    def test_r4_unrestorable_harness_is_a_harness_noshow(self):
+        # R4: ladder cannot restore -> no further attempts or polling, seat
+        # filled locally, harness NO-SHOW recorded, never a model verdict.
+        self.assertSectionRegex(r"(cannot|can't|could not) restore")
+        self.assertSectionRegex(r"no (further|more) attempts")
+        self.assertSectionRegex(r"seat locally")
+        self.assertSectionRegex(r"harness no-show")
+        self.assertSectionRegex(r"never.{0,80}model verdict")
+
+    def test_r5_unchanged_guards_survive(self):
+        # R5: quota/billing gates are never retried around; no polling or
+        # scheduled re-checks; resumption needs a fresh explicit instruction.
+        self.assertSectionRegex(r"(quota|billing)")
+        self.assertSectionRegex(r"never retried around")
+        self.assertSectionRegex(r"(do not poll|no polling)")
+        self.assertSectionRegex(r"schedule (future )?(re-?checks|retries)")
+        self.assertSectionRegex(r"fresh explicit instruction naming it")
+
+    def test_r6_supersession_is_named_and_origin_kept(self):
+        # R6: name what is superseded (the 2026-12-12 lane rule) for harness
+        # failures only, and keep the 2026-12-12 origin note.
+        self.assertIn("supersedes", self.text)
+        self.assertSectionRegex(r"supersedes.{0,160}2026-12-12")
+        self.assertSectionRegex(r"harness failures only")
+        self.assertIn("hackerrank orchestrate lane", self.text)
+        self.assertIn("origin:", self.text)
+
+
 class HarnessDiagnosticQualificationTest(unittest.TestCase):
     """Every mention of the diagnostic carries the repo-kit qualification."""
 
