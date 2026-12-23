@@ -263,8 +263,11 @@ def load_manifest(root, canary=False):
 
 def write_manifest(root, m, canary=False):
     p = mpath(root, canary)
-    tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(json.dumps(m, indent=2, sort_keys=True) + "\n")
+    # mkstemp creates a new file exclusively, so nothing already in the store is followed or reused.
+    fd, tmp = tempfile.mkstemp(prefix=p.name + ".", suffix=".tmp", dir=p.parent)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        os.fchmod(f.fileno(), 0o644)
+        f.write(json.dumps(m, indent=2, sort_keys=True) + "\n")
     os.replace(tmp, p)
 
 

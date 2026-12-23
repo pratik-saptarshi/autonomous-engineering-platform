@@ -470,6 +470,23 @@ class InstallerCase(unittest.TestCase):
         self.assertEqual(keep.read_text(), "mine\n")
         self.assertFalse(self.claude.exists())
 
+    def test_u6_manifest_temp_file_never_follows_an_existing_path(self):
+        victim = self.t / "victim.txt"
+        for cmd, name in (("apply", "manifest.json"), ("canary", "canary-manifest.json")):
+            with self.subTest(cmd=cmd):
+                shutil.rmtree(self.root, ignore_errors=True)
+                self.root.mkdir(parents=True)
+                victim.write_text("mine\n")
+                tmp = self.root / (name + ".tmp")
+                os.symlink(victim, tmp)
+                r = self.run_cli(cmd)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(victim.read_text(), "mine\n")
+                self.assertTrue(tmp.is_symlink())
+                m = self.root / name
+                self.assertFalse(m.is_symlink())
+                self.assertEqual(m.stat().st_mode & 0o777, 0o644)
+
 
 if __name__ == "__main__":
     unittest.main()
