@@ -251,7 +251,10 @@ family ban; the denylist is the belt to its suspenders.)
 grew from 60 to 85 models because two new Console providers
 appeared — `console-google` (24 models) and `console-nvidia`
 (26 models). Console-provider models are metered and are never
-allowlisted, whatever their family. The `console-google`
+allowlisted, whatever their family. (Superseded in part
+2026-12-07: the owner allowlisted `console-mistral` and
+`console-openrouter`; every other Console provider remains
+never-allowlisted.) The `console-google`
 additions are mostly `gemini-` models (20 flagged banned by the
 family ban, including gemini-2.5-flash, gemini-3.5-flash,
 gemini-3.8-flash, gemini-4-argon, gemini-4-carbon and
@@ -269,9 +272,11 @@ grok-4.7. The Go endpoint shrank from 30 to 19 models.
 added two metered Console models — mistralai/mistral-large-4-1t-a52b
 and moonshotai/kimi-k3.1-pro (the latter also family-banned by
 the `-pro` suffix) — Console models are never allowlisted.
-`hungerg-free` was removed from both the `opencode-go` catalog
-and the Go endpoint (it was not in the allowlists above, but it
-no longer exists on either catalog). `kimi-k2.7-code` was
+(Superseded in part 2026-12-07: `console-mistral` and
+`console-openrouter` allowlisted.) `hungerg-free` was removed
+from both the `opencode-go` catalog and the Go endpoint (it was
+not in the allowlists above, but it no longer exists on either
+catalog). `kimi-k2.7-code` was
 removed from the Go endpoint; it was already named-banned and
 struck on 2026-11-29, so no allowlist change. Installed CLI
 remains v2.4.2; v2.4.3 is published and available — upgrading
@@ -565,7 +570,16 @@ session (backup: `opencode.jsonc.bak-2026-11-15-access`):
   is fine; widening access is not.
 - Respect the model policy even under task pressure: a request
   for a banned or metered model is a stop-and-report, not an
-  override.
+  override, except for the metered models this file already
+  records as owner-ruled: `console-mistral` and
+  `console-openrouter` models permitted by the Console providers
+  allowlist above, and the System One decision models
+  (owner-added 2026-11-15) on their own surface. The family ban,
+  the named ban, the Zen-metered denylist and every other metered
+  provider remain stop-and-report. (Supersedes the earlier
+  unqualified wording "a request for a banned or metered model is
+  a stop-and-report, not an override", 2026-12-07: the owner
+  allowlisted `console-mistral` and `console-openrouter`.)
 
 ## Output contract
 
