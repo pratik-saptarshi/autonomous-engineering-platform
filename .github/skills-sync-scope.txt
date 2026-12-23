@@ -72,6 +72,7 @@ finishing-a-development-branch
 fix-validation-protocol
 fork-fleet-maintenance
 fork-sync-tree-delta
+governance-rule-census
 governed-exception
 grill-me
 grill-with-docs
@@ -84,6 +85,7 @@ live-store-capture
 lockfile-repair-by-regeneration
 macrothink
 mandela
+measure-first
 merge_integration_verification
 merging-gated-prs
 modelchk
@@ -103,6 +105,7 @@ plan-review-integrator
 planning-wringer
 post-merge-judgement-backlog-triage
 post-merge-spot-check
+post-merge-verification
 pr-fleet-review
 prepare-to-checkpoint
 preregistered-pilot
@@ -148,6 +151,7 @@ subagent-driven-development
 systematic-debugging
 teach
 test-driven-development
+three-way-reconciliation
 to-questionnaire
 untangle-codebase
 upstream-issue-filing
