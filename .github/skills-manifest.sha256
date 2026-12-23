@@ -1,4 +1,4 @@
-c1e771443489255924688abf8a2343fba45ad5ec1900f573cc591bf43c2823ce  ./adopting-external-skills/SKILL.md
+d2d9148f21f0b53b939218e16a6cd440da1d5239234c2d3bcfd77f33ade47172  ./adopting-external-skills/SKILL.md
 58eb6586f3d41c730f217b48462c95c8246e595279ccbf25ab41e90d5e49ff53  ./adoption-evaluation/SKILL.md
 53c8ad8f9eced57454f028f9a1339e0e4e8b44491c2c6c6fd213e0cf76e08e8b  ./agent_operations/SKILL.md
 093fc6a2ca87cef0344728c55b06a5759a65eb560a244b68cf09ca9702f54e00  ./aim/SKILL.md
@@ -115,8 +115,8 @@ b7f2be52c61e4ced665ea62bb0670b4c2615a6c706127246a44bbcffdf65f8be  ./archify/loca
 83d870452e9ff3459a3cae88be6900d9a98b268e6cfba94b608a7c10f484e485  ./archify/locales/zh-CN.json
 0db367aec82cf92b08d4335d5ed021480801f7ae79b1e2c1a0c79b27d4eafb2e  ./archify/locales/zh-TW.json
 0eec02057b8490afca9b093de5ea6e636c7fad2361cd28a04cf2f3e4b6197434  ./archify/migrations/workflow-v2.mjs
-dfe7710f17ba0a65cc86482a1bfb448484bfb56b067ac33e9cff37cd66eedf71  ./archify/package-lock.json
-9fe1888be993eec68d453227878b3f048bb2e162d0bf5bdcea1af7f236a90cf8  ./archify/package.json
+abe1d2cfd1a0ee6b2a198f8a7a9a693308afe181dc810a9c1e32879a8bc4443e  ./archify/package-lock.json
+9332fba0532072430f35f5c2e89257aee03854d66fde82d1e757f42648fcabe0  ./archify/package.json
 1e93ba15d0782be535251bfb406cf8cc056291d84d77d33ca9dca01df743528f  ./archify/recipes/scenarios.mjs
 6c90caa232c004fa43b8770c745b83672919deaf8909f2592a3ad5fcd4031953  ./archify/references/architecture-layout-repair.md
 dcdf298ff1fa4c19edd19e27001fe5655580e658d0cda3f945dc8eb38c757435  ./archify/references/authoring-contract-geometry.md
@@ -297,6 +297,8 @@ aa9dc655b6283588ed80d8d234b21694fd200e5c1a1b70156ffbd8312fe0b7de  ./filing-valid
 1ce4d3cde72954268951f68f9ccf74170a0754c1c9e3b27358b6c71fc321201c  ./fix-validation-protocol/SKILL.md
 80b02ec473847b04b7012870537595160df281f18749f8882c9f057eef41cd90  ./fork-fleet-maintenance/SKILL.md
 23cc61886fcb9581c5ca1d4f7be7027a04fb6a62681988f5ccf17e458b89dc2b  ./fork-sync-tree-delta/SKILL.md
+192aa1c25d37d3cf890a2b0c4b15ba49e174adc72ddc4f161ead8a72c11cd6aa  ./governance-rule-census/SKILL.md
+8b614ea14407b1e3faaa2f41d0fd7973a1a2f15b1b6b9e0dc4bc1fcd93a723e1  ./governance-rule-census/census-row-template.md
 84dd786cb5a21dd654d5b32ca4ec91be57e0c221403dcfd5701a48443ee14de9  ./governed-exception/SKILL.md
 caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637  ./grill-me/SKILL.md
 c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b  ./grill-me/agents/openai.yaml
@@ -316,6 +318,7 @@ c989a1f11d96b22bc83323b2a4353fe73ac00193cef8849abad7f804b09e67db  ./humanizer/FO
 0f23126b603dab77b78d06ee2098fd890d4cfddc8cb7f39c9cfa8d3c0b333513  ./lockfile-repair-by-regeneration/SKILL.md
 4f7808b62054416ad983043c4cd5dc107ece312a07a872c3b64e4113a20c80d2  ./macrothink/SKILL.md
 2cffb3a6e4b856305136516b4677c656f61af329db891420a8244bd35e5b6d0b  ./mandela/SKILL.md
+1f47d28de9face7f4b95aaccf9c9956bbe6de17e172ee681689b5f7e074028c6  ./measure-first/SKILL.md
 4b3436a1cccefc1c226c78cfdd8e62a73e088404dda95a7e722778bf4d21198f  ./merge_integration_verification/SKILL.md
 35941e09102120f3dc47faa1a1bbfd735a99424a7d06f5800b994243f404e9ed  ./merging-gated-prs/SKILL.md
 e8c04bfd320361a039a65bed21d098df6122b68ae83006b4dff53a6b014a7769  ./modelchk/SKILL.md
@@ -327,9 +330,9 @@ affa55a0b5eedcf7af59128603ba69dfafb70d61355e91daf2f6a40b64f85833  ./neurogenesis
 a789890e6629456a09de62c1227a68cc3a161ee5f9b3a94593e964eab66e892d  ./neurostrata_memory/LICENSE
 8cd850988a0fe88fabd2f6a22cf4ac1477b52c1d21162996117ca39172ef78eb  ./neurostrata_memory/SKILL.md
 52e060ece7dbc04d0bec7c6cff1e4c89d19618566663b04836796c96efe5f412  ./open-code-review-delegate/SKILL.md
-83fe4a2536ca263bb2e62c1c5c45fc01be046d06c0b5929385f8905d0259938f  ./opencode-bridge-routing/SKILL.md
+0a7bed1c29b9a46262c12dbe549dbe535f6ffd053592c45a2856184a10cbc3bd  ./opencode-bridge-routing/SKILL.md
 e2a1e8fd0f2a9fd3d76f1ce08954a191572de5e093da6930ca3e3060dc1cd155  ./opencode-runner/SKILL.md
-b82be2c0d51da3f742446e08550b968ea40082500a8099c3918e2bb670d89a56  ./opencode/SKILL.md
+66c7d2160189b018b519d408f070907b1c0cf6402b085ec29d8db6670f7e92f3  ./opencode/SKILL.md
 7f9cd809b00c91d6eef4e8560fbb8eadd87baa7b9edf5319b5cc6ac4ae2e787e  ./outgoing-text-gate/SKILL.md
 6112e6e3fe4c6ea64ed9280ee89047ed7f62c080a840827fd61a24017545133a  ./overnight-parallel-lanes/FORK.md
 a789890e6629456a09de62c1227a68cc3a161ee5f9b3a94593e964eab66e892d  ./overnight-parallel-lanes/LICENSE
@@ -344,7 +347,7 @@ a3f8d514b2bdd3e16ed555c53add0b3381d3890fe2af312859c0b043867c1fb3  ./paperthin-at
 92ad2dd409e69bffca6dd0a52937714926738b91124d5aa07d3ba96b5fa128fb  ./paperthin-attribution/README.md
 05d3cb2410d26c15ff070520509dceecf4e9fcb5325ab718ca37791514b21b0a  ./plan-review-integrator/FORK.md
 1555b6200f2431e417a2a0e45fae287ed58f8a4a32d6075971df311cde78dda2  ./plan-review-integrator/SKILL.md
-5cd499d4354b67e0d8c085ef6a35c66dcfdd68d4c1d46493b7bd0c174aa7aac4  ./planning-wringer/SKILL.md
+e985aba83f47eaa1f63b141a2f934555757184838152b61278546d4d52cb63bf  ./planning-wringer/SKILL.md
 be95cf1d9bb804610364e5736e811e8b52acf53df26a77be5c6dc45add06e499  ./post-merge-judgement-backlog-triage/SKILL.md
 e1c089e0160bdb62cc477c7f50b424000d14e7c31a8743f36b5d1e6c8961943d  ./post-merge-spot-check/SKILL.md
 9d53d2609943569bb106fa3bf3105dae463e3fc76630999ac25d9b955486ac2d  ./post-merge-verification/SKILL.md
@@ -430,6 +433,7 @@ bfeef1bf2c8a348ab2a7f634c6769f564cb0762cc3d1327c757c573ac2acc500  ./systematic-d
 2d429ba5848f53632bdd39f87ce1950c90031171fd5e98be22006544a65406f8  ./teach/SKILL.md
 3d8e4993293539f2a16a554a4f3a9d00a3f7186793642fdfd362ce23a4a27387  ./test-driven-development/SKILL.md
 5f1ef29b8ab4e384eb0968d78fb711398cf256eca6ef3247f32cbacfdd33317d  ./test-driven-development/writing-good-tests.md
+7f20c402b370f999630490ea90031ab356f9d952477f5b90ba51227bdc722edd  ./three-way-reconciliation/SKILL.md
 bae75102298b647de42c180ce993d90c489fd3aa116c8220961f109ecdc75499  ./to-questionnaire/SKILL.md
 e832a81949b1880209b98c419cc569a3dec041b1b641d72895a56faf7d0db336  ./untangle-codebase/FORK.md
 cbe11503c54a6eeecf65772e66fbbca7a37750bff9812c742b11dca47ceb539c  ./untangle-codebase/LICENSE
