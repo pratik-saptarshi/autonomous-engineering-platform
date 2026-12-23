@@ -1024,28 +1024,38 @@ def run_validate_job(
 MAX_COMMENT_PAGES = 100
 COMMENT_PAGE_SIZE = 100
 
-#: A complete posted-finding token, ``F-<pr>-<pin8>-<n>``, as carried in a hidden
-#: HTML comment. Segments are alphanumeric, so a token never ends inside a longer
-#: id (``F-1-aa-1`` is not satisfied by ``F-1-aa-10``) and stops at punctuation or
-#: a comment terminator (``-->``).
-FINDING_MARKER_RE = re.compile(r"(?<![A-Za-z0-9_-])F-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
+def _finding_id_pattern(finding_id: str) -> re.Pattern[str]:
+    """Match one exact finding id on complete id boundaries, whatever its format.
+
+    The id may not be part of a longer id: the neighbouring character may be
+    neither a letter, digit or underscore, nor a hyphen/dot that is itself
+    followed (or, before the id, preceded) by a letter, digit or underscore.
+    Punctuation such as ``.``, ``,``, ``)``, ``]``, quotes, whitespace, ``-->``
+    and string ends all terminate the id.
+    """
+    ident = r"[A-Za-z0-9_]"
+    return re.compile(
+        rf"(?<!{ident})(?<![-.]{ident})"
+        rf"{re.escape(finding_id)}"
+        rf"(?!{ident})(?![-.]{ident})"
+    )
 
 
-def _finding_marker_tokens(body: str) -> set[str]:
-    """Extract complete finding-id tokens from one comment body."""
-    return set(FINDING_MARKER_RE.findall(body))
+def _finding_id_in_text(finding_id: str, text: str) -> bool:
+    """Whether ``finding_id`` occurs verbatim in ``text`` on complete boundaries."""
+    return _finding_id_pattern(finding_id).search(text) is not None
 
 
 def _live_finding_markers_for_pr(
     client: GitHubClient, repo: str, pr_number: int
-) -> tuple[set[str], bool]:
-    """Collect finding-id tokens from live issue + review comment bodies on repo#pr.
+) -> tuple[str, bool]:
+    """Concatenate live issue + review comment bodies on repo#pr for marker checks.
 
     Every page is read. The second value is False when any page could not be read:
     an incomplete read never proves that a finding is absent. A gateway budget
     denial is not a failed read: it propagates so the job stops spending.
     """
-    tokens: set[str] = set()
+    bodies: list[str] = []
     complete = True
     for endpoint in (
         f"repos/{repo}/issues/{pr_number}/comments",
@@ -1064,12 +1074,12 @@ def _live_finding_markers_for_pr(
                 break
             for item in items:
                 if isinstance(item, dict) and isinstance(item.get("body"), str):
-                    tokens |= _finding_marker_tokens(item["body"])
+                    bodies.append(item["body"])
             if len(items) < COMMENT_PAGE_SIZE:
                 break
         else:
             complete = False
-    return tokens, complete
+    return "\n".join(bodies), complete
 
 
 def run_reconcile_job(
@@ -1246,7 +1256,7 @@ def run_reconcile_job(
                             _, entry = version
                             fid = entry["finding_id"]
                             if entry["record_type"] == "confirm":
-                                if fid in live:
+                                if _finding_id_in_text(fid, live):
                                     continue
                                 if not live_complete:
                                     deferred.append({"key": pr_key(repo, pr_num),
@@ -1255,7 +1265,7 @@ def run_reconcile_job(
                                     continue
                                 kind = "confirmed_missing_on_github"
                             else:
-                                if fid in live:
+                                if _finding_id_in_text(fid, live):
                                     kind = "pending_intent_already_live"
                                 elif not live_complete:
                                     deferred.append({"key": pr_key(repo, pr_num),
