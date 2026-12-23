@@ -59,6 +59,7 @@ class EvidenceCase(unittest.TestCase):
         self.ledger.init_genesis("init")
         self.pages = {}  # (number, cursor) -> node | None | CompletedProcess
         self.rest = {}  # number -> body | CompletedProcess
+        self.rest_calls: list[str] = []
         self.queries = 0
         self.client = GitHubClient(runner=self.runner)
         self.index.path.write_text(json.dumps(
@@ -92,6 +93,7 @@ class EvidenceCase(unittest.TestCase):
                     return reply
                 data[alias] = {"pullRequest": reply}
             return process(stdout=json.dumps({"data": data}))
+        self.rest_calls.append(cmd[-1])
         reply = self.rest[int(cmd[-1].rsplit("/", 1)[1])]
         if isinstance(reply, list):
             reply = reply.pop(0)
@@ -295,14 +297,15 @@ class IncompleteEvidenceTests(EvidenceCase):
                 self.assert_retained(self.run_job(), "auto_merge")
                 self.assertTrue(self.row()["auto_merge_armed"])
 
-    def test_budget_denial_is_not_unarmed(self):
+    def test_budget_denial_stops_and_keeps_warning(self):
         self.add_pr(flagged=True)
         self.pages[(1, None)] = DENIED
         self.rest[1] = DENIED
         result = self.run_job()
-        self.assert_retained(result, "auto_merge")
-        self.assertTrue(self.row()["auto_merge_armed"])
-        self.assertEqual(self.row()["queue_priority"], 2)
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIn("budget_exhausted", result["reason"])
+        self.assertTrue(self.row()["tripwire_flagged"])
+        self.assertEqual(result["tripwire_flagged_count"], 1)
 
     def test_newly_proven_hazard_when_node_is_missing(self):
         self.add_pr(verdict="DO NOT MERGE", armed=False)
@@ -434,15 +437,14 @@ class IncompleteEvidenceTests(EvidenceCase):
         self.assertEqual(self.row()["unresolved_threads"], 0)
         self.assertIn("retained from earlier observation", self.row()["tripwire_reason"])
 
-    def test_budget_denial_with_unarmed_census_is_not_assumed_unarmed(self):
+    def test_budget_denial_with_unarmed_census_still_stops(self):
         self.add_pr(verdict="DO NOT MERGE", armed=False)
         self.pages[(1, None)] = DENIED
         self.rest[1] = DENIED
         result = self.run_job()
-        self.assert_unknown(result, "auto_merge")
-        self.assertTrue(self.row()["tripwire_flagged"])
-        self.assertEqual(len(result["newly_flagged"]), 1)
-        self.assertIn("verdict:DO NOT MERGE", self.row()["tripwire_reason"])
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIn("budget_exhausted", result["reason"])
+        self.assertEqual(result["newly_flagged"], [])
 
     def test_missing_retry_is_not_agreement_on_unarmed(self):
         self.add_pr(flagged=True, armed=False)
@@ -450,6 +452,33 @@ class IncompleteEvidenceTests(EvidenceCase):
         self.rest[1] = {"auto_merge": None}
         self.assert_retained(self.run_job(), "auto_merge")
         self.assertTrue(self.row()["auto_merge_armed"])
+
+
+class BudgetStopTests(EvidenceCase):
+    """R5: a gateway budget denial stops the validate job, keeping warnings."""
+
+    def test_graphql_denial_stops_before_any_later_read(self):
+        self.add_pr(1, flagged=True)
+        self.add_pr(2)
+        self.pages[(1, None)] = DENIED
+        result = self.run_job()
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIn("budget_exhausted", result["reason"])
+        self.assertEqual(self.queries, 1)
+        self.assertEqual(self.rest_calls, [])
+        self.assertTrue(self.row(1)["tripwire_flagged"])
+        self.assertEqual(result["tripwire_flagged_count"], 1)
+        self.assertEqual(self.events("TRIPWIRE_CLEARED"), [])
+
+    def test_rest_auto_merge_denial_stops_before_any_later_read(self):
+        self.add_pr(1)
+        self.add_pr(2)
+        self.rest[1] = DENIED
+        result = self.run_job()
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIn("budget_exhausted", result["reason"])
+        self.assertEqual(self.queries, 1)
+        self.assertEqual(self.rest_calls, ["repos/example/review/pulls/1"])
 
 
 def envelope(pr_node, returncode=1):

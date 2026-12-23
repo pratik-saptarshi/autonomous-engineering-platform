@@ -342,6 +342,10 @@ class ReviewPass:
     def pin(self) -> tuple[str, str, str]:
         return (self.head_sha, self.patch_id, self.base_tree_sha)
 
+    def pin_complete(self) -> bool:
+        """Every pin field is present and non-blank: an incomplete pin identifies no content."""
+        return all(isinstance(field, str) and field.strip() for field in self.pin())
+
     def status_is_malformed(self) -> bool:
         """A missing or empty status is malformed: it is never read as COMPLETE."""
         return self.status == _MISSING_STATUS
@@ -497,8 +501,11 @@ def evaluate_confirmation(
     reasons: list[str] = []
 
     # 1. The first pass must itself be one clean full reviewer + verifier pass.
-    first_clean = first.completed_clean()
+    first_pin_complete = first.pin_complete()
+    first_clean = first.completed_clean() and first_pin_complete
     if not first_clean:
+        if not first_pin_complete:
+            reasons.append("first_round_pin_incomplete")
         if first.status != "COMPLETE":
             reasons.append(f"first_round_incomplete:{first.status or 'UNSPECIFIED'}")
         if not first.reviewer_complete or not first.verifier_complete:
@@ -521,10 +528,12 @@ def evaluate_confirmation(
     if retracted:
         reasons.append("retraction")
 
-    # 4. Pin identity.
+    # 4. Pin identity. An incomplete pin identifies nothing, so it is never
+    #    compared: completeness is reported separately and no content change is
+    #    claimed from a blank field.
     pin_changed = False
     repin = False
-    if second is not None:
+    if second is not None and first.pin_complete() and second.pin_complete():
         if second.patch_id != first.patch_id:
             pin_changed = True
             reasons.append(f"pin_changed:patch_id:{first.patch_id}->{second.patch_id}")
@@ -545,6 +554,8 @@ def evaluate_confirmation(
             reasons.append(f"confirmation_pass_duplicate:{second.pass_id}")
         elif second.seat == first.seat or second.model == first.model:
             reasons.append("confirmation_seat_not_distinct")
+        elif not second.pin_complete():
+            reasons.append("confirmation_pin_incomplete")
         elif second.status != "COMPLETE":
             reasons.append(f"confirmation_incomplete:{second.status or 'UNSPECIFIED'}")
         elif not second.reviewer_complete or not second.verifier_complete:
