@@ -297,8 +297,11 @@ def manifest_binding(state_dir: Path) -> dict:
     }
 
 
-def _http_200(body: object, *, etag: str = 'W/"t"') -> subprocess.CompletedProcess[str]:
-    raw = f"HTTP/2.0 200 OK\nETag: {etag}\n\n{json.dumps(body)}"
+def _http_200(body: object, *, etag: str = 'W/"t"', link: str | None = None) -> subprocess.CompletedProcess[str]:
+    headers = f"HTTP/2.0 200 OK\nETag: {etag}\n"
+    if link is not None:
+        headers += f"Link: {link}\n"
+    raw = f"{headers}\n{json.dumps(body)}"
     return subprocess.CompletedProcess(args=[], returncode=0, stdout=raw, stderr="")
 
 
@@ -881,6 +884,71 @@ class PruneAndStage1Tests(unittest.TestCase):
         fail_res = run_reconcile_job(client, self.state_dir, slot_id="rec-2", hour_slot="2026-12-10T00Z")
         self.assertFalse(fail_res["ok"])
         self.assertTrue(fail_res["errors"])
+
+    def _seed_confirm_intent(self, *, finding_id: str, pr_number: int = 539,
+                             head: str = "deadbeef") -> str:
+        repo = "Cognilogical/NeuroStrata"
+        StateIndex(self.state_dir).upsert_pr(
+            pr_key(repo, pr_number),
+            default_pr_record(repo=repo, pr_number=pr_number, head_sha=head),
+        )
+        PostingIntents(self.state_dir).record(
+            "confirm", slot_id="pub-1", repo=repo, pr_number=pr_number,
+            head_sha=head, finding_id=finding_id,
+        )
+        return repo
+
+    def test_reconcile_reads_every_comment_page_before_declaring_missing(self) -> None:
+        self._seed_confirm_intent(finding_id="F-on-page-two")
+
+        def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            endpoint = cmd[-1]
+            match = re.search(r"[?&]page=(\d+)", endpoint)
+            page = int(match.group(1)) if match else 1
+            if "/issues/" in endpoint:
+                if page == 1:
+                    return _http_200(
+                        [{"body": "page one has no marker"}],
+                        link='<https://api.github.com/next>; rel="next"',
+                    )
+                return _http_200([{"body": "page two mentions F-on-page-two"}])
+            return _http_200([])
+
+        res = run_reconcile_job(
+            GitHubClient(runner=runner), self.state_dir, slot_id="rec-pages",
+            hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:22:00Z",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["discrepancies"], [])
+
+    def test_reconcile_defers_missing_when_a_comment_page_cannot_be_read(self) -> None:
+        self._seed_confirm_intent(finding_id="F-unread")
+
+        def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            endpoint = cmd[-1]
+            match = re.search(r"[?&]page=(\d+)", endpoint)
+            page = int(match.group(1)) if match else 1
+            if "/issues/" in endpoint:
+                if page == 1:
+                    return _http_200(
+                        [{"body": "page one has no marker"}],
+                        link='<https://api.github.com/next>; rel="next"',
+                    )
+                return subprocess.CompletedProcess(
+                    args=cmd, returncode=1,
+                    stdout="HTTP/2.0 500 Server Error\n\n{}", stderr="boom",
+                )
+            return _http_200([])
+
+        res = run_reconcile_job(
+            GitHubClient(runner=runner), self.state_dir, slot_id="rec-unread",
+            hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:22:00Z",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["discrepancies"], [])
+        self.assertTrue(
+            any(d.get("reason") == "comment_read_incomplete" for d in res["deferred"])
+        )
 
 
 class UtcEvidenceBindingTests(unittest.TestCase):

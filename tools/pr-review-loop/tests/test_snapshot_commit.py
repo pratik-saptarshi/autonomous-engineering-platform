@@ -704,22 +704,16 @@ class SnapshotCommitTests(unittest.TestCase):
     def test_case_colliding_inputs_never_commit_unverifiable_root(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            (base / "probe").write_bytes(b"")
-            case_insensitive = (base / "PROBE").exists()
-            try:
-                bundle = stage_bundle(
+            # snapshot_commit rejects case-folded duplicate names before staging,
+            # on every filesystem: on a case-sensitive one the two names would
+            # otherwise stage distinct files with an unverifiable root.
+            with self.assertRaises(ValueError):
+                stage_bundle(
                     {"Case.json": b"upper", "case.json": b"lower"},
                     bundles_dir=base / "bundles",
                     generation="gen-1",
                 )
-            except ValueError:
-                self.assertTrue(case_insensitive)
-                return
-            # Accepted: only valid on a case-sensitive FS, and the staged tree
-            # must still verify to the returned root.
-            self.assertFalse(case_insensitive)
-            self.assertEqual(bundle.artifacts, snapshot_commit._hashed_artifacts(bundle.directory))
-            self.assertEqual(bundle.bundle_root, snapshot_commit._root(bundle.artifacts))
+            self.assertFalse((base / "bundles" / "gen-1").exists())
 
     # -- P3-1: symlinks are rejected, never copied out of tree ----------------
 

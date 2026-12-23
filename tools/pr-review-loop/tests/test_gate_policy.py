@@ -708,6 +708,33 @@ class ConfirmationPolicyTests(unittest.TestCase):
         self.assertTrue(decision["confirmation_credit"])
         self.assertEqual(decision["clean_rounds"], 2)
 
+    def test_incomplete_pin_on_both_passes_never_confirms(self) -> None:
+        for label, fields in (
+            ("all_missing", {"head": None, "patch": None, "base": None}),
+            ("patch_blank", {"patch": ""}),
+            ("base_whitespace", {"base": "   "}),
+        ):
+            with self.subTest(case=label):
+                decision = _evaluate(
+                    _pass(**fields), _pass("pass-2", seat=SEAT_B, **fields)
+                )
+                self.assertFalse(decision["ok"])
+                self.assertNotEqual(decision["status"], "CONFIRMED")
+                self.assertFalse(decision["confirmation_credit"])
+                self.assertEqual(decision["clean_rounds"], 0)
+                # A complete first pass still keeps its single round; the
+                # incomplete confirmation only earns none.
+                single = _evaluate(_pass(), _pass("pass-2", seat=SEAT_B, **fields))
+                self.assertFalse(single["ok"])
+                self.assertFalse(single["confirmation_credit"])
+                self.assertEqual(single["clean_rounds"], 1)
+
+    def test_complete_identical_pins_still_confirm(self) -> None:
+        decision = _evaluate(_pass(), _pass("pass-2", seat=SEAT_B))
+        self.assertTrue(decision["ok"])
+        self.assertEqual(decision["status"], "CONFIRMED")
+        self.assertEqual(decision["clean_rounds"], 2)
+
     def test_duplicate_completion_same_pass_id_is_not_two_rounds(self) -> None:
         decision = _evaluate(second=_pass("pass-1", seat=SEAT_B))
         self.assertFalse(decision["ok"])

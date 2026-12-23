@@ -1314,6 +1314,44 @@ class SupersededLeaseTests(unittest.TestCase):
         for key in (self.key, self.other):
             self.assertEqual(self.state.get_pr(key)["loop_state"], "QUEUED")
 
+    def test_grant_rechecks_global_in_flight_cap_under_the_lock(self):
+        # Park PR 7 so the interleaving below is about PRs 8, 9 and 10 only.
+        self.state.update_pr(self.key, {"loop_state": "AWAITING_OWNER"})
+        keys = {}
+        for number in (8, 9, 10):
+            key = pr_key(self.repo, number)
+            row = default_pr_record(repo=self.repo, pr_number=number, head_sha=f"h{number}")
+            row.update(head_sha=f"h{number}", patch_id=f"p{number}", base_tree_sha=f"b{number}",
+                       queued_at=f"2026-12-10T00:00:{number:02d}Z")
+            self.state.upsert_pr(key, row)
+            keys[number] = key
+        pins = {
+            number: {field: self.state.get_pr(key)[field]
+                     for field in ("head_sha", "patch_id", "base_tree_sha")}
+            for number, key in keys.items()
+        }
+
+        # Admission snapshot S1 (nothing in review yet) selects PR 8 and PR 9.
+        self.assertEqual([r["pr_number"] for r in self.state.select_admissible_queue()], [8, 9])
+        lease8 = self.state.grant_lease(keys[8], pin=pins[8], lease_holder="worker-8",
+                                       expected_fencing_token=0, now_utc=self.grant_at)
+
+        # PR 10 is promoted case-watch and granted from a second, fresher snapshot.
+        self.state.update_pr(keys[10], {"case_watch": True})
+        self.assertEqual([r["pr_number"] for r in self.state.select_admissible_queue()], [10])
+        self.state.grant_lease(keys[10], pin=pins[10], lease_holder="worker-10",
+                               expected_fencing_token=0, now_utc=self.grant_at)
+
+        # PR 9 came from the stale S1 snapshot: the cap is rechecked under the lock.
+        with self.assertRaises(StateValidationError):
+            self.state.grant_lease(keys[9], pin=pins[9], lease_holder="worker-9",
+                                   expected_fencing_token=0, now_utc=self.grant_at)
+        self.assertEqual(self.state.in_flight_count(), 2)
+        # E3b guard: renewing a held lease is not a new admission and still works.
+        renewed = self.state.heartbeat_lease(keys[8], lease8,
+                                            now_utc="2026-12-10T01:10:00Z")
+        self.assertEqual(renewed["lease_expires_at"], "2026-12-10T01:40:00Z")
+
     def test_superseded_max_runtime_beats_recent_heartbeat(self):
         self.grant()
         row = self.state.get_pr(self.key)
