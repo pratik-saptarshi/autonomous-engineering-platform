@@ -111,6 +111,30 @@ class PrFleetReviewEvals(_SkillEval):
             },
         )
 
+    def test_reviewed_head_is_not_a_published_verdict(self):
+        self.assert_contract(
+            "pr-fleet-review",
+            {
+                "reviewed head tracked separately from publication": (
+                    r"reviewed[- ]head[^\n]*separate",
+                    r"separate[^\n]*reviewed[- ]head",
+                    r"separate[^\n]*published verdict",
+                ),
+                "only a publication receipt suppresses": (
+                    r"publication receipt",
+                    r"successful publication",
+                ),
+                "review-only run may publish later": (
+                    r"review-only[^\n]*publish",
+                    r"publish[^\n]*review-only",
+                ),
+                "failed publication does not suppress": (
+                    r"failed publication",
+                    r"publication failed",
+                ),
+            },
+        )
+
     def test_attribution_and_post_merge_follow_up(self):
         self.assert_contract(
             "pr-fleet-review",
@@ -147,6 +171,50 @@ class WatchLoopTemplateEvals(_SkillEval):
 
 
 class MergingGatedPrsEvals(_SkillEval):
+    def test_formal_approval_is_a_premerge_prerequisite(self):
+        self.assert_contract(
+            "merging-gated-prs",
+            {
+                "approval is a pre-merge prerequisite": (
+                    r"formal approv[^\n]*prerequisite",
+                    r"prerequisite[^\n]*formal approv",
+                ),
+                "conditional does not waive approval": (
+                    r"does not waive[^\n]*approval",
+                    r"never waives[^\n]*approval",
+                ),
+                "missing approval is reported, not merged": (
+                    r"missing[^\n]*report[^\n]*do not merge",
+                    r"missing[^\n]*do not merge",
+                    r"do not merge[^\n]*missing",
+                ),
+            },
+        )
+
+    def test_effective_reviewer_state_at_merge_instant(self):
+        contract = {
+            "each reviewer reduced to effective state": (r"effective state",),
+            "later approval clears a change request": (
+                r"later[^\n]*approved[^\n]*clear",
+                r"subsequent[^\n]*approved[^\n]*clear",
+                r"approval[^\n]*clears?[^\n]*changes requested",
+            ),
+            "later dismissal clears a change request": (
+                r"dismissed[^\n]*clear",
+                r"clear[^\n]*dismiss",
+            ),
+            "commented changes nothing": (
+                r"commented[^\n]*changes nothing",
+                r"commented[^\n]*neither",
+            ),
+            "another reviewer still blocks": (
+                r"another reviewer[^\n]*blocks?",
+                r"other reviewer[^\n]*outstanding",
+            ),
+        }
+        self.assert_contract("merging-gated-prs", contract)
+        self.assert_contract("post-merge-spot-check", contract)
+
     def test_formal_approval_and_completed_checks_at_merge_instant(self):
         self.assert_contract(
             "merging-gated-prs",
@@ -175,6 +243,29 @@ class MergingGatedPrsEvals(_SkillEval):
 
 
 class PostMergeSpotCheckEvals(_SkillEval):
+    def test_source_change_breaking_untouched_test_is_introduced(self):
+        contract = {
+            "untouched test named": (r"untouched test",),
+            "source change is the cause": (
+                r"source change",
+                r"production change",
+                r"non-test change",
+            ),
+            "reproduced on the merged tree": (r"merged tree",),
+            "absent on the pre-merge base": (
+                r"pre-merge base",
+                r"pre-change base",
+                r"base before the merge",
+            ),
+            "attribution follows the causing change": (
+                r"causing change",
+                r"not (?:because )?the failing test file[^\n]*changed",
+                r"regardless of whether[^\n]*test file",
+            ),
+        }
+        self.assert_contract("post-merge-spot-check", contract)
+        self.assert_contract("pr-fleet-review", contract)
+
     def test_main_ci_red_attribution_and_merge_instant_audit(self):
         self.assert_contract(
             "post-merge-spot-check",
