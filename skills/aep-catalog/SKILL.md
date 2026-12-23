@@ -1,6 +1,6 @@
 ---
 name: aep-catalog
-description: Use when no installed skill fits the task: find an on-request AEP skill, its tier, and the reason to ask for it.
+description: "Use when no installed skill fits the task: find an on-request AEP skill, its tier, and the reason to ask for it."
 ---
 
 # AEP catalog

@@ -148,6 +148,12 @@ class CommittedCatalogTests(unittest.TestCase):
         self.assertIsNotNone(desc)
         self.assertLess(len(desc.group(1).strip().strip('"')), 200)
 
+    def test_description_is_a_quoted_yaml_scalar(self):
+        text = (REPO_ROOT / "skills" / "aep-catalog" / "SKILL.md").read_text(encoding="utf-8")
+        value = re.search(r"^description: (.*)$", text, re.M).group(1)
+        self.assertTrue(value.startswith('"'), value)
+        self.assertIn("task: find", json.loads(value))
+
 
 if __name__ == "__main__":
     unittest.main()

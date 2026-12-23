@@ -98,7 +98,7 @@ def render(root, tiers, catalog_skill="aep-catalog"):
     lines = [
         "---",
         f"name: {catalog_skill}",
-        f"description: {DESCRIPTION}",
+        f"description: {json.dumps(DESCRIPTION)}",
         "---",
         "",
         "# AEP catalog",

@@ -282,6 +282,15 @@ def link_state(path, target):
     return "collision"
 
 
+def check_current(root):
+    """Refuse to replace `current`/`.current-new` unless it is a snapshot link we made."""
+    for p in (root / "current", root / ".current-new"):
+        if not os.path.lexists(p):
+            continue
+        if not (os.path.islink(p) and re.fullmatch(r"[0-9a-f]{40}", os.readlink(p))):
+            die(f"{p} exists and was not created by this installer; move it and re-run")
+
+
 def apply_links(root, manifest, desired):
     """desired: list of dicts {harness, path, target}. Returns list of manifest link rows."""
     rows = []
@@ -390,6 +399,7 @@ def cmd_plan(a):
 
 def cmd_apply(a, update=False):
     repo, root, targets = common_setup(a)
+    check_current(root)
     prev = load_manifest(root)
     with tempfile.TemporaryDirectory() as tmp:
         ctx = prepare(a, repo, root, targets, tmp)

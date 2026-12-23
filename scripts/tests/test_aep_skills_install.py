@@ -1,6 +1,7 @@
 """Tests for scripts/aep-skills-install.py (fixture git repo; no host paths touched)."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -408,6 +409,26 @@ class InstallerCase(unittest.TestCase):
         self.assertEqual(self.run_cli("apply").returncode, 0)
         self.assertTrue((self.root / "current" / "skills" / "delta" / "SKILL.md").is_file())
         self.assertFalse(os.path.lexists(self.claude / "delta"))
+
+    def test_u1_refuses_current_paths_it_did_not_create(self):
+        for name, make in (
+            ("current", lambda p: p.write_text("mine\n")),
+            ("current", lambda p: os.symlink(self.t / "elsewhere", p)),
+            ("current", lambda p: p.mkdir()),
+            (".current-new", lambda p: p.write_text("mine\n")),
+        ):
+            with self.subTest(name=name):
+                shutil.rmtree(self.root, ignore_errors=True)
+                self.root.mkdir(parents=True)
+                path = self.root / name
+                make(path)
+                before = os.lstat(path)
+                r = self.run_cli("apply")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("not created by this installer", r.stderr)
+                self.assertEqual(os.lstat(path).st_ino, before.st_ino)
+                self.assertEqual([p.name for p in self.root.iterdir()], [name])
+                self.assertFalse(self.claude.exists())
 
 
 if __name__ == "__main__":
