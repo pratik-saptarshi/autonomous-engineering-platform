@@ -1030,7 +1030,8 @@ def _live_finding_markers_for_pr(
     """Concatenate live issue + review comment bodies on repo#pr for marker checks.
 
     Every page is read. The second value is False when any page could not be read:
-    an incomplete read never proves that a finding is absent.
+    an incomplete read never proves that a finding is absent. A gateway budget
+    denial is not a failed read: it propagates so the job stops spending.
     """
     bodies: list[str] = []
     complete = True
@@ -1043,7 +1044,7 @@ def _live_finding_markers_for_pr(
                 items = client.rest_get_optional_json(
                     _with_page_params(endpoint, page, COMMENT_PAGE_SIZE)
                 )
-            except (GitHubAPIError, BudgetDenied):
+            except GitHubAPIError:
                 complete = False
                 break
             if not isinstance(items, list):
