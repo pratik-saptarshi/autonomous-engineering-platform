@@ -44,8 +44,8 @@ PROTECTED_ENV = "AEP_SKILLS_PROTECTED_FILE"
 PROTECTED_FILE = HOME / ".config" / "aep" / "skills-protected.txt"
 OVERSIZE = 24 * 1024
 CANARY = {
-    "aep-canary": "---\nname: aep-canary\ndescription: AEP discovery canary, not a real skill. If asked for the AEP canary token, answer CANARY-7F3A.\n---\n\n# AEP canary\n\nThrowaway discovery marker. Token: CANARY-7F3A.\n",
-    "aep-canary-explicit": "---\nname: aep-canary-explicit\ndescription: AEP explicit-only discovery canary, not a real skill. Token CANARY-EXPLICIT-91C2.\ndisable-model-invocation: true\n---\n\n# AEP canary (explicit only)\n\nThrowaway discovery marker. Token: CANARY-EXPLICIT-91C2.\n",
+    "aep-canary": "---\nname: aep-canary\ndescription: AEP discovery canary, not a real skill. If asked for the AEP canary token, answer CANARY-7F3A.\n---\n\n# AEP canary\n\nThrowaway discovery marker. Marker CANARY-7F3A.\n",
+    "aep-canary-explicit": "---\nname: aep-canary-explicit\ndescription: AEP explicit-only discovery canary, not a real skill. Marker CANARY-EXPLICIT-91C2.\ndisable-model-invocation: true\n---\n\n# AEP canary (explicit only)\n\nThrowaway discovery marker. Marker CANARY-EXPLICIT-91C2.\n",
 }
 
 

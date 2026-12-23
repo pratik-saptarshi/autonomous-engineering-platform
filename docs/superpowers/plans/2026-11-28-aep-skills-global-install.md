@@ -9,6 +9,7 @@
 **Tech Stack:** Python 3 stdlib (`/opt/homebrew/bin/python3`), `git archive`, POSIX shell. No Cargo, no Node/npx, no network.
 
 **Spec / ground truth (verified 2026-11-28, AEP HEAD `50ffe2a`, branch `develop`):**
+
 - `skills/`: 95 dirs; 93 with `SKILL.md`; `paperthin`, `paperthin-attribution` hold only LICENSE/NOTICE/README. 74 have valid `name`+`description` frontmatter; **19 have none** and all 11 underscore-named skills are among them (agent_operations, code_explorer, delegate_code_review, direct_drive_execution, neurogenesis, neurogenesis_teams, neurostrata_memory, plan_review_integrator, product-refinement-loop, ralph_loop, receiving-review, recurring-workflows, requesting-review, reverse_engineering, roundtable_review, self_test_gym, teach, to-questionnaire, writing-articles). Antigravity binary: "SKILL.md without frontmatter or `name`; Antigravity drops those".
 - Tree is a **CI-gated mirror** (`.github/skills-manifest.sha256`, 178 entries; `.github/skills-sync-scope.txt` `[skills]` section = 82 names; 13 repo skills outside scope), synced from a "live" tree that is not on this host. `python3 scripts/check_skills_manifest.py --root skills --check` exits 0 (`OK: 178 manifest entries`). Editing in place breaks the gate. The scope file must be parsed by section (naive parse yields 90).
 - **Provisional tiers** (seed only; the reviewed `tiers.json` is authoritative): **A 47** portable, valid, no risk markers, of which 12 set `disable-model-invocation` (not model-listed; resolvable by name) and 35 are model-listed (~11.4K description chars); **B 19** valid but conflict with playbook rules 2/4/7 or publish/merge (`adopting-external-skills, dispatching-parallel-agents, executing-plans, feature-pr-pipeline, finishing-a-development-branch, open-code-review-delegate, overnight-parallel-lanes, overseer, plan-review-integrator, planning-wringer, re0-git, re0-merge, re0-release, requesting-code-review, scrubbing-public-tree, subagent-driven-development, test-driven-development, using-git-worktrees, writing-plans`; none of the original 16 sets `disable-model-invocation`); **C 8** host-dependent (`egm-*` x7 with 57 `../../reference/...` refs and Muse; `untangle-codebase`); **D 19** no frontmatter. Evidence for B: `using-git-worktrees/SKILL.md:111,127` bare `cargo build/test`, `:109-117` npm/pip/poetry installs; `finishing-a-development-branch/SKILL.md:116,156` `git push -u`, `branch -D`; `feature-pr-pipeline/SKILL.md:23,46,94` push/PR/merge (explicit authorization required except under its auto-merge rule); `open-code-review-delegate/SKILL.md:206` `npm install -g`; `re0-release` tags and publishes.
@@ -48,6 +49,7 @@
 ### Task 1: Decisions and authorizations (USER) — DONE 2026-11-28
 
 **Recorded decisions** (these supersede the defaults below where they differ):
+
 - **D1/D2 = Tier A only.** Tier B (19) excluded everywhere; no `--allow`, no `skillOverrides` entries for Tier B.
 - **D3 = confirmed** (Tiers C and D excluded, reasons listed).
 - **D4 = draft a separate AEP PR later** adding frontmatter to the 19 Tier D skills (prepare on a branch, regenerate the manifest, do not push).
@@ -127,9 +129,9 @@ Original options, for reference:
 ## Test Plan and Acceptance Criteria
 
 | ID | Criterion | Mechanical check |
-|---|---|---|
+| --- | --- | --- |
 | AC1 | Installer tests pass | `python3 -m unittest discover -s scripts/tests -p 'test_aep_skills_install.py'` exit 0 |
-| AC2 | AEP tracked files unchanged | `git status --short` shows no ` M`/`D`/`A` entries; `check_skills_manifest.py --check` exit 0 |
+| AC2 | AEP tracked files unchanged | `git status --short` shows no `M`/`D`/`A` entries; `check_skills_manifest.py --check` exit 0 |
 | AC3 | Store exact | `verify` exit 0: snapshot tree hash equals `git archive <sha>`; manifest `skills` count equals the selected Tier A count and `links` count equals skills × folders needing links |
 | AC4 | Listing | per harness, the model-listed Tier A skills (provisionally 35) appear exactly once each in the harness's listing evidence; the 12 flagged skills are absent from the model-visible listing but resolvable by name; evidence type per Task 4 Step 2 |
 | AC5 | Excluded skills absent, with a reason for each | `plan` output; none of tiers B-D appear in any harness folder unless allowed per harness under D2 |
@@ -146,15 +148,18 @@ Original options, for reference:
 - 2026-11-29 Task 3: installer, 14 tests, seeded tiers written (untracked). D7 review: user RELEASED all 7 borderline Tier A skills (`autobahn, diagnosing-superpowers, shower, macrothink, filing-validated-issues, filing-upstream-prs, merging-gated-prs`), so Tier A = 47 (35 model-listed, 12 explicit-only). Accepted risk: several spawn subagents or act outward; playbook rule 4 and explicit-authorization rules still govern, skill text does not authorize them.
 - 2026-11-29 Task 3 review: independent reviewer REJECTED v1 (9 findings: `--old-sha` rmtree escape, stale-row journaling, canary merge, root-spelling, protected-path symlink/case, quarantine, verify gaps, missing skills/); all fixed with regression tests; re-review APPROVED-WITH-CHANGES (2 low items fixed; "adopt identical pre-existing symlink" accepted as-is). 25 tests pass.
 - 2026-11-29 Task 4 canary matrix (canary entries only; baseline `ls -A` restored afterwards for all folders, `~/.agents` removed). Probes were governed (`agent-safe`, concrete workspace, tool-free), one at a time; agent-safe admission was held twice by the cargo watchdog (CRITICAL/WARNING, load) and was re-checked, not bypassed:
+
   | Harness | Result | Evidence |
-  |---|---|---|
+  | --- | --- | --- |
   | Codex 0.172 | `native` via `~/.agents/skills`; symlink followed; `flag-ignored` (explicit-only canary IS listed) | rollout transcript lists both with `(file: r0/aep-canary…)` |
   | OpenCode 2.4.1 | `native` via `~/.agents/skills` (and `~/.claude` also linked: listed once); flag honoured (explicit absent) | model-reported only |
   | Claude 2.1.332 | needs link in `~/.claude/skills`; symlink followed; flag honoured | transcript `skill_listing` 37 -> 38 names, 19,947 -> 20,056 chars. The first unlinked probe was INVALID (`--tools ""` removes the Skill tool) so "needs-link" rests on documented discovery |
   | Antigravity `agy` 1.5.3 | works via link in `~/.gemini/config/skills`; flag honoured | model-reported only; IDE "Skill Custom Paths" not checked |
+
   Note: Claude sign-in expires between 2026-11-30 and 2026-12-03 (CLI warning).
 
 ### 2026-12-03: Task 5 apply and Task 6 harness re-probes (owner approved)
+
 - Applied Tier A, sha `50ffe2a01da40db32660b0088399f5f1540a2883`: 47 skills (35 model-invocable, 12 explicit-only), 141 links, 0 collisions. `--window 1000000 --baseline-chars 20672`. `verify` OK, manifest sha256 `d2a12c489c0fec45cedb13c8e79dae7d7d1bb710d05de97aea2381f867abf6d5`. `~/.claude/settings.json` unchanged.
 - Claude (transcript `skill_listing`): 38 -> 73 skills, 20,672 -> 29,851 chars; 35/35 model-invocable listed, 0/12 explicit-only. REGRESSION: `anthropic-skills:pdf`, `:pptx`, `:xlsx` lost their descriptions. The budget estimate (40,000) was too high. Settings edit (0.02) NOT made; awaiting owner.
 - Codex (rollout): 43/47; absent `grill-me, grill-with-docs, handoff, retro` set `allow_implicit_invocation: false`. The other 8 explicit-only skills are listed. Descriptions are trimmed to <=192 chars (last pre-install session, 11-29: up to 649); plugin skills also grew since, so the share caused by this install is not isolated.
@@ -166,6 +171,7 @@ Original options, for reference:
 - INCIDENT 2026-12-03: the closing check ran `uninstall --dry-run`; the flag was ignored and all 141 links, the snapshot and `~/.agents` were removed (nothing the installer had not created). Re-applied at once; `verify` OK, same manifest sha256. Fix: `--dry-run` is now honoured by `uninstall`, `uninstall --old-sha` and `canary --remove`, with regression test `test_s3_dry_run_never_mutates` (failed before the fix). 26/26 tests pass. This fix has had no independent review.
 
 ### 2026-12-23: publication pass (private-name scrub, tiered registry, catalog, README)
+
 - Private names removed from every committed file of this change: the installer's `PROTECTED` keeps only `~/.claude/skills/synced` and `~/.codex/skills/.system`, and host-private directories now come from the local, uncommitted list described in Global Constraints. Paths, build/worktree directory names and the third-party app-support path in this document are replaced by `<repo>`, `<protected-dir>` and generic wording. Tests pin `HOME` to a fixture home, so no test reads the real protected list.
 - `scripts/aep-skills-tiers.json` tiers every skill: A 48 (the fixed reviewed 47 plus the generated `aep-catalog`), B 44, C 24, R 35 — 151 entries for 150 `SKILL.md` directories plus the catalog, notes on every on-request entry, no skill left in the old D tier (every skill now has frontmatter).
 - `skills/aep-catalog/SKILL.md` is generated by `scripts/gen_skills_catalog.py` from the registry and frontmatter; `--check` fails on drift.
