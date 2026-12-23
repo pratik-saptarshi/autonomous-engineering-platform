@@ -111,7 +111,7 @@ Every text published under this workflow — PR bodies, review comments, closure
 - Nothing is a finding until verified at code level.
 - A verdict is per-PR and singular; a batch gets one verdict per PR, never a blended one.
 - Merge is a separate decision at every stage, including after a judge's all-CLOSED.
-- A review trigger is a head change, not a clock: an unchanged head is never re-reviewed or re-posted from elapsed time; only a new head SHA or an explicit owner or author request triggers re-review, and one review per (PR, head) is shared across lanes.
+- A review trigger is a head change or a request, not a clock: an unchanged head is never re-reviewed or re-posted from elapsed time; only a new head SHA or an explicit owner or author request triggers re-review, a same-head or cross-lane repeat without such a request stays suppressed, and one review per (PR, head) is shared across lanes (an owner or author request is not suppressed by that dedup). Posting still needs the owner's approval (Authorization Model).
 - A red CI is attributed, never assumed: a failure already present on base is inherited to its origin commit on base; a test introduced or modified by the PR that turns red on main is a follow-up finding.
 - Leave every working tree clean at the end of a stage (`git status`).
 

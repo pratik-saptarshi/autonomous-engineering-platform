@@ -319,6 +319,85 @@ class MergeInstantCheckAuditEvals(_SkillEval):
         )
 
 
+class SameHeadRequestEvals(_SkillEval):
+    """One rule everywhere: a clock never makes an unchanged head due, an
+    explicit owner OR author re-review request does (and escapes same-head
+    dedup), and repeats without such a request stay suppressed.
+    """
+
+    REQUEST_RULE = {
+        "owner and author request both named": (
+            r"owner or (?:the )?author",
+            r"author or (?:the )?owner",
+            r"owner request or (?:an )?author request",
+            r"author request or (?:an )?owner request",
+        ),
+        "request escapes same-head dedup": (
+            r"(?:unless|except)[^\n]{0,80}(?:owner or (?:the )?author|author or (?:the )?owner)",
+            r"(?:owner or (?:the )?author|author or (?:the )?owner)[^\n]{0,80}(?:not suppress|does not suppress|is due|stays due)",
+            r"not suppressed[^\n]{0,80}(?:owner or (?:the )?author|author or (?:the )?owner)",
+        ),
+    }
+
+    CLOCK_RULE = {
+        "unchanged head or item named": (r"unchanged head", r"unchanged item"),
+        "time alone never triggers": (
+            r"never[^\n]*(?:elapsed time|due from|passage of time)",
+            r"(?:elapsed time|wall-clock|timer)[^\n]*(?:never|not a|is not)[^\n]*(?:trigger|change|review|due)",
+        ),
+        "repeat without a request stays suppressed": (
+            r"without such a request[^\n]*(?:suppress|silent|held)",
+            r"timer[^\n]*(?:suppress|silent|never)",
+            r"never queue a timer",
+        ),
+    }
+
+    def test_pr_fleet_review_request_is_due_and_not_deduplicated(self):
+        self.assert_contract(
+            "pr-fleet-review",
+            {
+                **self.REQUEST_RULE,
+                **self.CLOCK_RULE,
+                "publication stays owner-directed": (
+                    r"owner directs publication",
+                    r"publication[^\n]*owner",
+                    r"owner[^\n]*publication",
+                ),
+            },
+        )
+
+    def test_product_pr_workflow_request_is_due_and_not_deduplicated(self):
+        self.assert_contract(
+            "product-pr-workflow", {**self.REQUEST_RULE, **self.CLOCK_RULE}
+        )
+
+    def test_watch_loop_template_request_is_due_and_not_suppressed(self):
+        self.assert_contract(
+            "watch-loop-template", {**self.REQUEST_RULE, **self.CLOCK_RULE}
+        )
+
+    def test_no_named_skill_keeps_re_review_owner_only(self):
+        owner_only = (
+            r"unless the owner (?:explicitly )?requests? re-?review",
+            r"only the owner (?:may|can) requests? re-?review",
+            r"owner-only[^\n]*re-?review",
+        )
+        for skill in (
+            "pr-fleet-review",
+            "merging-gated-prs",
+            "post-merge-spot-check",
+            "watch-loop-template",
+            "product-pr-workflow",
+        ):
+            text = _text(skill)
+            for pattern in owner_only:
+                with self.subTest(skill=skill, pattern=pattern):
+                    self.assertIsNone(
+                        re.search(pattern, text),
+                        f"{skill}/SKILL.md keeps re-review owner-only: {pattern}",
+                    )
+
+
 class ProductPrWorkflowEvals(_SkillEval):
     def test_same_head_trigger_and_merge_gate_in_umbrella(self):
         self.assert_contract(

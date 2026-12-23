@@ -351,11 +351,11 @@ e985aba83f47eaa1f63b141a2f934555757184838152b61278546d4d52cb63bf  ./planning-wri
 be95cf1d9bb804610364e5736e811e8b52acf53df26a77be5c6dc45add06e499  ./post-merge-judgement-backlog-triage/SKILL.md
 788976f326b536ca344dd6f696e09683895c7762b141cad0bfb11724a7143697  ./post-merge-spot-check/SKILL.md
 9d53d2609943569bb106fa3bf3105dae463e3fc76630999ac25d9b955486ac2d  ./post-merge-verification/SKILL.md
-2549b3a94a4ba7880fc653a25acd4c294aeb45d626a23f1e214668f813d5f335  ./pr-fleet-review/SKILL.md
+2d0452af1f41cb0960471ef8ff176e64f9038c5a122b58a58624521e75b6a419  ./pr-fleet-review/SKILL.md
 6c874c3aef0df302adce80bb2b2a2db1a4a7bfdca908077bbe1a126c6d15aafa  ./prepare-to-checkpoint/SKILL.md
 ccb5ecfaef6623e5c14dc3b114caa37011e2cc89e46d9189cbb3664854a18290  ./preregistered-pilot/SKILL.md
 c7ed6a24e508c8fd3e04c1c4dc45fc92af03aac230502d8df7ada5cc3533ae97  ./prism/SKILL.md
-e3507ace979d446ab229d6118f57798deeea581324be94bf8a41b95e303e3d5f  ./product-pr-workflow/SKILL.md
+d7fdbe66819e72fa9dd63bcaa140388575deeb0281a0d25a2e26afddc8a017d7  ./product-pr-workflow/SKILL.md
 a789890e6629456a09de62c1227a68cc3a161ee5f9b3a94593e964eab66e892d  ./product-refinement-loop/LICENSE
 d083f14d463999582c56ac9aa011ec542edfd354d1e03b4181da042187afd783  ./product-refinement-loop/SKILL.md
 e986d889061416924ab5595cd8a9b7e9de1385d267bbd24a6f49690e1934ce69  ./product-roadmapping/SKILL.md
@@ -441,7 +441,7 @@ cbe11503c54a6eeecf65772e66fbbca7a37750bff9812c742b11dca47ceb539c  ./untangle-cod
 21bc277608340250f1047b8694c3754ecd5722871d446675063f95b92cc9699b  ./upstream-issue-filing/SKILL.md
 1310faf946eec24cf1140574d8a7d42e6473383a9d1e8aab455771f4c671dc80  ./using-git-worktrees/SKILL.md
 0fd08a88810cb7daec721610a16d9c90cfed91b40754965b617a4cbc6b0145a3  ./verification-before-completion/SKILL.md
-1b41d43cfb962c2f8fd0c76b959d87f1324a1aa20ac3ad24c4faee834349ccae  ./watch-loop-template/SKILL.md
+05dd4ec837c41ac33eb83efb0ffea416ab455e13b1b23f105d20abd9dda81bd3  ./watch-loop-template/SKILL.md
 bdf31d48211ea559878f95a4f344aeabf8d85897488ba564382bab0b000daac1  ./wizard/SKILL.md
 98f44d682d58e262f160dc59a8befc365e0aa65820dd0261864af26aa8e59d83  ./wizard/agents/openai.yaml
 c924b491c9c53672dc326c3076c8af1687ac77362a0da4e911584357fe6c803c  ./wizard/template.sh
