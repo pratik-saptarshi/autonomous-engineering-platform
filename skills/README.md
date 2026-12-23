@@ -52,6 +52,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | fix-validation-protocol | Authored locally | MIT | Validate a fix someone else landed: map every finding to its diff hunk, mutation-prove the tests, verify thread state as well as code state |
 | fork-fleet-maintenance | Authored locally | MIT | Adjudicate the fork fleet: license gate before any upstream sync, same-name mirror discipline, named exceptions |
 | fork-sync-tree-delta | Authored locally | MIT | Verify a fork sync by exact tree delta against the upstream tip |
+| governance-rule-census | Authored locally | MIT | Census standing rules into a classified citation-stub index and a searchable store, holding contested and sourceless rules out |
 | governed-exception | Authored locally | MIT | Govern an exception to a finding with no fix route: cohort-aligned review_by date, multi-limb exit condition, renewal evidentiary bar, blast-radius hunt |
 | grilling | pratik-saptarshi/skills | MIT | |
 | hate | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
@@ -60,6 +61,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | live-store-capture | Authored locally | MIT | Capture a live production store without mutating it: guard-hash before and after, work from a backup copy under a scratch HOME, reconcile to the expected count |
 | macrothink | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
 | mandela | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
+| measure-first | Authored locally | MIT | Pre-registered measurement as the sole surviving phase before any build justified by a magnitude claim |
 | merge_integration_verification | Authored locally | MIT | Verify a merge of diverged branches tree-wide by file type and by execution, catching splice damage outside the changed directories |
 | modelchk | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
 | nba | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
@@ -111,6 +113,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | systematic-debugging | pratik-saptarshi/superpowers | MIT | Extended locally: inscribes root causes to NeuroStrata; dependency-bisect section and SkillSpector-gate remediation (2026-11) |
 | teach | pratik-saptarshi/skills | MIT | |
 | test-driven-development | pratik-saptarshi/superpowers | MIT | |
+| three-way-reconciliation | Authored locally | MIT | Reconcile genuine two-sided divergence between a live tree and its canonical repo per file, with a published loss ledger |
 | to-questionnaire | pratik-saptarshi/skills | MIT | |
 | upstream-issue-filing | Authored locally | MIT | File a defect upstream only after reproduction with controls, correct target repo, and duplicate checks |
 | vendored-codeql-disposition | Authored locally | MIT | Disposition CodeQL alerts originating in vendored snapshots: verify at the origin, file or refute there, dismiss at the vendor repo |
