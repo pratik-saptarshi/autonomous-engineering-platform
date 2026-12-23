@@ -352,6 +352,106 @@ class WindowTests(unittest.TestCase):
                 self.assertIn(error, report["errors"])
 
 
+class ReconcileCompletenessTests(unittest.TestCase):
+    """A reconcile receipt that deferred required work is not passing evidence."""
+
+    def _reconcile_with(
+        self, hours: list[str], target: str, deferred,
+    ) -> list[dict]:
+        return [
+            _reconcile(h, deferred=deferred) if h == target else _reconcile(h)
+            for h in hours
+        ]
+
+    def test_deferred_required_check_is_incomplete_not_passing(self) -> None:
+        hours = _slots()
+        target = hours[-1]
+        report = _report(
+            _snapshot(
+                reconcile=self._reconcile_with(
+                    hours, target, [{"reason": "comment_read_incomplete", "finding_id": "F-1"}]
+                )
+            )
+        )
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["status"], "IN_PROGRESS")
+        self.assertIn(f"reconcile_incomplete:{target}", report["window_reasons"])
+        self.assertNotIn(f"slot_missing_reconcile:{target}", report["window_reasons"])
+        # Deferral is not a discrepancy: no absence-based finding is invented.
+        self.assertNotIn(f"reconcile_discrepancies:{target}", report["errors"])
+
+    def test_every_hour_deferring_comment_read_never_passes(self) -> None:
+        hours = _slots()
+        reconcile = [
+            _reconcile(h, deferred=[{"reason": "comment_read_incomplete"}]) for h in hours
+        ]
+        report = _report(_snapshot(reconcile=reconcile))
+        self.assertFalse(report["ok"])
+        self.assertNotEqual(report["status"], "PASS")
+
+    def test_later_complete_reconcile_satisfies_the_same_slot(self) -> None:
+        hours = _slots()
+        target = hours[3]
+        reconcile: list[dict] = []
+        for h in hours:
+            if h == target:
+                reconcile.append(_reconcile(h, deferred=[{"reason": "intent_log_busy"}]))
+            reconcile.append(_reconcile(h))
+        report = _report(_snapshot(reconcile=reconcile))
+        self.assertEqual(report["status"], "PASS", report["errors"])
+        self.assertNotIn(f"duplicate_complete_reconcile:{target}", report["errors"])
+
+    def test_every_known_deferred_reason_blocks_the_slot(self) -> None:
+        # R2 decisions: every reason run_reconcile_job emits today leaves a
+        # required check unfinished. Unknown reasons are covered separately.
+        for reason in (
+            "comment_read_incomplete",
+            "intent_log_busy",
+            "intent_busy",
+            "missing_pr",
+            "ambiguous",
+            "lease_changed",
+            "busy",
+        ):
+            with self.subTest(reason=reason):
+                hours = _slots()
+                target = hours[-1]
+                report = _report(
+                    _snapshot(reconcile=self._reconcile_with(hours, target, [{"reason": reason}]))
+                )
+                self.assertIn(f"reconcile_incomplete:{target}", report["window_reasons"])
+                self.assertNotEqual(report["status"], "PASS")
+
+    def test_unknown_deferred_reason_fails_closed(self) -> None:
+        hours = _slots()
+        target = hours[-1]
+        report = _report(
+            _snapshot(
+                reconcile=self._reconcile_with(hours, target, [{"reason": "never_seen_before"}])
+            )
+        )
+        self.assertIn(f"reconcile_incomplete:{target}", report["window_reasons"])
+        self.assertNotEqual(report["status"], "PASS")
+
+    def test_malformed_deferred_fails_closed(self) -> None:
+        hours = _slots()
+        target = hours[-1]
+        for deferred in ("oops", {"reason": "intent_busy"}, [{}], [None], [{"reason": 7}]):
+            with self.subTest(deferred=deferred):
+                report = _report(
+                    _snapshot(reconcile=self._reconcile_with(hours, target, deferred))
+                )
+                self.assertIn(f"reconcile_incomplete:{target}", report["window_reasons"])
+
+    def test_empty_or_absent_deferred_stays_complete(self) -> None:
+        hours = _slots()
+        for deferred in ([], None):
+            with self.subTest(deferred=deferred):
+                reconcile = [_reconcile(h, deferred=deferred) for h in hours]
+                report = _report(_snapshot(reconcile=reconcile))
+                self.assertEqual(report["status"], "PASS", report["errors"])
+
+
 class PendingCurrentHourTests(unittest.TestCase):
     def test_before_deadline_due_hour_is_previous(self) -> None:
         now = "2026-12-10T18:31:59Z"
