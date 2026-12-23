@@ -138,6 +138,7 @@ class MergeInstantAuditTests(unittest.TestCase):
                 {
                     "name": "test (ubuntu)",
                     "required": True,
+                    "head_sha": "e61fb3e3564d9bcbf6903bd0c1b91ca4b4c054c4",
                     "status": "completed",
                     "conclusion": "failure",
                     "completed_at": "2026-12-19T02:16:37Z",
@@ -145,6 +146,7 @@ class MergeInstantAuditTests(unittest.TestCase):
                 {
                     "name": "build (windows-latest)",
                     "required": True,
+                    "head_sha": "e61fb3e3564d9bcbf6903bd0c1b91ca4b4c054c4",
                     "status": "completed",
                     "conclusion": "success",
                     "completed_at": "2026-12-19T02:23:09Z",
@@ -152,6 +154,7 @@ class MergeInstantAuditTests(unittest.TestCase):
                 {
                     "name": "build (macos-15)",
                     "required": True,
+                    "head_sha": "e61fb3e3564d9bcbf6903bd0c1b91ca4b4c054c4",
                     "status": "completed",
                     "conclusion": "success",
                     "completed_at": "2026-12-19T02:12:58Z",
@@ -266,6 +269,7 @@ class MergeInstantAuditTests(unittest.TestCase):
                 {
                     "name": "test (ubuntu)",
                     "required": True,
+                    "head_sha": "aaa",
                     "status": "completed",
                     "conclusion": "success",
                     "completed_at": "2026-12-19T02:10:00Z",
@@ -332,6 +336,173 @@ class FailureAttributionTests(unittest.TestCase):
             base_has_failing_shape=False,
         )
         self.assertEqual(result["origin"], "unknown")
+
+
+class MergeEvidenceHeadTests(unittest.TestCase):
+    """A required check is evidence only when it ran on the merged head (PR #306)."""
+
+    def test_successful_check_on_other_head_is_not_honored(self):
+        result = audit_merge_conditions(
+            pinned_head="aaa",
+            merged_head="aaa",
+            merged_at="2026-12-19T02:19:22Z",
+            formal_reviews=[
+                {
+                    "state": "APPROVED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T02:00:00Z",
+                    "user": {"login": "alice"},
+                }
+            ],
+            check_runs=[
+                {
+                    "name": "test (ubuntu)",
+                    "required": True,
+                    "head_sha": "bbb",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "completed_at": "2026-12-19T02:10:00Z",
+                }
+            ],
+        )
+        self.assertEqual(result["status"], "NOT_HONORED")
+        self.assertEqual(result["breaches"], ["required_check_head_mismatch:test (ubuntu)"])
+
+    def test_required_check_without_head_sha_is_not_honored(self):
+        result = audit_merge_conditions(
+            pinned_head="aaa",
+            merged_head="aaa",
+            merged_at="2026-12-19T02:19:22Z",
+            formal_reviews=[
+                {
+                    "state": "APPROVED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T02:00:00Z",
+                    "user": {"login": "alice"},
+                }
+            ],
+            check_runs=[
+                {
+                    "name": "test (ubuntu)",
+                    "required": True,
+                    "status": "completed",
+                    "conclusion": "success",
+                    "completed_at": "2026-12-19T02:10:00Z",
+                }
+            ],
+        )
+        self.assertEqual(result["status"], "NOT_HONORED")
+        self.assertEqual(
+            result["breaches"], ["required_check_not_success_before_merge:test (ubuntu)"]
+        )
+
+
+class MergeReviewStateTests(unittest.TestCase):
+    """At the merge instant each reviewer's latest state-changing review wins."""
+
+    def test_later_approval_supersedes_same_reviewer_changes_requested(self):
+        result = audit_merge_conditions(
+            pinned_head="aaa",
+            merged_head="aaa",
+            merged_at="2026-12-19T02:19:22Z",
+            formal_reviews=[
+                {
+                    "state": "CHANGES_REQUESTED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T01:00:00Z",
+                    "user": {"login": "alice"},
+                },
+                {
+                    "state": "APPROVED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T01:30:00Z",
+                    "user": {"login": "alice"},
+                },
+            ],
+            check_runs=[],
+        )
+        self.assertEqual(result, {"status": "HONORED", "breaches": []})
+
+    def test_other_reviewer_changes_requested_still_blocks(self):
+        result = audit_merge_conditions(
+            pinned_head="aaa",
+            merged_head="aaa",
+            merged_at="2026-12-19T02:19:22Z",
+            formal_reviews=[
+                {
+                    "state": "CHANGES_REQUESTED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T01:00:00Z",
+                    "user": {"login": "alice"},
+                },
+                {
+                    "state": "APPROVED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T01:30:00Z",
+                    "user": {"login": "bob"},
+                },
+            ],
+            check_runs=[],
+        )
+        self.assertEqual(result["status"], "NOT_HONORED")
+        self.assertEqual(result["breaches"], ["formal_changes_requested_at_head"])
+
+    def test_later_changes_requested_wins_and_commented_does_not_clear_it(self):
+        result = audit_merge_conditions(
+            pinned_head="aaa",
+            merged_head="aaa",
+            merged_at="2026-12-19T02:19:22Z",
+            formal_reviews=[
+                {
+                    "state": "APPROVED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T01:00:00Z",
+                    "user": {"login": "alice"},
+                },
+                {
+                    "state": "CHANGES_REQUESTED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T01:30:00Z",
+                    "user": {"login": "alice"},
+                },
+                {
+                    "state": "COMMENTED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T01:40:00Z",
+                    "user": {"login": "alice"},
+                },
+            ],
+            check_runs=[],
+        )
+        self.assertEqual(result["status"], "NOT_HONORED")
+        self.assertEqual(
+            result["breaches"],
+            ["missing_formal_approval_at_head", "formal_changes_requested_at_head"],
+        )
+
+    def test_approval_after_merge_does_not_clear_changes_requested(self):
+        result = audit_merge_conditions(
+            pinned_head="aaa",
+            merged_head="aaa",
+            merged_at="2026-12-19T02:00:00Z",
+            formal_reviews=[
+                {
+                    "state": "CHANGES_REQUESTED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T01:00:00Z",
+                    "user": {"login": "alice"},
+                },
+                {
+                    "state": "APPROVED",
+                    "commit_id": "aaa",
+                    "submitted_at": "2026-12-19T02:30:00Z",
+                    "user": {"login": "alice"},
+                },
+            ],
+            check_runs=[],
+        )
+        self.assertEqual(result["status"], "NOT_HONORED")
+        self.assertIn("formal_changes_requested_at_head", result["breaches"])
 
 
 if __name__ == "__main__":
