@@ -60,10 +60,12 @@ class MergeTests(unittest.TestCase):
         return self.index.grant_lease(self.key, pin=self.pin, expected_fencing_token=0,
                                       lease_holder="worker", now_utc=self.stamp + ":00:00Z")
 
-    def census(self, race=lambda: None, head="abc", complete=True, cache=None, numbers=(1,)):
+    def census(self, race=lambda: None, head="abc", base="main", complete=True, cache=None,
+               numbers=(1,)):
         def fetch(*args, **kwargs):
             race()
-            return SimpleNamespace(items=[dict(number=n, head={"sha": head}, title="new")
+            return SimpleNamespace(items=[dict(number=n, head={"sha": head},
+                                              base={"ref": base}, title="new")
                                           for n in numbers],
                                    complete=complete, error=None, budget_denied=False,
                                    pages_verified=1, cache_hits_304=0, cache_misses_200=1)
@@ -149,6 +151,54 @@ class MergeTests(unittest.TestCase):
         self.census(head="new")
         row = self.index.get_pr(self.key)
         self.assertEqual((row["loop_state"], row["clean_rounds"], row.get("verdict")), ("STALE", 0, None))
+
+    def test_census_retarget_invalidates_pin_and_judgment(self):
+        self.index.update_pr(self.key, dict(verdict="MERGE-READY", last_judged_pin=self.pin,
+                                            clean_rounds=2))
+        self.census(base="develop")
+        row = self.index.get_pr(self.key)
+        self.assertEqual(row["base_ref"], "develop")
+        self.assertEqual((row["patch_id"], row["base_tree_sha"]), (None, None))
+        self.assertEqual((row["loop_state"], row["clean_rounds"], row.get("verdict")),
+                         ("STALE", 0, None))
+
+    def test_census_retarget_supersedes_lease_bound_to_old_diff(self):
+        self.index.update_pr(self.key, dict(verdict="MERGE-READY", last_judged_pin=self.pin,
+                                            clean_rounds=2))
+        lease = self.grant()
+        self.census(base="develop")
+        row = self.index.get_pr(self.key)
+        self.assertEqual(row["worker_lease"], lease)
+        self.assertEqual((row["patch_id"], row["base_tree_sha"]), (None, None))
+        self.assertNotEqual(lease["pin"], {k: row[k] for k in ("head_sha", "patch_id", "base_tree_sha")})
+        self.assertEqual((row["clean_rounds"], row.get("verdict")), (0, None))
+
+        reaped = reap_expired_lease(self.index, self.ledger, self.repo, 1,
+                                    slot_id="rec", now_utc="2026-12-10T07:00:00Z")
+        self.assertTrue(reaped["reaped"])
+        self.assertIsNone(reaped["pr"]["worker_lease"])
+        self.assertEqual(reaped["pr"]["attempt_count"], 0)
+        self.assertEqual(reaped["pr"]["loop_state"], "QUEUED")
+        expired = [e for e in self.ledger.read_all() if e["event_type"] == "LEASE_EXPIRED"]
+        self.assertEqual(expired[-1]["payload"]["reason"], "superseded")
+
+    def test_census_same_base_keeps_pin_and_judgment(self):
+        self.index.update_pr(self.key, dict(verdict="MERGE-READY", last_judged_pin=self.pin,
+                                            clean_rounds=2))
+        self.census(base="main")
+        row = self.index.get_pr(self.key)
+        self.assertEqual((row["patch_id"], row["base_tree_sha"]), ("patch", "base"))
+        self.assertEqual((row["loop_state"], row["clean_rounds"], row.get("verdict")),
+                         ("QUEUED", 2, "MERGE-READY"))
+
+    def test_census_first_base_ref_record_does_not_invalidate(self):
+        self.index.update_pr(self.key, dict(base_ref=None, verdict="MERGE-READY",
+                                            last_judged_pin=self.pin, clean_rounds=2))
+        self.census(base="main")
+        row = self.index.get_pr(self.key)
+        self.assertEqual(row["base_ref"], "main")
+        self.assertEqual((row["patch_id"], row["base_tree_sha"]), ("patch", "base"))
+        self.assertEqual((row["clean_rounds"], row.get("verdict")), (2, "MERGE-READY"))
 
     def test_busy_census_protects_legacy_evidence(self):
         self.lock.meta_path.write_bytes(b"legacy")

@@ -882,21 +882,21 @@ class PruneAndStage1Tests(unittest.TestCase):
         self.assertFalse(fail_res["ok"])
         self.assertTrue(fail_res["errors"])
 
-    def _seed_confirm_intent(self, *, finding_id: str, pr_number: int = 539,
-                             head: str = "deadbeef") -> str:
+    def _seed_posting_intent(self, *, finding_id: str, pr_number: int = 539,
+                             head: str = "deadbeef", record_type: str = "confirm") -> str:
         repo = "Cognilogical/NeuroStrata"
         StateIndex(self.state_dir).upsert_pr(
             pr_key(repo, pr_number),
             default_pr_record(repo=repo, pr_number=pr_number, head_sha=head),
         )
         PostingIntents(self.state_dir).record(
-            "confirm", slot_id="pub-1", repo=repo, pr_number=pr_number,
+            record_type, slot_id="pub-1", repo=repo, pr_number=pr_number,
             head_sha=head, finding_id=finding_id,
         )
         return repo
 
     def test_reconcile_reads_every_comment_page_before_declaring_missing(self) -> None:
-        self._seed_confirm_intent(finding_id="F-on-page-two")
+        self._seed_posting_intent(finding_id="F-on-page-two")
 
         def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
             endpoint = cmd[-1]
@@ -917,7 +917,7 @@ class PruneAndStage1Tests(unittest.TestCase):
         self.assertEqual(res["discrepancies"], [])
 
     def test_reconcile_defers_missing_when_a_comment_page_cannot_be_read(self) -> None:
-        self._seed_confirm_intent(finding_id="F-unread")
+        self._seed_posting_intent(finding_id="F-unread")
 
         def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
             endpoint = cmd[-1]
@@ -945,8 +945,8 @@ class PruneAndStage1Tests(unittest.TestCase):
 
     def test_reconcile_stops_after_budget_denial(self) -> None:
         """A gateway budget denial ends the job: no later GitHub call, no new discrepancy."""
-        self._seed_confirm_intent(finding_id="F-first", pr_number=539)
-        self._seed_confirm_intent(finding_id="F-second", pr_number=540)
+        self._seed_posting_intent(finding_id="F-first", pr_number=539)
+        self._seed_posting_intent(finding_id="F-second", pr_number=540)
         calls: list[str] = []
 
         def denied_runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
@@ -981,6 +981,60 @@ class PruneAndStage1Tests(unittest.TestCase):
         )
         self.assertTrue(res["ok"])
         self.assertEqual(res["discrepancies"], [])
+
+    def test_reconcile_compares_exact_finding_ids_not_marker_prefixes(self) -> None:
+        self._seed_posting_intent(finding_id="F-539-deadbeef-1", pr_number=539)
+        self._seed_posting_intent(finding_id="F-540-deadbeef-1", pr_number=540,
+                                  record_type="intent")
+
+        def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            pr = re.search(r"/(?:issues|pulls)/(\d+)/comments", cmd[-1]).group(1)
+            return _http_200([{"body": f"<!-- F-{pr}-deadbeef-10 -->"}])
+
+        res = run_reconcile_job(
+            GitHubClient(runner=runner), self.state_dir, slot_id="rec-exact",
+            hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:22:00Z",
+        )
+        self.assertTrue(res["ok"])
+        found = {(d["pr"], d["finding_id"]): d["kind"] for d in res["discrepancies"]}
+        self.assertEqual(found, {
+            (539, "F-539-deadbeef-1"): "confirmed_missing_on_github",
+            (540, "F-540-deadbeef-1"): "pending_intent_not_posted",
+        })
+
+    def test_reconcile_matches_marker_followed_by_punctuation_or_terminator(self) -> None:
+        bodies = {
+            539: "<!-- F-539-deadbeef-1 -->",
+            540: "F-540-deadbeef-1.",
+            541: "F-541-deadbeef-1|note",
+        }
+        for pr in bodies:
+            self._seed_posting_intent(finding_id=f"F-{pr}-deadbeef-1", pr_number=pr)
+
+        def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            pr = int(re.search(r"/(?:issues|pulls)/(\d+)/comments", cmd[-1]).group(1))
+            return _http_200([{"body": bodies[pr]}])
+
+        res = run_reconcile_job(
+            GitHubClient(runner=runner), self.state_dir, slot_id="rec-punct",
+            hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:22:00Z",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["discrepancies"], [])
+
+    def test_reconcile_pending_intent_matched_when_marker_live(self) -> None:
+        self._seed_posting_intent(finding_id="F-539-deadbeef-1", record_type="intent")
+
+        def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            return _http_200([{"body": "<!-- F-539-deadbeef-1 -->"}])
+
+        res = run_reconcile_job(
+            GitHubClient(runner=runner), self.state_dir, slot_id="rec-pending-live",
+            hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:22:00Z",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual([d["kind"] for d in res["discrepancies"]],
+                         ["pending_intent_already_live"])
 
 
 class UtcEvidenceBindingTests(unittest.TestCase):
