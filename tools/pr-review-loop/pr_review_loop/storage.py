@@ -525,7 +525,7 @@ def reap_expired_lease(
         return {"reaped": False, "key": key}
     reason = status
     try:
-        with state_index._edit_lease(key, lock) as row:
+        with state_index._edit_lease(key, lock) as (row, _):
             if row != observed or _lease_status(row, lock, parse_utc_iso(now_utc or utc_now_iso())) != status:
                 return defer("lease_changed")
             if status in ("superseded_expired", "superseded_max_runtime"):
@@ -775,11 +775,16 @@ class StateIndex:
 
     @contextmanager
     def _edit_lease(self, key: str, lock: PRLock):
-        """Serialize worker operations and commit grant, fence and counters together."""
+        """Serialize worker operations and commit grant, fence and counters together.
+
+        Yields ``(row, data)``: the mutable copy of this PR's row and the whole
+        index reread under the locks, so a grant can recheck global invariants
+        against live state rather than a stale admission snapshot.
+        """
         with lock.hold(non_blocking=True), _exclusive_file_lock(self.lock_path, non_blocking=True):
             data = self.load()
             row = dict(data["prs"][key])
-            yield row
+            yield row, data
             if row != data["prs"][key]:
                 self._put_locked(data, key, row, worker=True)
                 self._save_locked(data)
@@ -788,7 +793,7 @@ class StateIndex:
                     expected_fencing_token: int, now_utc: str | None = None) -> dict:
         repo, number = key.split("#")
         lock = PRLock(self.state_dir, repo, int(number))
-        with self._edit_lease(key, lock) as row:
+        with self._edit_lease(key, lock) as (row, data):
             stamp = now_utc or utc_now_iso()
             now = parse_utc_iso(stamp)
             if (not self.is_admissible(row) or row["loop_state"] not in ("QUEUED", "STALE")
@@ -797,6 +802,22 @@ class StateIndex:
                     or type(expected_fencing_token) is not int
                     or row["fencing_token"] != expected_fencing_token):
                 raise StateValidationError("invalid or stale grant request")
+            # Recheck the global cap under the state-index lock: the admission
+            # snapshot that selected this PR may be stale. The target itself is
+            # excluded, so re-granting or renewing a held lease is never newly
+            # refused.
+            in_flight = sum(
+                1
+                for other_key, other in data["prs"].items()
+                if other_key != key
+                and other.get("state", "open") == "open"
+                and other.get("vanished_at") is None
+                and other.get("loop_state") == "IN REVIEW"
+            )
+            if in_flight >= GLOBAL_IN_FLIGHT_CAP:
+                raise StateValidationError(
+                    f"global in-flight cap {GLOBAL_IN_FLIGHT_CAP} reached"
+                )
             if row.get("attempt_pin", pin) != pin:
                 row["attempt_count"] = 0
             lease = dict(repo=repo, pr_number=int(number), lease_id=str(uuid4()),
@@ -812,7 +833,7 @@ class StateIndex:
     def _owned_lease(self, key, lease, now_utc):
         repo, number = key.split("#")
         lock = PRLock(self.state_dir, repo, int(number))
-        with self._edit_lease(key, lock) as row:
+        with self._edit_lease(key, lock) as (row, _):
             stamp = now_utc or utc_now_iso()
             if (not stamp.endswith("Z") or _lease_status(row, lock, parse_utc_iso(stamp)) != "active"
                     or canonical_json(row["worker_lease"]) != canonical_json(lease)):

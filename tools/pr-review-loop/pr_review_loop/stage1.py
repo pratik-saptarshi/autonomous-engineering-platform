@@ -25,7 +25,7 @@ from .canonical import (
     utc_now_iso,
 )
 from .census import _checked_hour_slot, _run_census_locked
-from .github_client import BudgetDenied, GitHubAPIError, GitHubClient
+from .github_client import BudgetDenied, GitHubAPIError, GitHubClient, _with_page_params
 from .prune_scope import load_pruned_repo_names
 from .snapshot_wiring import (
     SNAPSHOT_COMMIT_RESULT,
@@ -193,12 +193,14 @@ def _thread_selection(after: str | None = None) -> str:
 
 
 def _graphql_data(client: GitHubClient, query: str) -> dict[str, Any]:
-    """Response data, or nothing when the query fails; absence is never evidence."""
+    """Response data, or nothing when the query fails; absence is never evidence.
+
+    A gateway budget denial is not a failed read: it propagates so the job stops
+    instead of spending more of an exhausted budget.
+    """
     errored = False
     try:
         data = client.graphql(query).get("data")
-    except BudgetDenied:
-        return {}
     except GitHubAPIError as exc:
         data, errored = exc.partial_data, True
     if not isinstance(data, dict):
@@ -324,7 +326,7 @@ def _gql_auto_merge(node: Any, head_sha: str) -> Any:
 def _rest_auto_merge(client: GitHubClient, repo: str, pr_number: int) -> Any:
     try:
         rest_pr = client.rest_get_optional_json(f"repos/{repo}/pulls/{pr_number}")
-    except (GitHubAPIError, BudgetDenied):
+    except GitHubAPIError:
         return _UNREAD
     if not isinstance(rest_pr, dict) or "auto_merge" not in rest_pr:
         return _UNREAD
@@ -626,6 +628,32 @@ def run_validate_job(
                 for k, row in prs_map.items()
                 if row.get("state", "open") == "open" and row.get("vanished_at") is None
             )
+            release_id = receipt.get("release_id") or RELEASE_ID
+            hour_slot_chicago = chicago_hour_slot(slot_dt)
+            binding: dict[str, Any] = {
+                "schema_version": EVIDENCE_SCHEMA_VERSION,
+                "release_id": release_id,
+                "generation_id": generation,
+                "census_generation": generation,
+                "hour_slot": resolved_hour,
+                "hour_slot_utc": resolved_hour,
+                "hour_slot_chicago": hour_slot_chicago,
+            }
+            checked_prs = sorted(
+                [prs_map[k]["repo"], int(prs_map[k]["pr_number"]), prs_map[k]["head_sha"]]
+                for k in open_keys
+            )
+            checked_population_sha256 = population_digest(checked_prs)
+            if generation is not None:
+                binding.update(
+                    {
+                        "census_hour_slot_utc": receipt_hour_raw,
+                        "scope_sha256": receipt.get("scope_sha256"),
+                        "population_sha256": receipt.get("population_sha256"),
+                        "checked_prs": checked_prs,
+                        "checked_population_sha256": checked_population_sha256,
+                    }
+                )
 
             gql_by_key: dict[str, dict[str, Any] | None] = {}
             open_rows = [prs_map[k] for k in open_keys]
@@ -861,33 +889,6 @@ def run_validate_job(
                         del patch["has_conflict"]
                 patches[key] = patch
 
-            release_id = receipt.get("release_id") or RELEASE_ID
-            hour_slot_chicago = chicago_hour_slot(slot_dt)
-            binding: dict[str, Any] = {
-                "schema_version": EVIDENCE_SCHEMA_VERSION,
-                "release_id": release_id,
-                "generation_id": generation,
-                "census_generation": generation,
-                "hour_slot": resolved_hour,
-                "hour_slot_utc": resolved_hour,
-                "hour_slot_chicago": hour_slot_chicago,
-            }
-            checked_prs = sorted(
-                [prs_map[k]["repo"], int(prs_map[k]["pr_number"]), prs_map[k]["head_sha"]]
-                for k in open_keys
-            )
-            checked_population_sha256 = population_digest(checked_prs)
-            if generation is not None:
-                binding.update(
-                    {
-                        "census_hour_slot_utc": receipt_hour_raw,
-                        "scope_sha256": receipt.get("scope_sha256"),
-                        "population_sha256": receipt.get("population_sha256"),
-                        "checked_prs": checked_prs,
-                        "checked_population_sha256": checked_population_sha256,
-                    }
-                )
-
             conflict = None
             if (
                 generation is not None
@@ -977,21 +978,85 @@ def run_validate_job(
             payload={"job": "validate", "hour_slot": resolved_hour},
         )
         return {"skipped": True, "reason": "single_flight_busy", "slot_id": resolved_slot}
+    except BudgetDenied as exc:
+        # The gateway refused further work: stop reading GitHub, keep the
+        # tripwire warnings already on disk, and record why the run is partial.
+        budget_rec = {
+            "slot_id": resolved_slot,
+            **binding,
+            "checked_at": now_str,
+            "status": "PARTIAL",
+            "reason": "budget_exhausted",
+            "budget_denied": str(exc),
+            "evidence_eligible": False,
+            "unknown_evidence": {},
+            "open_prs_checked": len(open_keys),
+            "conflicts_count": 0,
+            "failing_ci_count": 0,
+            "tripwire_flagged_count": _current_warning_count(state_index),
+            "newly_flagged": [],
+            "cleared_flags": [],
+            "disagreements": [],
+        }
+        atomic_write_json(state_dir / "validate_receipt.json", budget_rec)
+        _append_jsonl_locked(
+            state_dir,
+            "validate_history.jsonl",
+            "validate_history.lock",
+            budget_rec,
+        )
+        ledger.append(
+            slot_id=resolved_slot,
+            job_type="validate",
+            event_type="VALIDATE_PARTIAL",
+            payload={
+                **binding,
+                "reason": "budget_exhausted",
+                "open_prs_checked": len(open_keys),
+                "tripwire_flagged_count": budget_rec["tripwire_flagged_count"],
+            },
+        )
+        _refresh_tracker(state_dir, ledger, _active_repos(state_dir), validate_receipt=budget_rec)
+        return {"skipped": False, **budget_rec}
 
 
-def _live_finding_markers_for_pr(client: GitHubClient, repo: str, pr_number: int) -> str:
-    """Concatenate live issue + review comment bodies on repo#pr for marker checks."""
+MAX_COMMENT_PAGES = 100
+COMMENT_PAGE_SIZE = 100
+
+
+def _live_finding_markers_for_pr(
+    client: GitHubClient, repo: str, pr_number: int
+) -> tuple[str, bool]:
+    """Concatenate live issue + review comment bodies on repo#pr for marker checks.
+
+    Every page is read. The second value is False when any page could not be read:
+    an incomplete read never proves that a finding is absent.
+    """
     bodies: list[str] = []
-    for path in (
-        f"repos/{repo}/issues/{pr_number}/comments?per_page=100",
-        f"repos/{repo}/pulls/{pr_number}/comments?per_page=100",
+    complete = True
+    for endpoint in (
+        f"repos/{repo}/issues/{pr_number}/comments",
+        f"repos/{repo}/pulls/{pr_number}/comments",
     ):
-        items = client.rest_get_optional_json(path)
-        if isinstance(items, list):
+        for page in range(1, MAX_COMMENT_PAGES + 1):
+            try:
+                items = client.rest_get_optional_json(
+                    _with_page_params(endpoint, page, COMMENT_PAGE_SIZE)
+                )
+            except (GitHubAPIError, BudgetDenied):
+                complete = False
+                break
+            if not isinstance(items, list):
+                complete = False
+                break
             for item in items:
                 if isinstance(item, dict) and isinstance(item.get("body"), str):
                     bodies.append(item["body"])
-    return "\n".join(bodies)
+            if len(items) < COMMENT_PAGE_SIZE:
+                break
+        else:
+            complete = False
+    return "\n".join(bodies), complete
 
 
 def run_reconcile_job(
@@ -1160,7 +1225,7 @@ def run_reconcile_job(
                                     and version[1]["record_type"] in ("intent", "confirm")}
                     if not snapshot:
                         continue
-                    live = _live_finding_markers_for_pr(client, repo, pr_num)
+                    live, live_complete = _live_finding_markers_for_pr(client, repo, pr_num)
                     with mutex.hold(non_blocking=True), intents.versions(non_blocking=True) as latest:
                         for key, version in snapshot.items():
                             if latest.get(key) != version:
@@ -1170,10 +1235,22 @@ def run_reconcile_job(
                             if entry["record_type"] == "confirm":
                                 if fid in live:
                                     continue
+                                if not live_complete:
+                                    deferred.append({"key": pr_key(repo, pr_num),
+                                                     "reason": "comment_read_incomplete",
+                                                     "finding_id": fid, "owner_alert": False})
+                                    continue
                                 kind = "confirmed_missing_on_github"
                             else:
-                                kind = ("pending_intent_already_live" if fid in live
-                                        else "pending_intent_not_posted")
+                                if fid in live:
+                                    kind = "pending_intent_already_live"
+                                elif not live_complete:
+                                    deferred.append({"key": pr_key(repo, pr_num),
+                                                     "reason": "comment_read_incomplete",
+                                                     "finding_id": fid, "owner_alert": False})
+                                    continue
+                                else:
+                                    kind = "pending_intent_not_posted"
                             disc = {"kind": kind, "repo": repo, "pr": pr_num,
                                     "finding_id": fid, "head_sha": entry["head_sha"]}
                             discrepancies.append(disc)

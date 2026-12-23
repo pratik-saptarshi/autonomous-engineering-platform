@@ -297,11 +297,8 @@ def manifest_binding(state_dir: Path) -> dict:
     }
 
 
-def _http_200(body: object, *, etag: str = 'W/"t"', link: str | None = None) -> subprocess.CompletedProcess[str]:
-    headers = f"HTTP/2.0 200 OK\nETag: {etag}\n"
-    if link is not None:
-        headers += f"Link: {link}\n"
-    raw = f"{headers}\n{json.dumps(body)}"
+def _http_200(body: object, *, etag: str = 'W/"t"') -> subprocess.CompletedProcess[str]:
+    raw = f"HTTP/2.0 200 OK\nETag: {etag}\n\n{json.dumps(body)}"
     return subprocess.CompletedProcess(args=[], returncode=0, stdout=raw, stderr="")
 
 
@@ -907,10 +904,8 @@ class PruneAndStage1Tests(unittest.TestCase):
             page = int(match.group(1)) if match else 1
             if "/issues/" in endpoint:
                 if page == 1:
-                    return _http_200(
-                        [{"body": "page one has no marker"}],
-                        link='<https://api.github.com/next>; rel="next"',
-                    )
+                    # A full page means more may follow, so page 2 must be read.
+                    return _http_200([{"body": "page one has no marker"}] * 100)
                 return _http_200([{"body": "page two mentions F-on-page-two"}])
             return _http_200([])
 
@@ -930,10 +925,8 @@ class PruneAndStage1Tests(unittest.TestCase):
             page = int(match.group(1)) if match else 1
             if "/issues/" in endpoint:
                 if page == 1:
-                    return _http_200(
-                        [{"body": "page one has no marker"}],
-                        link='<https://api.github.com/next>; rel="next"',
-                    )
+                    # A full page means more may follow, so page 2 must be read.
+                    return _http_200([{"body": "page one has no marker"}] * 100)
                 return subprocess.CompletedProcess(
                     args=cmd, returncode=1,
                     stdout="HTTP/2.0 500 Server Error\n\n{}", stderr="boom",
