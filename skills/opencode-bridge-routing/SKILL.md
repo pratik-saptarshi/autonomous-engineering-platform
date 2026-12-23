@@ -80,16 +80,19 @@ diagnostic FIRST, before any route is abandoned.
 - **harness_unhealthy:** repair the harness via the Bring-Up Ladder, then
   re-run that one seat exactly once on the healthy harness. Record both
   attempts (the failed one and the re-run) in the report.
-- **Abandon** when the failure occurs on a healthy harness, including a
-  failed re-run: the main agent fills the seat and the substitution is
-  recorded in the report as a NO-SHOW.
+- **Abandon** when a seat route repeatedly fails its gate (activation
+  failures, silent completions with no assistant text) on a healthy
+  harness, or when the single re-run after a harness repair fails: the
+  main agent fills the seat and the substitution is recorded in the report
+  as a NO-SHOW.
 - **Ladder cannot restore the harness:** make no further attempts and do
   not poll; fill the seat locally and record a harness NO-SHOW. Never
   record a model verdict from a harness failure.
-- Unchanged: a quota or billing gate is never retried around. Do not poll
-  a dead route and do not schedule future re-checks or retries to revive
-  it. Resuming an abandoned route requires a fresh explicit instruction
-  naming it; the route coming back on its own does not resume its use.
+- Unchanged: a quota or billing gate still abandons the route and is never
+  retried around. Do not poll a dead route and do not schedule future
+  re-checks or retries to revive it. Resuming an abandoned route requires
+  a fresh explicit instruction naming it; the route coming back on its own
+  does not resume its use.
 
 **Supersedes (2026-12-23):** for harness failures only, this supersedes
 the 2026-12-12 lane rule below ("stop using OpenCode when it is down, do
