@@ -40,6 +40,27 @@ def _head(value: Any) -> str:
     return value.strip().lower()
 
 
+def _optional_head(value: Any) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return value.strip().lower()
+
+
+def _reviewer_key(review: Mapping[str, Any], index: int) -> str:
+    """Stable reviewer identity; anonymous reviews never supersede each other."""
+    user = review.get("user")
+    login = user.get("login") if isinstance(user, Mapping) else user
+    if not isinstance(login, str) or not login.strip():
+        for field in ("login", "author", "reviewer"):
+            candidate = review.get(field)
+            if isinstance(candidate, str) and candidate.strip():
+                login = candidate
+                break
+    if isinstance(login, str) and login.strip():
+        return login.strip().lower()
+    return f"anonymous:{index}"
+
+
 def evaluate_review_trigger(
     *,
     current_head: str,
@@ -108,6 +129,7 @@ def audit_merge_conditions(
     - ``head_mismatch``
     - ``missing_formal_approval_at_head`` (comment-level approval is not here)
     - ``formal_changes_requested_at_head``
+    - ``required_check_head_mismatch:<name>`` (successful evidence on another head)
     - ``required_check_failed_before_merge:<name>``
     - ``required_check_pending_at_merge:<name>``
     - ``required_check_not_success_before_merge:<name>``
@@ -119,9 +141,12 @@ def audit_merge_conditions(
     if pinned != merged:
         breaches.append("head_mismatch")
 
-    approved_at_head = False
-    changes_requested_at_head = False
-    for review in formal_reviews:
+    # Reviews at the merged head, in submission order; anything after the merge
+    # instant is not evidence. Then keep each reviewer's latest state-changing
+    # review: APPROVED/CHANGES_REQUESTED/DISMISSED replace that reviewer's
+    # earlier state, while COMMENTED (and unknown states) change nothing.
+    reviews_at_head: list[tuple[int, datetime, Mapping[str, Any]]] = []
+    for index, review in enumerate(formal_reviews):
         submitted = review.get("submitted_at")
         if submitted is None or str(review.get("commit_id") or "").strip().lower() != merged:
             continue
@@ -131,11 +156,20 @@ def audit_merge_conditions(
             continue
         if submitted_at > merge_time:
             continue
+        reviews_at_head.append((index, submitted_at, review))
+    reviews_at_head.sort(key=lambda item: (item[1], item[0]))
+
+    effective_state: dict[str, str] = {}
+    for index, _submitted_at, review in reviews_at_head:
         state = str(review.get("state") or "").strip().upper()
-        if state == "APPROVED":
-            approved_at_head = True
-        elif state == "CHANGES_REQUESTED":
-            changes_requested_at_head = True
+        if state not in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}:
+            continue
+        effective_state[_reviewer_key(review, index)] = state
+
+    approved_at_head = any(state == "APPROVED" for state in effective_state.values())
+    changes_requested_at_head = any(
+        state == "CHANGES_REQUESTED" for state in effective_state.values()
+    )
     if not approved_at_head:
         breaches.append("missing_formal_approval_at_head")
     if changes_requested_at_head:
@@ -144,10 +178,15 @@ def audit_merge_conditions(
     failed_before: list[str] = []
     pending: list[str] = []
     not_success: list[str] = []
+    head_mismatch: list[str] = []
     for run in check_runs:
         if not run.get("required", True):
             continue
         name = str(run.get("name") or "unnamed")
+        run_head = _optional_head(run.get("head_sha"))
+        if run_head is not None and run_head != merged:
+            head_mismatch.append(f"required_check_head_mismatch:{name}")
+            continue
         status = str(run.get("status") or "").strip().lower()
         conclusion = str(run.get("conclusion") or "").strip().lower()
         completed_raw = run.get("completed_at")
@@ -155,6 +194,7 @@ def audit_merge_conditions(
         if (
             status == "completed"
             and conclusion == "success"
+            and run_head == merged
             and completed_at is not None
             and completed_at <= merge_time
         ):
@@ -174,6 +214,7 @@ def audit_merge_conditions(
             not_success.append(f"required_check_not_success_before_merge:{name}")
         else:
             pending.append(f"required_check_pending_at_merge:{name}")
+    breaches.extend(sorted(head_mismatch))
     breaches.extend(sorted(failed_before))
     breaches.extend(sorted(not_success))
     breaches.extend(sorted(pending))
