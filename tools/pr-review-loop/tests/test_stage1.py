@@ -1022,6 +1022,66 @@ class PruneAndStage1Tests(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertEqual(res["discrepancies"], [])
 
+    def test_reconcile_matches_free_form_finding_ids(self) -> None:
+        cases = {
+            539: ("F7", "<!-- F7 -->"),
+            540: ("stable", "the finding stable was posted"),
+            541: ("SEC_1.a", "see SEC_1.a for details"),
+        }
+        for pr, (finding_id, _body) in cases.items():
+            self._seed_posting_intent(finding_id=finding_id, pr_number=pr)
+
+        def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            pr = int(re.search(r"/(?:issues|pulls)/(\d+)/comments", cmd[-1]).group(1))
+            return _http_200([{"body": cases[pr][1]}])
+
+        res = run_reconcile_job(
+            GitHubClient(runner=runner), self.state_dir, slot_id="rec-free-form",
+            hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:22:00Z",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["discrepancies"], [])
+
+    def test_reconcile_free_form_id_not_satisfied_by_longer_id(self) -> None:
+        self._seed_posting_intent(finding_id="F7", pr_number=539)
+        self._seed_posting_intent(finding_id="F7", pr_number=540)
+        bodies = {539: "F70", 540: "XF7"}
+
+        def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            pr = int(re.search(r"/(?:issues|pulls)/(\d+)/comments", cmd[-1]).group(1))
+            return _http_200([{"body": bodies[pr]}])
+
+        res = run_reconcile_job(
+            GitHubClient(runner=runner), self.state_dir, slot_id="rec-free-form-guard",
+            hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:22:00Z",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(
+            {(d["pr"], d["finding_id"]): d["kind"] for d in res["discrepancies"]},
+            {(539, "F7"): "confirmed_missing_on_github",
+             (540, "F7"): "confirmed_missing_on_github"},
+        )
+
+    def test_reconcile_free_form_id_matches_before_period_or_terminator(self) -> None:
+        cases = {
+            539: ("F7", "resolved F7."),
+            540: ("stable", "<!-- stable -->"),
+            541: ("SEC_1.a", "SEC_1.a)"),
+        }
+        for pr, (finding_id, _body) in cases.items():
+            self._seed_posting_intent(finding_id=finding_id, pr_number=pr)
+
+        def runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            pr = int(re.search(r"/(?:issues|pulls)/(\d+)/comments", cmd[-1]).group(1))
+            return _http_200([{"body": cases[pr][1]}])
+
+        res = run_reconcile_job(
+            GitHubClient(runner=runner), self.state_dir, slot_id="rec-free-form-terminator",
+            hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:22:00Z",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["discrepancies"], [])
+
     def test_reconcile_pending_intent_matched_when_marker_live(self) -> None:
         self._seed_posting_intent(finding_id="F-539-deadbeef-1", record_type="intent")
 
