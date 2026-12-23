@@ -291,6 +291,14 @@ def check_current(root):
             die(f"{p} exists and was not created by this installer; move it and re-run")
 
 
+def check_targets_disjoint(targets):
+    """A target inside another would receive links into a path that becomes a skill link."""
+    for a, pa in targets.items():
+        for b, pb in targets.items():
+            if rp(pa) in rp(pb).parents:
+                die(f"targets are nested: {b}={pb} is inside {a}={pa}")
+
+
 def apply_links(root, manifest, desired):
     """desired: list of dicts {harness, path, target}. Returns list of manifest link rows."""
     rows = []
@@ -335,6 +343,7 @@ def common_setup(a):
     targets = parse_targets(a.target)
     for n, p in targets.items():
         check_target(n, p, root)
+    check_targets_disjoint(targets)
     return repo, root, targets
 
 
@@ -404,6 +413,8 @@ def cmd_apply(a, update=False):
     with tempfile.TemporaryDirectory() as tmp:
         ctx = prepare(a, repo, root, targets, tmp)
         sha = ctx["sha"]
+        if not prev and os.path.lexists(root / f".staging-{sha}"):
+            die(f"{root / f'.staging-{sha}'} exists and was not created by this installer; move it and re-run")
         if prev and prev["sha"] != sha and not update:
             die(f"installed sha {prev['sha']} differs from {sha}; use `update`", 3)
         _, over = report(a, ctx, targets)
@@ -566,7 +577,9 @@ def cmd_canary(a):
             print("DRY-RUN: no changes made")
             return 0
         n = remove_link_rows(root, prev["links"])
-        shutil.rmtree(root / "canary", ignore_errors=True)
+        for n in CANARY:  # only our files; anything else in the folder stays
+            (root / "canary" / n / "SKILL.md").unlink(missing_ok=True)
+        remove_created_dirs([str(root / "canary" / n) for n in CANARY] + [str(root / "canary")])
         os.unlink(mpath(root, True))
         dirs = list(prev["created_dirs"])
         main_m = load_manifest(root)
@@ -580,6 +593,9 @@ def cmd_canary(a):
     targets = parse_targets(a.target) if a.target else {"codex": DEFAULT_TARGETS["codex"]}
     for n, p in targets.items():
         check_target(n, p, root)
+    check_targets_disjoint(targets)
+    if not prev and os.path.lexists(root / "canary"):
+        die(f"{root / 'canary'} exists and was not created by this installer; move it and re-run")
     created = set(prev["created_dirs"]) if prev else set()
     for p in [root] + list(targets.values()):
         created.update(str(x) for x in missing_chain(p))

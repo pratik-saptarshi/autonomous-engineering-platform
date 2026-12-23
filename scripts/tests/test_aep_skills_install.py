@@ -430,6 +430,46 @@ class InstallerCase(unittest.TestCase):
                 self.assertEqual([p.name for p in self.root.iterdir()], [name])
                 self.assertFalse(self.claude.exists())
 
+    def test_u2_canary_refuses_an_existing_payload(self):
+        payload = self.root / "canary" / "aep-canary" / "SKILL.md"
+        payload.parent.mkdir(parents=True)
+        payload.write_text("mine\n")
+        r = self.run_cli("canary")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("not created by this installer", r.stderr)
+        self.assertEqual(payload.read_text(), "mine\n")
+        self.assertEqual([p.name for p in self.root.iterdir()], ["canary"])
+
+    def test_u3_canary_remove_keeps_files_it_did_not_create(self):
+        self.assertEqual(self.run_cli("canary").returncode, 0)
+        extra = self.root / "canary" / "notes.txt"
+        extra.write_text("mine\n")
+        r = self.run_cli("canary", "--remove")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(extra.read_text(), "mine\n")
+        self.assertFalse((self.root / "canary" / "aep-canary").exists())
+
+    def test_u4_refuses_nested_targets_before_any_change(self):
+        outer = self.t / "home" / "outer"
+        for cmd in ("apply", "canary"):
+            with self.subTest(cmd=cmd):
+                r = self.run_cli(cmd, "--target", f"a={outer}", "--target", f"b={outer / 'alpha'}",
+                                 targets=False)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("nested", r.stderr)
+                self.assertFalse(outer.exists())
+                self.assertFalse(self.root.exists())
+
+    def test_u5_refuses_a_staging_dir_without_a_manifest(self):
+        keep = self.root / f".staging-{self.sha}" / "keep.txt"
+        keep.parent.mkdir(parents=True)
+        keep.write_text("mine\n")
+        r = self.run_cli("apply")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("not created by this installer", r.stderr)
+        self.assertEqual(keep.read_text(), "mine\n")
+        self.assertFalse(self.claude.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
