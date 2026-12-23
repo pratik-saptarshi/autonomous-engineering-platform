@@ -73,16 +73,28 @@ The script and the automatic trigger on prompt failures belong to an external br
 
 ## Fail-Fast Route Abandonment
 
-- If the OpenCode service or the bridge route is down, or a seat route
-  repeatedly fails its gate (activation failures, quota blocks, silent
-  completions with no assistant text), abandon the route for this task:
-  the main agent does the work directly instead of waiting on the seat.
-- Do not poll a dead route, and do not schedule future re-checks or
-  retries to revive it. A failed seat is substituted locally — the main
-  agent fills the seat — and the substitution is recorded in the report
-  alongside the NO-SHOW reason.
-- Resuming the route requires a fresh explicit instruction naming it.
-  The route coming back on its own does not resume its use.
+The Unavailable-Model Diagnostic (2026-12-20) takes precedence here: a
+down service or route, or a silent or failed seat, gets the harness
+diagnostic FIRST, before any route is abandoned.
+
+- **harness_unhealthy:** repair the harness via the Bring-Up Ladder, then
+  re-run that one seat exactly once on the healthy harness. Record both
+  attempts (the failed one and the re-run) in the report.
+- **Abandon** when the failure occurs on a healthy harness, including a
+  failed re-run: the main agent fills the seat and the substitution is
+  recorded in the report as a NO-SHOW.
+- **Ladder cannot restore the harness:** make no further attempts and do
+  not poll; fill the seat locally and record a harness NO-SHOW. Never
+  record a model verdict from a harness failure.
+- Unchanged: a quota or billing gate is never retried around. Do not poll
+  a dead route and do not schedule future re-checks or retries to revive
+  it. Resuming an abandoned route requires a fresh explicit instruction
+  naming it; the route coming back on its own does not resume its use.
+
+**Supersedes (2026-12-23):** for harness failures only, this supersedes
+the 2026-12-12 lane rule below ("stop using OpenCode when it is down, do
+not wait"). A healthy-harness failure, a quota or billing gate and polling
+still follow it: abandon, do not wait, do not schedule re-checks.
 
 Origin: HackerRank Orchestrate lane, 2026-12-12 — the owner superseded
 the lane rule: stop using OpenCode when it is down, do not wait, do not
