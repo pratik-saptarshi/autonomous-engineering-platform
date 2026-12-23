@@ -11,6 +11,7 @@ from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
 from .canonical import atomic_write_bytes, atomic_write_json, is_utc_hour_slot, utc_now_iso
+from .gate_policy import reconcile_evidence_complete
 from .storage import pr_key
 
 # XML 1.0 forbids C0 control characters except \t, \n, \r.
@@ -23,6 +24,14 @@ PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
 
 def _sanitize_xml_text(value: str) -> str:
     return INVALID_XML_CHAR_RE.sub("", value)
+
+
+def _reconcile_status(receipt: dict[str, Any] | None) -> str:
+    """Display status for the latest reconcile receipt; deferred work is not PASS."""
+    receipt = receipt or {}
+    if receipt.get("ok") is not True:
+        return "FAIL" if receipt.get("ok") is False else "not_run"
+    return "PASS" if reconcile_evidence_complete(receipt) else "INCOMPLETE"
 
 
 def _col_letter(idx_zero_based: int) -> str:
@@ -541,14 +550,7 @@ def generate_tracker_artifacts(
             int((validate_receipt or {}).get("tripwire_flagged_count", 0)),
         ],
         ["Open PRs With UNKNOWN Evidence", len(unknown_by_key)],
-        [
-            "Reconcile Status",
-            (
-                "PASS"
-                if (reconcile_receipt or {}).get("ok") is True
-                else ("FAIL" if (reconcile_receipt or {}).get("ok") is False else "not_run")
-            ),
-        ],
+        ["Reconcile Status", _reconcile_status(reconcile_receipt)],
         ["Generated UTC", utc_now_iso()],
     ]
 

@@ -202,6 +202,59 @@ def _reconcile_has_discrepancies(row: Mapping[str, Any]) -> bool:
     return strict is None or strict > 0
 
 
+#: Deferred reasons ``run_reconcile_job`` (stage1.py) can record, mapped to
+#: whether the deferral leaves a required reconcile check unfinished.
+#:
+#:   - ``comment_read_incomplete``: a comment page could not be read, so a live
+#:     finding may be unseen; the intent check is unfinished. BLOCKS.
+#:   - ``intent_log_busy``: the intent log could not be read, so no intent was
+#:     checked. BLOCKS.
+#:   - ``intent_busy``: a PR lock was busy, so that PR's intents were not
+#:     checked. BLOCKS.
+#:   - ``missing_pr``: a leased PR vanished mid-recovery; lease recovery was
+#:     not proven. BLOCKS.
+#:   - ``ambiguous``: the lease cannot be classified safely; recovery needs an
+#:     owner. BLOCKS.
+#:   - ``lease_changed``: the row changed during recovery; recovery was not
+#:     proven. BLOCKS.
+#:   - ``busy``: the PR lock was busy during recovery. BLOCKS.
+#:
+#: Any other reason is unrecognised and fails closed (BLOCKS): a new deferral
+#: must be classified here before it can count as complete evidence.
+_RECONCILE_DEFERRAL_BLOCKS: Mapping[str, bool] = {
+    "comment_read_incomplete": True,
+    "intent_log_busy": True,
+    "intent_busy": True,
+    "missing_pr": True,
+    "ambiguous": True,
+    "lease_changed": True,
+    "busy": True,
+}
+
+
+def reconcile_evidence_complete(row: Mapping[str, Any]) -> bool:
+    """Whether a reconcile receipt proves every required check ran.
+
+    ``ok=True`` alone is not enough: the receipt may list deferred work. A
+    missing ``deferred`` key keeps legacy receipts complete; an empty list is
+    complete; every reason recognised today blocks; unknown or malformed
+    entries fail closed.
+    """
+    deferred = row.get("deferred")
+    if deferred is None:
+        return True
+    if isinstance(deferred, (str, bytes, Mapping)) or not isinstance(deferred, Iterable):
+        return False
+    for item in deferred:
+        if not isinstance(item, Mapping):
+            return False
+        reason = item.get("reason")
+        blocks = _RECONCILE_DEFERRAL_BLOCKS.get(reason) if isinstance(reason, str) else None
+        if blocks is None or blocks:
+            return False
+    return True
+
+
 def _parse_timestamp(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
@@ -761,11 +814,14 @@ def check_g1(
 
     reconcile_passes = 0
     reconcile_failures = 0
+    reconcile_incomplete = 0
     for row in snapshot.reconcile_history:
-        if row.get("ok") is True:
-            reconcile_passes += 1
-        else:
+        if row.get("ok") is not True:
             reconcile_failures += 1
+        elif not reconcile_evidence_complete(row):
+            reconcile_incomplete += 1
+        else:
+            reconcile_passes += 1
         hour = row.get("hour_slot_utc") or row.get("hour_slot")
         schema = row.get("schema_version")
         if (
@@ -902,11 +958,25 @@ def check_g1(
                 fail(f"invalid_validate_checked_at:{slot_hour}")
 
         reconcile_rows = v2_reconcile_by_hour.get(slot_hour, [])
-        passing_reconciles = [row for row in reconcile_rows if row.get("ok") is True]
+        # A deferred receipt is not passing evidence, and is not a duplicate of a
+        # later complete one: only complete receipts compete for the slot.
+        passing_reconciles = [
+            row
+            for row in reconcile_rows
+            if row.get("ok") is True and reconcile_evidence_complete(row)
+        ]
+        incomplete_reconciles = [
+            row
+            for row in reconcile_rows
+            if row.get("ok") is True and not reconcile_evidence_complete(row)
+        ]
         reconcile: Mapping[str, Any] | None = None
         reconcile_checked_dt: datetime | None = None
         if not passing_reconciles:
-            fail(f"slot_missing_reconcile:{slot_hour}", reason=True)
+            if incomplete_reconciles:
+                fail(f"reconcile_incomplete:{slot_hour}", reason=True)
+            else:
+                fail(f"slot_missing_reconcile:{slot_hour}", reason=True)
         elif len(passing_reconciles) > 1:
             fail(f"duplicate_complete_reconcile:{slot_hour}")
             reconcile = passing_reconciles[-1]
@@ -1028,6 +1098,7 @@ def check_g1(
             ),
             "reconcile_passes": reconcile_passes,
             "reconcile_failures": reconcile_failures,
+            "reconcile_incomplete": reconcile_incomplete,
             "due_slot_complete": bool(
                 expected_hours and slot_valid.get(expected_hours[-1], False)
             ),
