@@ -160,6 +160,7 @@ def _pr_record_from_api(
 
     rec = dict(existing)
     old_head = rec.get("head_sha")
+    old_base_ref = rec.get("base_ref")
     rec.update(
         {
             "repo": repo,
@@ -179,7 +180,11 @@ def _pr_record_from_api(
             "vanished_at": None,
         }
     )
-    if old_head != head_sha:
+    # A retarget changes the diff under review exactly like a head change: the old
+    # pin, judgment and any lease bound to it no longer describe this PR. A first
+    # recorded base_ref (none before) is not a change and invalidates nothing.
+    retargeted = bool(old_base_ref) and old_base_ref != base_ref
+    if old_head != head_sha or retargeted:
         judged = rec.get("last_judged_pin") is not None or rec.get("verdict") is not None
         rec.update(verdict=None, clean_rounds=0, patch_id=None, base_tree_sha=None)
         if judged and rec["loop_state"] not in NON_ADMISSIBLE_STATES:

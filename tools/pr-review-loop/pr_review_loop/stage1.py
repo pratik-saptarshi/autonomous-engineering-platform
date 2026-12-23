@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -1023,6 +1024,27 @@ def run_validate_job(
 MAX_COMMENT_PAGES = 100
 COMMENT_PAGE_SIZE = 100
 
+def _finding_id_pattern(finding_id: str) -> re.Pattern[str]:
+    """Match one exact finding id on complete id boundaries, whatever its format.
+
+    The id may not be part of a longer id: the neighbouring character may be
+    neither a letter, digit or underscore, nor a hyphen/dot that is itself
+    followed (or, before the id, preceded) by a letter, digit or underscore.
+    Punctuation such as ``.``, ``,``, ``)``, ``]``, quotes, whitespace, ``-->``
+    and string ends all terminate the id.
+    """
+    ident = r"[A-Za-z0-9_]"
+    return re.compile(
+        rf"(?<!{ident})(?<![-.]{ident})"
+        rf"{re.escape(finding_id)}"
+        rf"(?!{ident})(?![-.]{ident})"
+    )
+
+
+def _finding_id_in_text(finding_id: str, text: str) -> bool:
+    """Whether ``finding_id`` occurs verbatim in ``text`` on complete boundaries."""
+    return _finding_id_pattern(finding_id).search(text) is not None
+
 
 def _live_finding_markers_for_pr(
     client: GitHubClient, repo: str, pr_number: int
@@ -1234,7 +1256,7 @@ def run_reconcile_job(
                             _, entry = version
                             fid = entry["finding_id"]
                             if entry["record_type"] == "confirm":
-                                if fid in live:
+                                if _finding_id_in_text(fid, live):
                                     continue
                                 if not live_complete:
                                     deferred.append({"key": pr_key(repo, pr_num),
@@ -1243,7 +1265,7 @@ def run_reconcile_job(
                                     continue
                                 kind = "confirmed_missing_on_github"
                             else:
-                                if fid in live:
+                                if _finding_id_in_text(fid, live):
                                     kind = "pending_intent_already_live"
                                 elif not live_complete:
                                     deferred.append({"key": pr_key(repo, pr_num),
