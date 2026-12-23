@@ -153,7 +153,7 @@ class AbandonmentPrecedenceTest(unittest.TestCase):
         )
         self.assertIn("main agent fills the seat", self.text)
         self.assertIn("no-show", self.text)
-        self.assertSectionRegex(r"including a failed re-?run")
+        self.assertSectionRegex(r"(including a failed re-?run|re-?run.{0,80}fails)")
 
     def test_r4_unrestorable_harness_is_a_harness_noshow(self):
         # R4: ladder cannot restore -> no further attempts or polling, seat
@@ -181,6 +181,37 @@ class AbandonmentPrecedenceTest(unittest.TestCase):
         self.assertSectionRegex(r"harness failures only")
         self.assertIn("hackerrank orchestrate lane", self.text)
         self.assertIn("origin:", self.text)
+
+
+class AbandonBulletRegressionTest(unittest.TestCase):
+    """R7: a single failure is not enough to abandon a seat route.
+
+    Regression (PR #311 follow-up): the 2026-12-23 rewrite dropped
+    "repeatedly", so one gate failure on a healthy harness abandoned the
+    route. Abandonment keeps the repeated-failure threshold (activation
+    failures, silent completions with no assistant text) and still covers
+    the one failed re-run after a harness repair.
+    """
+
+    def setUp(self):
+        self.text = normalized(abandonment_section())
+
+    def test_abandon_bullet_keeps_repeatedly_and_covers_failed_rerun(self):
+        self.assertRegex(
+            self.text,
+            r"\*\*abandon\*\*.{0,400}repeatedly fails its gate",
+            "the Abandon bullet must require a repeated gate failure",
+        )
+        self.assertRegex(
+            self.text,
+            r"repeatedly fails its gate.{0,160}activation failures.{0,160}"
+            r"silent completions with no assistant text",
+        )
+        self.assertRegex(
+            self.text,
+            r"(including a failed re-?run|re-?run.{0,100}fails)",
+            "the Abandon bullet must still cover the failed re-run",
+        )
 
 
 class HarnessDiagnosticQualificationTest(unittest.TestCase):
