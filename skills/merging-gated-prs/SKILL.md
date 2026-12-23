@@ -49,7 +49,7 @@ the PR's current head:
    `submitted_at` not after the merge instant. A comment-level approval
    (issue comment or review comment saying APPROVE/LGTM) does not count
    as formal approval unless the owner's instruction explicitly covers
-   it; a formal `CHANGES_REQUESTED` at the head blocks. Codex on this
+   it; first reduce the review history to each reviewer's effective state at the decision instant: a later `APPROVED` or `DISMISSED` by the same reviewer clears their earlier `CHANGES_REQUESTED`, a `COMMENTED` review changes nothing, and another reviewer's outstanding request still blocks; a formal `CHANGES_REQUESTED` at the head that survives that reduction blocks. Codex on this
    fleet posts its verdict as an issue comment carrying a
    `codex-review-state` receipt. Parse the receipt: its `commit_sha` and
    `has_any_findings`.
@@ -82,10 +82,13 @@ Owner shorthand maps to census predicates:
 | formal approval | a formal APPROVED review on the exact head, submitted not after the merge instant; comment-level approval does not count |
 | no review comments | zero unresolved threads AND zero outstanding findings (including findings whose "fix" failed step 6) |
 
-Two gates are **unconditional** — they hold under every instruction,
-whatever shorthand the owner used: zero unresolved threads, and zero
-outstanding findings, on the exact head. An instruction that names
-only some terms ("merge if green") does not waive them, and a clean
+Three gates are **unconditional** — they hold under every instruction,
+whatever shorthand the owner used: zero unresolved threads, zero
+outstanding findings, and formal approval on the exact head. Formal approval is a prerequisite, not a shorthand predicate: a conditional such
+as "merge if green" does not waive the approval prerequisite, and a clean
+current-head Codex receipt does not substitute for it. When formal approval at the head is missing, report the census and do not merge.
+An instruction that names
+only some terms ("merge if green") does not waive any of them, and a clean
 current-head Codex receipt does not establish that conversations from
 an earlier review are resolved. The repository's own rule requires
 conversation resolution before merge; certify it in the census rather
@@ -127,7 +130,10 @@ from Codex is recorded as pending, never as earned.
    equals the pinned head, formal approval exists on the merged head, and
    every required check completed success before the merge instant.
    Otherwise report NOT HONORED naming the breaches: head mismatch,
-   missing formal approval at head, formal changes requested at head,
+   missing formal approval at head, outstanding formal changes requested
+   at head after reducing each reviewer to their effective state at the
+   merge instant (a later approval or dismissal clears an earlier request,
+   a comment changes nothing, another reviewer's request still counts),
    required check failed before merge, or required check pending at merge.
    An audit is report-only; it never authorizes reverting the merge.
 5. Never bypass branch protection. A merge instruction never implies

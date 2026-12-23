@@ -56,7 +56,7 @@ Build the same battery (Legs 1–4, as applicable) against the base head *before
 
 Fetch the base-branch CI runs (main CI) at the merge commit and the next run after it. Attribute each red test first-hand, never by assumption:
 
-- **introduced_by_pr** — the PR diff touched the failing file/test, the PR patch introduced the failing shape, the failing file's latest commit on main is the PR merge, and the base lacks the failing shape. A modified test introduced by the merged PR that turns red on main later is an introduced follow-up finding, even when the merge-time CI snapshot looked green (for example a rewritten latency-budget test that adds a cold path and exceeds its strict budget on main).
+- **introduced_by_pr** — the PR's change caused the failing shape, whether or not the failing test file itself changed: the PR's source change breaks an untouched test and Leg 5 reproduces the failure on the merged tree but not on the pre-merge base; or the PR diff touched the failing file/test, the PR patch introduced the failing shape, and the base lacks it. Attribute to the causing change, not to the failing test file having changed and not to the failing file's latest-commit identity. A modified test introduced by the merged PR that turns red on main later is an introduced follow-up finding, even when the merge-time CI snapshot looked green (for example a rewritten latency-budget test that adds a cold path and exceeds its strict budget on main).
 - **inherited / pre-existing** — base already carried the failing shape (for example a base-branch merge brought in a workflow the test reads); attribute it to the origin commit on base, not to this PR.
 - **unknown** — neither shape is proven. Report unknown with the missing evidence; never call it a flake.
 
@@ -85,7 +85,7 @@ Report per leg: PASS / FAIL / NOT RUN (reason). For a squash merge, report the t
 A second battery, distinct from the tree gate battery above. That battery asks whether the merged tree is sound; this one asks whether the merge honoured its conditions. After a batch of merges, audit each merged PR against its **recorded panel/judge merge conditions at the merge instant**:
 
 - the exact head merged vs the judged pin;
-- formal approval at the exact merged head (comment-level approval is not formal approval; a missing formal APPROVED review or a formal CHANGES_REQUESTED at head is a breach);
+- formal approval at the exact merged head, reduced to each reviewer's effective state at the merge instant: a later APPROVED or DISMISSED by the same reviewer clears their earlier CHANGES_REQUESTED, a COMMENTED review changes nothing, and another reviewer's outstanding request still blocks (comment-level approval is not formal approval; a missing formal APPROVED review or an outstanding formal CHANGES_REQUESTED at head after that reduction is a breach);
 - required checks completed success before the merge timestamp (record `completed_at` vs `merged_at`; a required check failed, pending, in-progress, queued, skipped, or finishing after the merge instant is a breach);
 - gate receipts present;
 - review threads resolved;
