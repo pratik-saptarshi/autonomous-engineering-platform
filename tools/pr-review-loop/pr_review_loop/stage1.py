@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -1023,17 +1024,28 @@ def run_validate_job(
 MAX_COMMENT_PAGES = 100
 COMMENT_PAGE_SIZE = 100
 
+#: A complete posted-finding token, ``F-<pr>-<pin8>-<n>``, as carried in a hidden
+#: HTML comment. Segments are alphanumeric, so a token never ends inside a longer
+#: id (``F-1-aa-1`` is not satisfied by ``F-1-aa-10``) and stops at punctuation or
+#: a comment terminator (``-->``).
+FINDING_MARKER_RE = re.compile(r"(?<![A-Za-z0-9_-])F-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
+
+
+def _finding_marker_tokens(body: str) -> set[str]:
+    """Extract complete finding-id tokens from one comment body."""
+    return set(FINDING_MARKER_RE.findall(body))
+
 
 def _live_finding_markers_for_pr(
     client: GitHubClient, repo: str, pr_number: int
-) -> tuple[str, bool]:
-    """Concatenate live issue + review comment bodies on repo#pr for marker checks.
+) -> tuple[set[str], bool]:
+    """Collect finding-id tokens from live issue + review comment bodies on repo#pr.
 
     Every page is read. The second value is False when any page could not be read:
     an incomplete read never proves that a finding is absent. A gateway budget
     denial is not a failed read: it propagates so the job stops spending.
     """
-    bodies: list[str] = []
+    tokens: set[str] = set()
     complete = True
     for endpoint in (
         f"repos/{repo}/issues/{pr_number}/comments",
@@ -1052,12 +1064,12 @@ def _live_finding_markers_for_pr(
                 break
             for item in items:
                 if isinstance(item, dict) and isinstance(item.get("body"), str):
-                    bodies.append(item["body"])
+                    tokens |= _finding_marker_tokens(item["body"])
             if len(items) < COMMENT_PAGE_SIZE:
                 break
         else:
             complete = False
-    return "\n".join(bodies), complete
+    return tokens, complete
 
 
 def run_reconcile_job(
