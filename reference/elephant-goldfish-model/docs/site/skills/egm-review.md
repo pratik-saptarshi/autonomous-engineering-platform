@@ -24,9 +24,11 @@ You choose how the review runs:
 
 Use Review for a software design document. For another type of document, use [Custom review](/skills/egm-review-loop).
 
+For a walkthrough, read how to [review a design doc before you share it](/guides/review-a-design-doc).
+
 ## What you get
 
-One report for each stage, or one combined report. A review uses several AI agents, so it uses more of your model allowance than a normal conversation.
+One report for each stage, or one combined report (`consolidated_review_report.md`). A review uses several AI agents, so it uses more of your model allowance than a normal conversation.
 
 ## Example
 
