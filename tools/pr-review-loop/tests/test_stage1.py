@@ -26,7 +26,7 @@ from pr_review_loop.census import (
     reconcile_independent_total,
     run_fleet_pr_census,
 )
-from pr_review_loop.github_client import GitHubClient
+from pr_review_loop.github_client import BudgetDenied, GitHubClient
 from pr_review_loop.prune_scope import save_pruned_scope, select_top_recent_repos
 from pr_review_loop.stage1 import run_census_job, run_reconcile_job, run_validate_job
 from pr_review_loop.storage import (
@@ -942,6 +942,45 @@ class PruneAndStage1Tests(unittest.TestCase):
         self.assertTrue(
             any(d.get("reason") == "comment_read_incomplete" for d in res["deferred"])
         )
+
+    def test_reconcile_stops_after_budget_denial(self) -> None:
+        """A gateway budget denial ends the job: no later GitHub call, no new discrepancy."""
+        self._seed_confirm_intent(finding_id="F-first", pr_number=539)
+        self._seed_confirm_intent(finding_id="F-second", pr_number=540)
+        calls: list[str] = []
+
+        def denied_runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            endpoint = cmd[-1]
+            calls.append(endpoint)
+            if "539" in endpoint:
+                return subprocess.CompletedProcess(
+                    args=cmd, returncode=75, stdout="", stderr="budget exhausted",
+                )
+            return _http_200([{"body": "no marker"}])
+
+        with self.assertRaises(BudgetDenied):
+            run_reconcile_job(
+                GitHubClient(runner=denied_runner), self.state_dir, slot_id="rec-budget",
+                hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:22:00Z",
+            )
+        self.assertEqual(len(calls), 1, calls)
+        self.assertFalse(any("540" in c for c in calls))
+        self.assertEqual(
+            [e for e in self.ledger.read_all() if e["event_type"] == "RECONCILE_DISCREPANCY"],
+            [],
+        )
+        self.assertFalse((self.state_dir / "reconcile_receipt.json").exists())
+
+        # The single-flight lock was released, so a later run can still proceed.
+        def live_runner(cmd: list[str], *, env: dict[str, str], timeout_seconds: int = 30):
+            return _http_200([{"body": "F-first F-second"}])
+
+        res = run_reconcile_job(
+            GitHubClient(runner=live_runner), self.state_dir, slot_id="rec-budget-2",
+            hour_slot="2026-12-10T05Z", now_utc="2026-12-10T05:42:00Z",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["discrepancies"], [])
 
 
 class UtcEvidenceBindingTests(unittest.TestCase):
