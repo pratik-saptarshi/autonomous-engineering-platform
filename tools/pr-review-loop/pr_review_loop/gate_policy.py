@@ -399,6 +399,10 @@ class ReviewPass:
         """Every pin field is present and non-blank: an incomplete pin identifies no content."""
         return all(isinstance(field, str) and field.strip() for field in self.pin())
 
+    def identity_complete(self) -> bool:
+        """Pass ID, seat and model are non-blank: independence cannot rest on missing evidence."""
+        return all(field.strip() for field in (self.pass_id, self.seat, self.model))
+
     def status_is_malformed(self) -> bool:
         """A missing or empty status is malformed: it is never read as COMPLETE."""
         return self.status == _MISSING_STATUS
@@ -524,6 +528,9 @@ def evaluate_confirmation(
           confirmation that is merely ineligible (duplicate pass ID, same seat,
           incomplete work, incomplete triggered panel) leaves the first round's single
           clean round standing.
+        * Both passes need a non-blank pass ID, seat and model.
+        * Once the retry budget is exceeded, a later successful pass earns no credit
+          until an owner unparks the PR.
         * Retraction resets BOTH credits.
 
     Pure: no filesystem, network, clock or process access.
@@ -555,8 +562,11 @@ def evaluate_confirmation(
 
     # 1. The first pass must itself be one clean full reviewer + verifier pass.
     first_pin_complete = first.pin_complete()
-    first_clean = first.completed_clean() and first_pin_complete
+    first_identity_complete = first.identity_complete()
+    first_clean = first.completed_clean() and first_pin_complete and first_identity_complete
     if not first_clean:
+        if not first_identity_complete:
+            reasons.append("first_round_identity_incomplete")
         if not first_pin_complete:
             reasons.append("first_round_pin_incomplete")
         if first.status != "COMPLETE":
@@ -625,8 +635,11 @@ def evaluate_confirmation(
                 # Per-round trigger (§4.2): only this round's trigger counts, and a
                 # triggered panel must complete in this round.
                 reasons.append("panel_required_incomplete")
+            if not second.identity_complete():
+                reasons.append("confirmation_identity_incomplete")
             second_valid = not (
-                second.findings
+                not second.identity_complete()
+                or second.findings
                 or second_adverse
                 or not second.oracle_passes()
                 or (second.needs_panel() and not second.panel_complete)
@@ -669,7 +682,7 @@ def evaluate_confirmation(
     # 7. Credits: a reset trigger clears the first round; a valid second pass adds one.
     reset = pin_changed or bool(adverse) or retracted or substantive_failure
     first_round_credit = first_clean and not reset
-    confirmation_credit = first_round_credit and second_valid
+    confirmation_credit = first_round_credit and second_valid and not retries_exhausted
     clean_rounds = 2 if confirmation_credit else (1 if first_round_credit else 0)
 
     # 8. Status, most specific first.

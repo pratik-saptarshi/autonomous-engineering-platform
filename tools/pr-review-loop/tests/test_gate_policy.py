@@ -945,6 +945,40 @@ class ConfirmationPolicyTests(unittest.TestCase):
         self.assertIn("weekly_adverse_evidence:W-2026-12-07", decision["reasons"])
         self.assertEqual(decision["clean_rounds"], 0)
 
+    def test_blank_identity_never_earns_confirmation_credit(self) -> None:
+        # D-03: independence needs a pass ID and a seat/model on both passes.
+        for field in ("pass_id", "seat", "model"):
+            for blank in (None, "", "  "):
+                if field == "model" and blank is None:
+                    continue  # an absent model falls back to the seat
+                with self.subTest(field=field, blank=blank, which="first"):
+                    decision = _evaluate(
+                        _pass(**{field: blank}) if field != "seat" else _pass(seat=blank, model=SEAT_A),
+                        _pass("pass-2", seat=SEAT_B),
+                    )
+                    self.assertFalse(decision["ok"])
+                    self.assertEqual(decision["clean_rounds"], 0)
+                    self.assertIn("first_round_identity_incomplete", decision["reasons"])
+                with self.subTest(field=field, blank=blank, which="second"):
+                    second = {"pass_id": "pass-2", "seat": SEAT_B, "model": SEAT_B, field: blank}
+                    decision = _evaluate(second=_pass(**second))
+                    self.assertFalse(decision["ok"])
+                    self.assertEqual(decision["clean_rounds"], 1)
+                    self.assertIn("confirmation_identity_incomplete", decision["reasons"])
+
+    def test_exhausted_retries_block_a_later_successful_pass(self) -> None:
+        infra = [_pass(f"attempt-{n}", seat=SEAT_B, status="ERROR") for n in range(3)]
+        second = _pass("pass-2", seat=SEAT_B)
+        # Second (last allowed) retry succeeds.
+        allowed = _evaluate(second=second, confirmation_attempts=tuple(infra[:2]))
+        self.assertEqual(allowed["status"], "CONFIRMED")
+        # A third retry is over budget, even when it succeeds.
+        over = _evaluate(second=second, confirmation_attempts=tuple(infra))
+        self.assertFalse(over["ok"])
+        self.assertEqual(over["status"], "AWAITING_OWNER")
+        self.assertFalse(over["confirmation_credit"])
+        self.assertEqual(over["clean_rounds"], 1)
+
     def test_retraction_resets_both_credits(self) -> None:
         decision = _evaluate(second=_pass("pass-2", seat=SEAT_B), retracted=True)
         self.assertFalse(decision["ok"])
