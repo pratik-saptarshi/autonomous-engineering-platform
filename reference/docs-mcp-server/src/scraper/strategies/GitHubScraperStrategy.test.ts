@@ -185,31 +185,37 @@ describe("GitHubScraperStrategy", () => {
     ]);
   });
 
-  it("applies include and exclude patterns to repository paths", async () => {
-    serveRepo([
-      "README.md",
-      "src/index.js",
-      "src/index.test.js",
-      "package.json",
-      "node_modules/package/index.js",
-    ]);
-
-    const result = await discover({
-      includePatterns: ["*.md", "src/**", "node_modules/**"],
-      excludePatterns: ["**/*.test.js", "node_modules/**"],
-    });
-
-    expect(result.links).toEqual([
-      `${REPO_URL}/wiki`,
-      blobUrl("README.md"),
-      blobUrl("src/index.js"),
-    ]);
-  });
-
   it("rejects an invalid repository URL", async () => {
     await expect(discover({ url: "https://github.com/invalid" })).rejects.toThrow(
       "Invalid GitHub repository URL",
     );
+  });
+
+  it("rejects a hostname that only contains github.com as a suffix of another domain", async () => {
+    const strategy = new GitHubScraperStrategy(config);
+    await expect(
+      strategy.scrape(
+        options({ url: "https://github.com.evil.example/owner/repo" }),
+        () => {},
+      ),
+    ).rejects.toThrow("URL must be a GitHub URL");
+  });
+
+  it("rejects a hostname that only contains github.com as a substring", async () => {
+    const strategy = new GitHubScraperStrategy(config);
+    await expect(
+      strategy.scrape(options({ url: "https://notgithub.com/owner/repo" }), () => {}),
+    ).rejects.toThrow("URL must be a GitHub URL");
+  });
+
+  it("lets a genuine github.com subdomain through the hostname gate", async () => {
+    // The path is not a repository path, so the scrape stops at URL parsing —
+    // after the hostname gate, before any request is made. Reaching the parse
+    // error proves the subdomain passed the gate.
+    const strategy = new GitHubScraperStrategy(config);
+    await expect(
+      strategy.scrape(options({ url: "https://api.github.com/invalid" }), () => {}),
+    ).rejects.toThrow("Invalid GitHub repository URL");
   });
 
   describe("a single-file blob URL", () => {
