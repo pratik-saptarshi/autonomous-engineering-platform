@@ -386,6 +386,31 @@ class WrapperAndOracleTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
+    def test_graphql_writes_cannot_bypass_forbidden_actions(self) -> None:
+        repo = "Cognilogical/NeuroStrata"
+        add = "mutation($e: PullRequestReviewEvent) { addPullRequestReview(input: {event: $e}) { clientMutationId } }"
+        forbidden = (
+            {"graphql_query": "mutation { addPullRequestReview(input: {event: APPROVE}) { clientMutationId } }"},
+            {"graphql_query": "mutation { submitPullRequestReview(input: {event: REQUEST_CHANGES}) { clientMutationId } }"},
+            {"graphql_query": add, "payload": {"variables": {"e": "APPROVE"}}},
+            {"payload": {"query": add, "variables": {"input": {"event": "request_changes"}}}},
+            {"payload": {"query": "mutation { mergePullRequest(input: {}) { clientMutationId } }"}},
+            {"graphql_query": "mutation { updatePullRequest(input: {state: CLOSED}) { clientMutationId } }"},
+            {"graphql_query": "mutation($s: PullRequestUpdateState) { updatePullRequest(input: {state: $s}) { clientMutationId } }",
+             "payload": {"variables": {"s": "OPEN"}}},
+        )
+        for call in forbidden:
+            with self.subTest(call=call):
+                with self.assertRaises(ForbiddenActionError):
+                    self.wrapper.validate_write(
+                        action="graphql", repo=repo, pr_number=539, thread_opt_in=True, **call
+                    )
+        # A comment review is still allowed.
+        self.wrapper.validate_write(
+            action="graphql", repo=repo, pr_number=539,
+            graphql_query=add, payload={"variables": {"e": "COMMENT"}},
+        )
+
     def test_review_submissions_with_inline_comments_need_opt_in(self) -> None:
         repo = "Cognilogical/NeuroStrata"
         comment = {"path": "a.py", "line": 1, "body": "x"}

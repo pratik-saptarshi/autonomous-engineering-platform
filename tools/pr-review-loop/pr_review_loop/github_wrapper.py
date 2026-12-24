@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Iterator
 
 from .storage import Ledger
 
@@ -81,6 +81,32 @@ def enforce_external_oracle(
     return verdict, None
 
 
+def _strings(value: Any) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _strings(item)
+
+
+def _graphql_forbidden(query: str, payload: dict[str, Any] | None) -> str | None:
+    """Name the forbidden review verdict or PR state change a GraphQL write carries."""
+    # A value may sit inline in the query or arrive under any variable name.
+    values = {item.strip().upper() for item in _strings(payload)}
+    for mutation, banned in (
+        (r"\b(add|submit)PullRequestReview\b", ("APPROVE", "REQUEST_CHANGES")),
+        (r"\bupdatePullRequest\b", ("CLOSED", "OPEN")),
+    ):
+        if re.search(mutation, query):
+            for word in banned:
+                if word in values or re.search(rf"\b{word}\b", query):
+                    return word
+    return None
+
+
 def _review_carries_inline_comments(
     endpoint: str, payload: dict[str, Any] | None, graphql_query: str
 ) -> bool:
@@ -145,6 +171,10 @@ class PublicationWrapper:
                 f"publication writes require bot identity {BOT_IDENTITY!r}, got {self.bot_actor!r}"
             )
 
+        # The query may arrive in the request body instead of the argument.
+        if payload and isinstance(payload.get("query"), str):
+            graphql_query = f"{graphql_query}\n{payload['query']}"
+
         norm_action = action.strip().lower().replace(" ", "_")
         if norm_action in FORBIDDEN_ACTIONS:
             raise ForbiddenActionError(f"action {action!r} is forbidden by §4.0b / §7.1")
@@ -154,6 +184,10 @@ class PublicationWrapper:
                 raise ForbiddenActionError(
                     f"GraphQL mutation {mut!r} is forbidden by §4.0b / §7.1"
                 )
+
+        verdict = _graphql_forbidden(graphql_query, payload)
+        if verdict:
+            raise ForbiddenActionError(f"GraphQL write carrying {verdict!r} is forbidden by §4.0b / §7.1")
 
         if re.search(r"/pulls/\d+/merge$", endpoint):
             raise ForbiddenActionError("PR merge endpoint is forbidden")
