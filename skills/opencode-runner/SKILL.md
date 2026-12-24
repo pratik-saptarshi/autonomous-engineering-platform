@@ -1,16 +1,18 @@
 ---
 name: opencode-runner
-version: 1.0.0
+version: 1.1.0
 author: Musebot-Astro
 description: >
   Delegate bounded, verifiable execution work to the OpenCode CLI
-  (v2.4.5) as an independent runner/executor layer, using only
-  OpenCode Go-plan and free models. Transport is the local server's
+  (v2.5.1) as an independent runner/executor layer, using
+  OpenCode Go-plan and free models plus owner-allowlisted
+  exceptions. Transport is the local server's
   HTTP API — never `opencode run`, which hangs nondeterministically
   in v2.3.0. Use when a task suits a second engine: parallel
   implementation lanes, independent verification passes, bulk
   mechanical edits, test-writing lanes. Enforces a hard model
-  policy (Go + free only, Zen-metered denylist, family ban on all
+  policy (Go + free by default with named owner exceptions,
+  Zen-metered denylist, family ban on all
   Pro / Claude / Gemini / Grok models, fail closed) and recognizes
   the three console org gates as account actions for the owner,
   never as errors to retry or route around.
@@ -97,7 +99,9 @@ returns 401 without auth when up) before retrying anything.
 
 Only Go-plan and free models may ever be called for chat/agent
 work, plus the System One decision models on their own endpoint
-(owner-added 2026-11-15; see their section below). If a requested
+(owner-added 2026-11-15; see their section below) and the two
+owner-allowlisted Console providers (owner-ruled 2026-12-07;
+see their section below). If a requested
 model is not on the allowlist, stop and report — never fall back
 to a metered or banned model, even if the task asks.
 
@@ -118,11 +122,29 @@ is new in both and joins the allowlist; it is not family-banned.)
 qwen4-max — see the named ban below.)
 
 **Allowlist — Go-endpoint-only (direct API transport):**
-mimo-v2.6-flash, minimax-m3.1-flash, qwen3.8-flash.
+mimo-v2.6-flash, minimax-m3.1-flash, qwen3.8-flash, hy4-flash.
+(Added 2026-12-06, owner ruling: hy4-flash joins this
+allowlist — the Go-plan successor of the departed
+hy4-flash-free; it is not family-banned and not on the named
+ban list.)
+
+**Allowlist — Go free & contributor tier (owner-ruled
+2026-12-06):** iceman-contributor-free, beam-contributor,
+muse-spark-1.3-contributor. The owner ruled the free-tier and
+contributor-tier models served on the Go endpoint allowlisted,
+superseding the earlier policy gate on contributor models.
+**Blocklisted by the same ruling: muse-spark-1.2-contributor**
+— served on the endpoint but never callable. Practical note:
+contributor calls still depend on the console training-consent
+toggle (gate 3 below) being on for the key's org — the owner
+ruled PROVIDE consent for the free contributor versions
+(2026-11-15); its status on the current org is untested from
+here, so a 400 citing that toggle means the console step is
+outstanding, not a policy block.
 (Struck 2026-11-29, owner ban: qwen3.8-max and step-5-preview
-— see the named ban below.) (muse-spark-1.2/1.3-contributor and
-iceman-contributor-free are catalog-listed but policy-gated — see
-the training gate below; do not use them for code work.)
+— see the named ban below.) (Contributor models are handled by
+the dedicated contributor allowlist below — owner-ruled
+2026-12-06.)
 (Removed 2026-11-16, weekly catalog check: glm-5.2, gpt-5.6-luna,
 hy3, hy4, hy4-preview, longcat-2.0 and qwen3.7-plus no longer
 appear on the Go endpoint or in the `opencode-go` catalog —
@@ -141,6 +163,37 @@ the free allowlist; it is not family-banned.)
 in the `opencode`, `opencode-go` and Go-endpoint catalogs and
 joins the free allowlist; it is not family-banned. No prior free
 allowlist model was removed.)
+
+**Allowlist — Console providers (owner-ruled 2026-12-07):**
+`console-mistral` and `console-openrouter` are allowlisted at
+the provider level. These providers bill Zen pay-as-you-go per
+call; the owner's ruling is a named exception to the standing
+Go + free policy for these two providers only — every other
+Console provider (`console-google`, `console-nvidia`,
+`console-fireworks-ai`, and any future one) remains never
+allowlisted. The family ban and the named ban below still
+apply in full inside these providers: a model in a banned
+family, or an exact named-ban ID, served through either
+provider stays banned. Members at the 2026-12-07 catalog:
+console-mistral — deepseek-v4-1-flash-1017, ministral-14b-2512,
+ministral-14b-latest, mistral-large-latest,
+mistral-moderation-2603, mistral-ocr-2512, mistral-ocr-4-1,
+zai-glm-5-3-flash; console-openrouter —
+baidu/ernie-5.5-flash-preview, baidu/ernie-5.5-flash-preview:free,
+google/gemma-4-26b-a4b-it:free, google/gemma-4-31b-it:free,
+liquid/lfm-3-1.7b:free,
+nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free,
+nvidia/nemotron-3-ultra-550b-a55b:free,
+nvidia/nemotron-3.5-lightning:free,
+nvidia/nemotron-3.5-super-vl:free, openrouter/free,
+particle-ai/particle-1:free, recursive/flint-v1.1:free,
+scaledown/extract, scaledown/summarize, scaledown/toolcall:free,
+stealth/tinsel-alpha. Utility members (mistral-moderation-2603,
+the mistral-ocr pair, scaledown/extract, scaledown/summarize)
+are task-specific tools, not general chat/agent models. New
+models appearing under either provider join this allowlist
+only if they pass the family and named bans; when in doubt,
+stop and ask.
 
 **Allowlist — System One decision models (Console API, separate
 surface; owner-added 2026-11-15):** jev-1.13-free (free),
@@ -198,7 +251,10 @@ family ban; the denylist is the belt to its suspenders.)
 grew from 60 to 85 models because two new Console providers
 appeared — `console-google` (24 models) and `console-nvidia`
 (26 models). Console-provider models are metered and are never
-allowlisted, whatever their family. The `console-google`
+allowlisted, whatever their family. (Superseded in part
+2026-12-07: the owner allowlisted `console-mistral` and
+`console-openrouter`; every other Console provider remains
+never-allowlisted.) The `console-google`
 additions are mostly `gemini-` models (20 flagged banned by the
 family ban, including gemini-2.5-flash, gemini-3.5-flash,
 gemini-3.8-flash, gemini-4-argon, gemini-4-carbon and
@@ -216,13 +272,41 @@ grok-4.7. The Go endpoint shrank from 30 to 19 models.
 added two metered Console models — mistralai/mistral-large-4-1t-a52b
 and moonshotai/kimi-k3.1-pro (the latter also family-banned by
 the `-pro` suffix) — Console models are never allowlisted.
-`hungerg-free` was removed from both the `opencode-go` catalog
-and the Go endpoint (it was not in the allowlists above, but it
-no longer exists on either catalog). `kimi-k2.7-code` was
+(Superseded in part 2026-12-07: `console-mistral` and
+`console-openrouter` allowlisted.) `hungerg-free` was removed
+from both the `opencode-go` catalog and the Go endpoint (it was
+not in the allowlists above, but it no longer exists on either
+catalog). `kimi-k2.7-code` was
 removed from the Go endpoint; it was already named-banned and
 struck on 2026-11-29, so no allowlist change. Installed CLI
 remains v2.4.2; v2.4.3 is published and available — upgrading
 is the owner's call.
+
+**Catalog update 2026-12-07 (weekly check):** three new
+Console providers appeared in the CLI catalog —
+`console-fireworks-ai` (11 models), `console-mistral`
+(8 models) and `console-openrouter` (16 models). Console
+models are metered and are never allowlisted, whatever
+their family; the checker flagged none of the new IDs as
+banned-by-family. (Superseded in part the same day,
+2026-12-07: the owner allowlisted `console-mistral` and
+`console-openrouter` — see the Console providers allowlist
+above. The never-allowlisted rule now covers the remaining
+Console providers.) `console-google` lost 16 models (all its
+`gemini-` and deep-research lines; the two `gemma-4` models
+remain) — all were already family-banned or metered, so no
+allowlist change. `subq-savant-1.4-free` newly appeared in
+the `opencode-go` catalog and on the Go endpoint; it was
+already on the free allowlist (added 2026-12-05), so no
+allowlist change. Installed CLI remains v2.4.5, which is
+also the latest published — no upgrade available.
+`opencode run` still hangs (35 s timeout, no output) —
+classification unchanged. The System One jev-1.13-free
+probe returned HTTP 429 FreeUsageLimitError (cap_blocked),
+matching the state file's recorded status; note this sits
+against the 2026-11-30 "access proven" note above, which
+the state file never recorded — treat access as unproven /
+cap-blocked as of this run.
 
 **Upgrade 2026-12-05: CLI v2.4.2 → v2.4.5** (owner-approved;
 binary sha256 2447043d…). Verified: /api/info reports 2.4.5;
@@ -239,9 +323,33 @@ the primary). Catalog baseline re-seeded at v2.4.5 the same
 day; the Go endpoint lists 26 models (in: glm-5.4, minimax-m4,
 step-5, hy4-flash, beam-contributor; out: beam-free,
 hy4-flash-free, step-5-preview — none of the new arrivals is
-allowlisted without an owner ruling). OpenChamber 2.9.0 was
+allowlisted without an owner ruling; hy4-flash was allowlisted
+by owner ruling 2026-12-06 — see the Go-endpoint allowlist). OpenChamber 2.9.0 was
 verified paired with v2.4.5 the same day (trial + standing,
 session create/delete round-trips clean).
+
+**Upgrade 2026-12-13: CLI v2.4.5 → v2.5.1** (owner-approved;
+new binary sha256 68a16c6e…; the v2.4.5 binary is backed up
+sha-verified at ~/workspace/opencode-backup/opencode-2.4.5-bin.bak).
+Verified: /api/info reports 2.5.1 after a service restart;
+session-transport proof completion on opencode-go/glm-5.3-flash
+exact-match; both credential stores intact (auth.json hash
+unchanged; server DB credential table 2 rows); the neurostrata
+MCP reports connected in a fresh workspace session (the daemon
+needed the standard warm-up — it was down with its lock FREE,
+so no stale-lock incident this time). `opencode run` still
+hangs (35 s timeout, no output) — classification unchanged.
+v2.5.1 API quirks, all observed first-hand: responses wrap
+payloads in a `{"data": …}` envelope (session.create, message
+lists); `/api/skill` and `/api/mcp` are LOCATION-SCOPED — a
+bare call resolving to the $HOME location returns only 2
+skills, while a workspace location returns 149 (the library
+grew from 146); session messages carry a `content` array
+(newest first) instead of the old `parts` shape. OpenChamber
+2.10.0 was verified paired with v2.5.1 the same day (trial on
+port 3412, then promoted to the standing install on 3411;
+auth 200, 50 sessions, create/delete round-trips clean, logs
+clean on both).
 
 **Defaults:** bulk/mechanical work → `glm-5.3-flash`; quality
 lanes → `glm-5.3-flash` (the former quality defaults glm-5.3
@@ -339,6 +447,56 @@ root (terminating at the region gate, like all completions
 today). Edits belong in the session's own worktree (in-project),
 not via external-directory reach into a live checkout.
 
+## Lane discipline
+
+Standing instructions for every lane, folded into the task
+prompt at creation. (Adopted 2026-12-07 from the FreeHand
+harness evaluation — ADAPT, pattern-only; the FreeHand
+runtime itself is not used. Record:
+`~/workspace/plans/agentopt-analysis-2026-12-07/freehand-adaptation-record.md`.)
+
+**Brief to the tier.** Scale the prompt's prescription to
+the model the lane actually routes to. Higher tiers get the
+outcome, the constraints, and the verification bar, with
+procedure left to the model and to referenced skills; lower
+and free tiers get fuller scaffolding — explicit steps,
+worked shapes, tighter checkpoints. Never strip scaffolding
+from a lower-tier lane to imitate a minimal-prompt style:
+the evidence for minimal prompting is a frontier-model
+result, and at this estate's build tier the fuller brief is
+what works. Reusable procedure belongs in a skill or doc the
+brief points at, at every tier.
+
+**Keep a meter line.** The lane appends one line to its own
+context after each working turn: turn number, current
+context size, tokens used so far (with cached share), cost
+so far, and elapsed time. It costs nothing and gives the
+lane a burn rate it can act on — a runaway loop, a bloating
+context, or a task costing more than it is worth shows up
+while stopping is still cheap. The final meter line rides
+in the lane's self-report (see Output contract).
+
+**Timeouts are set per command, inside hard bounds.** A
+lane gives any command expected to run long an explicit
+timeout chosen for that job; no command runs unbounded. A
+genuinely long job is started detached, writes to a log
+file, and is polled — the lane reports the job's state
+instead of blocking its session on it. The brief for a lane
+expected to run such jobs says so up front, with the log
+path named.
+
+**Scrub subprocess environments.** A lane that spawns
+subprocesses which do not need credentials runs them under
+a scrubbed environment: variables matching `*KEY*`,
+`*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `*AUTH*` or
+`*CREDENTIAL*` patterns are dropped unless the task
+demonstrably needs one, named. This is the environment-side
+companion to the no-secrets-in-prompts rule under Safety
+rules: that rule governs what goes into the prompt text;
+this one governs what a spawned process inherits. The
+server password and the Console key are never exported into
+a lane's subprocess environment.
+
 ## Local assets (configured 2026-11-15)
 
 The global config also wires the owner's local assets into every
@@ -412,13 +570,23 @@ session (backup: `opencode.jsonc.bak-2026-11-15-access`):
   is fine; widening access is not.
 - Respect the model policy even under task pressure: a request
   for a banned or metered model is a stop-and-report, not an
-  override.
+  override, except for the metered models this file already
+  records as owner-ruled: `console-mistral` and
+  `console-openrouter` models permitted by the Console providers
+  allowlist above, and the System One decision models
+  (owner-added 2026-11-15) on their own surface. The family ban,
+  the named ban, the Zen-metered denylist and every other metered
+  provider remain stop-and-report. (Supersedes the earlier
+  unqualified wording "a request for a banned or metered model is
+  a stop-and-report, not an override", 2026-12-07: the owner
+  allowlisted `console-mistral` and `console-openrouter`.)
 
 ## Output contract
 
 A runner lane returns: (1) the session id and model used, (2)
 what it changed (diff or file list), (3) test/build output it
-ran, (4) a short self-report including anything it could not do.
+ran, (4) a short self-report including its final meter line (see
+Lane discipline) and anything it could not do.
 Muse independently verifies — re-runs the tests, reads the diff —
 before treating the output as done, exactly as with any subagent
 lane. A lane that ends in an org-gate error returns the gate

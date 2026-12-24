@@ -1,6 +1,6 @@
 ---
 name: remediation-cycle
-version: 1.0.7
+version: 1.0.8
 author: pratik-saptarshi
 description: >
   Verified Remediation Cycle — the standard response when an external
@@ -190,6 +190,8 @@ state; intake does not re-litigate the cap — reopening it requires
 the owner's fresh ruling.
 
 **Exit:** findings recorded; reviewed head SHA pinned.
+
+Standing trigger: the 15-minute PR review follow-up sweep (AGENTS.md; jobs `pr-followup-*`) delivers intake reports for covered PRs with Phase 1 verification already drafted. A cycle consuming such a report still pins the head and runs the active-cycle claim check above before treating any item as its own; the sweep never runs a second intake over a PR with an active cycle — it routes new items into the active cycle's intake instead.
 
 ### Phase 1 — Verification round
 
