@@ -145,7 +145,7 @@ These need particular repo files, a service, a binary or a workspace layout. Loa
 | neurostrata_memory | C | Decide what is worth remembering from the work you do and record it in the right place, so future s… |
 | opencode | C | Use whenever a task involves OpenCode in this environment — running a model seat or second opinion… |
 | opencode-bridge-routing | C | Use when a task needs an independent model seat, a second opinion, or bulk drafting/research offloa… |
-| opencode-runner | C | Delegate bounded, verifiable execution work to the OpenCode CLI (v2.4.5) as an independent runner/e… |
+| opencode-runner | C | Delegate bounded, verifiable execution work to the OpenCode CLI (v2.5.1) as an independent runner/e… |
 | plannotator-gate | C | Route supported plan approvals through the locally pinned, hardened Plannotator gate: the owner rev… |
 | plannotator-inbox | C | Batch agent decision questions to the owner through the locally pinned, hardened Plannotator Inbox… |
 | reverse_engineering | C | Explain how a feature in a shipped binary, app, or package works using evidence-based analysis; use… |
