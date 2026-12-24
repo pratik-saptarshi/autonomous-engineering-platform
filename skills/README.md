@@ -14,114 +14,168 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 
 ## Skills
 
-| Skill | Source | License | Notes |
-| --- | --- | --- | --- |
-| agent_operations | pratik-saptarshi/12-factor-agents | CC BY-SA 4.0 | |
-| aim | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| archify | pratik-saptarshi/archify | MIT | Vendored verbatim (25cf370); needs ARCHIFY_CHROME env for browser-check gate |
-| autobahn | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| brainstorming | pratik-saptarshi/superpowers | MIT | |
-| catchup | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62); extended locally (2026-11): ruling-batch decision memos |
-| census-to-standing-check | Authored locally | MIT | Convert a defect class into a machine-checked standing check scoped by the invariant |
-| ci_gate_polling | Authored locally | MIT | Poll PR CI to a trustworthy verdict: pin the head SHA and the expected check set first; includes the HELD-for-maintainer verdict |
-| code_explorer | pratik-saptarshi/fastcontext-agent-tools | MIT | Methodology only; upstream package uninstallable |
-| consecutive-clean-run-gate | Authored locally | MIT | Re-point automation or expand a pilot only after N consecutive clean runs |
-| coverage-overlap-audit | Authored locally | MIT | Audit bundle/ownership coverage overlap before paying or renewing |
-| debloat | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| dedash | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| defect-class-census | Authored locally | MIT | Sibling-defect census from one confirmed bug: classify CONFIRMED / PLAUSIBLE / REFUTED, file only the confirmed set |
-| delegate_code_review | pratik-saptarshi/open-code-review | Apache-2.0 | Delegation mode; needs LLM key for full review |
-| dependency-triage-by-source | Authored locally | MIT | Scope a dependency programme by crossing Dependabot PRs, alerts, and cargo audit: classify every finding patch-only / transitive-major / structural-replacement / drop before proposing bumps |
-| detool | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| different-family-reviewer | Authored locally | MIT | Review independence requires a different model family, enforced by allowlist |
-| dispatching-parallel-agents | pratik-saptarshi/superpowers | MIT | |
-| disposition-in-place | Authored locally | MIT | Tracker discipline: status in place, append-only history before overwrite |
-| dual-verification | Authored locally | MIT | Re-verify a delegated review verdict first-hand before publishing |
-| egm-bootstrap | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
-| egm-brainstorm | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
-| egm-draft | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
-| egm-drift-report | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
-| egm-resolve | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
-| egm-review | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
-| egm-review-loop | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
-| exclusion-ledger-first-sweep | Authored locally | MIT | Recurring sweeps read a seen/owned exclusion ledger before generating picks |
-| executing-plans | pratik-saptarshi/superpowers | MIT | Extended locally with git-conventions bullet |
-| factchk | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| feature-pr-pipeline | Authored locally | MIT | Standard feature-to-PR workflow: plan, subagent-driven TDD, independent review, hygiene, PR with CI and review-comment gating |
-| feynman | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| fix-validation-protocol | Authored locally | MIT | Validate a fix someone else landed: map every finding to its diff hunk, mutation-prove the tests, verify thread state as well as code state |
-| fork-fleet-maintenance | Authored locally | MIT | Adjudicate the fork fleet: license gate before any upstream sync, same-name mirror discipline, named exceptions |
-| fork-sync-tree-delta | Authored locally | MIT | Verify a fork sync by exact tree delta against the upstream tip |
-| governance-rule-census | Authored locally | MIT | Census standing rules into a classified citation-stub index and a searchable store, holding contested and sourceless rules out |
-| governed-exception | Authored locally | MIT | Govern an exception to a finding with no fix route: cohort-aligned review_by date, multi-limb exit condition, renewal evidentiary bar, blast-radius hunt |
-| grilling | pratik-saptarshi/skills | MIT | |
-| hate | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| live-canonical-drift-census | Authored locally | MIT | Census drift between a live working copy and its canonical repo copy; classify by direction before copying |
-| lockfile-repair-by-regeneration | Authored locally | MIT | Repair a diverged Cargo.lock by regeneration from main's lock plus targeted precise updates only, proven against a written allowlist |
-| live-store-capture | Authored locally | MIT | Capture a live production store without mutating it: guard-hash before and after, work from a backup copy under a scratch HOME, reconcile to the expected count |
-| macrothink | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| mandela | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| measure-first | Authored locally | MIT | Pre-registered measurement as the sole surviving phase before any build justified by a magnitude claim |
-| merge_integration_verification | Authored locally | MIT | Verify a merge of diverged branches tree-wide by file type and by execution, catching splice damage outside the changed directories |
-| modelchk | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| nba | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| neurogenesis_teams | pratik-saptarshi/NeuroGenesis | — | |
-| neurostrata_memory | Distilled locally from NeuroStrata docs | MIT | Custom wiring: retrieval before / inscription after loop iterations |
-| opencode | Authored locally | MIT | Drive the OpenCode service API correctly the first time: session/model contract, response shapes, typed client, quota fallback, failure diagnosis |
-| outgoing-text-gate | Authored locally | MIT | Publication gate for issue and PR text: humanizer, factcheck, and conciseness under an independent validator |
-| overnight-parallel-lanes | Authored locally | MIT | Unattended parallel-run setup: isolated worktree per lane, parallel workers, independent reviewers, explicit stop conditions |
-| plan_review_integrator | pratik-saptarshi/opencode-rountable-review | MIT | |
-| plannotator-gate | Authored locally | MIT | Mechanical plan-approval gate over the pinned Plannotator tool: owner reviews and annotates plans, decision archive preserved; pattern in ops/tool-adoption/ |
-| plannotator-inbox | Authored locally | MIT | Asynchronous owner decision queue over the Plannotator Inbox: batched rulings routed back to the asking session; pattern in ops/tool-adoption/ |
-| post-merge-spot-check | Authored locally | MIT | Gate battery on a merged PR at its pinned head: merged-tree behaviour, byte comparison, independent oracle, attribution proof |
-| post-merge-verification | Authored locally | MIT | Re-verify a merged PR's unfixed panel findings against main; file survivors, reconcile filed issues |
-| pr-fleet-review | Authored locally | MIT | Batch review of a repo's open PRs: pinned inventory, one reviewer per PR, fixed verdict taxonomy, gated publication |
-| prepare-to-checkpoint | Authored locally | MIT | Agent prepares to the irreversible step; the owner executes it |
-| prism | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| product-pr-workflow | Authored locally | MIT | PR-lifecycle umbrella: intake, independent review, verdict taxonomy, owner ruling, verified remediation, merge gating, closure |
-| product-refinement-loop | Created locally | MIT | Distilled from 2026-10-18 profile-decisions refinement |
-| prototype | pratik-saptarshi/skills | MIT | |
-| ralph_loop | pratik-saptarshi/ralph, heavily refined locally | MIT | Added: Conventional Commits conventions, on-demand daemon lifecycle, independent verifier rule |
-| re0 | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| re0-git | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| re0-loop | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| re0-memo | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| re0-merge | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| re0-plan | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| re0-release | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62); upstream paperthin release workflow — requires paperthin repo surfaces (plugin.json, docs/readme/, scripts/catalog.cjs, package.json), not directly runnable here |
-| re0-work | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| readchk | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| receiving-review | pratik-saptarshi/superpowers | MIT | |
-| recurring-workflows | pratik-saptarshi/skills | MIT | |
-| remediation-cycle | Authored locally | MIT | Verified Remediation Cycle: the standard response to external-reviewer findings — verification round, owner ruling, remediation force, independent panel and judge, gated push |
-| reorder | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| requesting-review | pratik-saptarshi/superpowers | MIT | |
-| research | pratik-saptarshi/skills | MIT | |
-| reverse_engineering | pratik-saptarshi/rea | MIT | |
-| review-comment-validation | Authored locally | MIT | Validate automated review comments red-first; counter-evidence for non-reproducing findings, never patches |
-| roundtable_review | pratik-saptarshi/opencode-rountable-review | MIT | |
-| rust-pre-pr-gate | Authored locally | MIT | Standing pre-PR gate for Rust repos: fmt, clippy, deny, audit, Windows-target check |
-| scrubbing-public-tree | Authored locally | MIT | Pre-publish hygiene for agent-built trees: relocate process docs, scrub machine paths and identities |
-| self_test_gym | pratik-saptarshi/NeuroPlasticity | — | Native binary not built (needs cargo + Podman) |
-| shower | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| sip | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| ssotize | pratik-saptarshi/paperthin | MIT | Vendored verbatim (7d5dc62) |
-| stacked-pr-restack | Authored locally | MIT | Rebuild a reviewed PR branch onto a moved base with a byte-identical residual and a head tripwire |
-| stored-manifest-refresh | Authored locally | MIT | Refresh a stored integrity manifest only by its documented procedure, prove exactly the expected entries moved, verify both integrity legs locally |
-| subagent-driven-development | pratik-saptarshi/superpowers | MIT | |
-| superseded-pr-closure | Authored locally | MIT | Close a superseded PR with its verification record preserved and the branch decision stated |
-| systematic-debugging | pratik-saptarshi/superpowers | MIT | Extended locally: inscribes root causes to NeuroStrata; dependency-bisect section and SkillSpector-gate remediation (2026-11) |
-| teach | pratik-saptarshi/skills | MIT | |
-| test-driven-development | pratik-saptarshi/superpowers | MIT | |
-| three-way-reconciliation | Authored locally | MIT | Reconcile genuine two-sided divergence between a live tree and its canonical repo per file, with a published loss ledger |
-| to-questionnaire | pratik-saptarshi/skills | MIT | |
-| upstream-issue-filing | Authored locally | MIT | File a defect upstream only after reproduction with controls, correct target repo, and duplicate checks |
-| vendored-codeql-disposition | Authored locally | MIT | Disposition CodeQL alerts originating in vendored snapshots: verify at the origin, file or refute there, dismiss at the vendor repo |
-| verification-before-completion | pratik-saptarshi/superpowers | MIT | |
-| watch-loop-template | Authored locally | MIT | Template for periodic check-only watch loops: watermark state, change-only paging, report-only scope |
-| writing-articles | pratik-saptarshi/skills | MIT | |
-| writing-for-agents | pratik-saptarshi/skills | MIT | |
-| writing-plans | pratik-saptarshi/superpowers | MIT | |
-| writing-skills | pratik-saptarshi/superpowers | MIT | |
+| Skill | Source | License | Tier | Notes |
+| --- | --- | --- | --- | --- |
+| adopting-external-skills | Not recorded | Not recorded | B | |
+| adoption-evaluation | Not recorded | Not recorded | R | |
+| aep-catalog | Generated locally | MIT | A | Generated by scripts/gen_skills_catalog.py; `--check` fails on drift |
+| agent_operations | pratik-saptarshi/12-factor-agents | CC BY-SA 4.0 | R | |
+| aim | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| api-only-flag-fallback-route | Not recorded | Not recorded | B | |
+| archify | pratik-saptarshi/archify | MIT | A | Vendored verbatim (25cf370); needs ARCHIFY_CHROME env for browser-check gate |
+| authorization-currency-check | Not recorded | Not recorded | R | |
+| auto-merge-tripwire | Not recorded | Not recorded | B | |
+| autobahn | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| brainstorming | pratik-saptarshi/superpowers | MIT | A | |
+| catchup | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62); extended locally (2026-11): ruling-batch decision memos |
+| census-to-standing-check | Authored locally | MIT | R | Convert a defect class into a machine-checked standing check scoped by the invariant |
+| ci_gate_polling | Authored locally | MIT | R | Poll PR CI to a trustworthy verdict: pin the head SHA and the expected check set first; includes the HELD-for-maintainer verdict |
+| code_explorer | pratik-saptarshi/fastcontext-agent-tools | MIT | B | Methodology only; upstream package uninstallable |
+| consecutive-clean-run-gate | Authored locally | MIT | R | Re-point automation or expand a pilot only after N consecutive clean runs |
+| consumer-sweep-proof-boundary | Not recorded | Not recorded | R | |
+| coverage-overlap-audit | Authored locally | MIT | R | Audit bundle/ownership coverage overlap before paying or renewing |
+| craft-anything-protocol | pratik-saptarshi/craft-anything | Not recorded | A | |
+| debloat | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| dedash | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| defect-class-census | Authored locally | MIT | B | Sibling-defect census from one confirmed bug: classify CONFIRMED / PLAUSIBLE / REFUTED, file only the confirmed set |
+| delegate_code_review | pratik-saptarshi/open-code-review | Apache-2.0 | C | Delegation mode; needs LLM key for full review |
+| dependabot-batch-freeze-and-shadow-coordination | Not recorded | Not recorded | B | |
+| dependency-triage-by-source | Authored locally | MIT | C | Scope a dependency programme by crossing Dependabot PRs, alerts, and cargo audit: classify every finding patch-only / transitive-major / structural-replacement / drop before proposing bumps |
+| detool | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| diagnosing-superpowers | obra/superpowers | MIT | A | |
+| different-family-reviewer | Authored locally | MIT | R | Review independence requires a different model family, enforced by allowlist |
+| direct_drive_execution | Not recorded | Not recorded | B | |
+| disk-triage | Not recorded | Not recorded | B | |
+| dispatching-parallel-agents | pratik-saptarshi/superpowers | MIT | B | |
+| disposition-in-place | Authored locally | MIT | R | Tracker discipline: status in place, append-only history before overwrite |
+| domain-modeling | Not recorded | Not recorded | A | |
+| dual-verification | Authored locally | MIT | R | Re-verify a delegated review verdict first-hand before publishing |
+| egm-bootstrap | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | C | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
+| egm-brainstorm | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | C | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
+| egm-draft | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | C | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
+| egm-drift-report | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | C | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
+| egm-lite | Not recorded | Apache-2.0 | C | |
+| egm-resolve | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | C | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
+| egm-review | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | C | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
+| egm-review-loop | pratik-saptarshi/elephant-goldfish-model | Apache-2.0 | C | Vendored as bundle (e9e1f06a); wrapper with repo-relative paths |
+| excalibur-quest | pratik-saptarshi/opencode-rountable-review | MIT | A | |
+| exclusion-ledger-first-sweep | Authored locally | MIT | R | Recurring sweeps read a seen/owned exclusion ledger before generating picks |
+| executing-plans | pratik-saptarshi/superpowers | MIT | B | Extended locally with git-conventions bullet |
+| factchk | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| feature-pr-pipeline | Authored locally | MIT | B | Standard feature-to-PR workflow: plan, subagent-driven TDD, independent review, hygiene, PR with CI and review-comment gating |
+| feynman | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| filing-upstream-prs | Not recorded | Not recorded | A | |
+| filing-validated-issues | Not recorded | Not recorded | A | |
+| finishing-a-development-branch | Not recorded | Not recorded | B | |
+| fix-validation-protocol | Authored locally | MIT | R | Validate a fix someone else landed: map every finding to its diff hunk, mutation-prove the tests, verify thread state as well as code state |
+| fork-fleet-maintenance | Authored locally | MIT | B | Adjudicate the fork fleet: license gate before any upstream sync, same-name mirror discipline, named exceptions |
+| fork-sync-tree-delta | Authored locally | MIT | R | Verify a fork sync by exact tree delta against the upstream tip |
+| governance-rule-census | Authored locally | MIT | R | Census standing rules into a classified citation-stub index and a searchable store, holding contested and sourceless rules out |
+| governed-exception | Authored locally | MIT | R | Govern an exception to a finding with no fix route: cohort-aligned review_by date, multi-limb exit condition, renewal evidentiary bar, blast-radius hunt |
+| grill-me | Not recorded | Not recorded | A | |
+| grill-with-docs | Not recorded | Not recorded | A | |
+| grilling | pratik-saptarshi/skills | MIT | A | |
+| handoff | mattpocock/skills | MIT | A | |
+| hate | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| humanizer | blader/humanizer | MIT | A | |
+| live-canonical-drift-census | Authored locally | MIT | R | Census drift between a live working copy and its canonical repo copy; classify by direction before copying |
+| live-store-capture | Authored locally | MIT | C | Capture a live production store without mutating it: guard-hash before and after, work from a backup copy under a scratch HOME, reconcile to the expected count |
+| lockfile-repair-by-regeneration | Authored locally | MIT | C | Repair a diverged Cargo.lock by regeneration from main's lock plus targeted precise updates only, proven against a written allowlist |
+| macrothink | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| mandela | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| measure-first | Authored locally | MIT | R | Pre-registered measurement as the sole surviving phase before any build justified by a magnitude claim |
+| merge_integration_verification | Authored locally | MIT | R | Verify a merge of diverged branches tree-wide by file type and by execution, catching splice damage outside the changed directories |
+| merging-gated-prs | Not recorded | Not recorded | A | |
+| modelchk | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| nba | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| neurogenesis | Not recorded | MIT | C | |
+| neurogenesis_teams | pratik-saptarshi/NeuroGenesis | — | B | |
+| neurostrata_memory | Distilled locally from NeuroStrata docs | MIT | C | Custom wiring: retrieval before / inscription after loop iterations |
+| open-code-review-delegate | Not recorded | Apache-2.0 | B | |
+| opencode | Authored locally | MIT | C | Drive the OpenCode service API correctly the first time: session/model contract, response shapes, typed client, quota fallback, failure diagnosis |
+| opencode-bridge-routing | Not recorded | Not recorded | C | |
+| opencode-runner | Not recorded | Not recorded | C | |
+| outgoing-text-gate | Authored locally | MIT | B | Publication gate for issue and PR text: humanizer, factcheck, and conciseness under an independent validator |
+| overnight-parallel-lanes | Authored locally | MIT | B | Unattended parallel-run setup: isolated worktree per lane, parallel workers, independent reviewers, explicit stop conditions |
+| overseer | pratik-saptarshi/opencode-rountable-review | Not recorded | B | |
+| paperthin | LilMGenius/paperthin | MIT | — | License bundle for the 28 paperthin skills; source named in its own README attribution |
+| paperthin-attribution | LilMGenius/paperthin | MIT | — | Attribution bundle for the 28 paperthin skills; source named in its own README |
+| plan-review-integrator | pratik-saptarshi/opencode-rountable-review | Not recorded | B | |
+| plan_review_integrator | pratik-saptarshi/opencode-rountable-review | MIT | R | |
+| planning-wringer | Not recorded | Not recorded | B | |
+| plannotator-gate | Authored locally | MIT | C | Mechanical plan-approval gate over the pinned Plannotator tool: owner reviews and annotates plans, decision archive preserved; pattern in ops/tool-adoption/ |
+| plannotator-inbox | Authored locally | MIT | C | Asynchronous owner decision queue over the Plannotator Inbox: batched rulings routed back to the asking session; pattern in ops/tool-adoption/ |
+| post-merge-judgement-backlog-triage | Not recorded | Not recorded | B | |
+| post-merge-spot-check | Authored locally | MIT | R | Gate battery on a merged PR at its pinned head: merged-tree behaviour, byte comparison, independent oracle, attribution proof |
+| post-merge-verification | Authored locally | MIT | B | Re-verify a merged PR's unfixed panel findings against main; file survivors, reconcile filed issues |
+| pr-fleet-review | Authored locally | MIT | B | Batch review of a repo's open PRs: pinned inventory, one reviewer per PR, fixed verdict taxonomy, gated publication |
+| prepare-to-checkpoint | Authored locally | MIT | R | Agent prepares to the irreversible step; the owner executes it |
+| preregistered-pilot | Not recorded | Not recorded | R | |
+| prism | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| product-pr-workflow | Authored locally | MIT | B | PR-lifecycle umbrella: intake, independent review, verdict taxonomy, owner ruling, verified remediation, merge gating, closure |
+| product-refinement-loop | Created locally | MIT | B | Distilled from 2026-10-18 profile-decisions refinement |
+| product-roadmapping | Not recorded | Not recorded | R | |
+| prototype | pratik-saptarshi/skills | MIT | A | |
+| ralph_loop | pratik-saptarshi/ralph, heavily refined locally | MIT | B | Added: Conventional Commits conventions, on-demand daemon lifecycle, independent verifier rule |
+| re0 | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| re0-git | pratik-saptarshi/paperthin | MIT | B | Vendored verbatim (7d5dc62) |
+| re0-loop | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| re0-memo | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| re0-merge | pratik-saptarshi/paperthin | MIT | B | Vendored verbatim (7d5dc62) |
+| re0-plan | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| re0-release | pratik-saptarshi/paperthin | MIT | B | Vendored verbatim (7d5dc62); upstream paperthin release workflow — requires paperthin repo surfaces (plugin.json, docs/readme/, scripts/catalog.cjs, package.json), not directly runnable here |
+| re0-work | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| readchk | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| readme-forge | Not recorded | Not recorded | R | |
+| receiving-code-review | Not recorded | Not recorded | A | |
+| receiving-review | pratik-saptarshi/superpowers | MIT | R | |
+| recurring-workflows | pratik-saptarshi/skills | MIT | R | |
+| remediation-cycle | Authored locally | MIT | B | Verified Remediation Cycle: the standard response to external-reviewer findings — verification round, owner ruling, remediation force, independent panel and judge, gated push |
+| reorder | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| requesting-code-review | Not recorded | Not recorded | B | |
+| requesting-review | pratik-saptarshi/superpowers | MIT | B | |
+| research | pratik-saptarshi/skills | MIT | A | |
+| retro | Not recorded | Not recorded | A | |
+| reverse_engineering | pratik-saptarshi/rea | MIT | C | |
+| review-comment-validation | Authored locally | MIT | R | Validate automated review comments red-first; counter-evidence for non-reproducing findings, never patches |
+| roundtable_review | pratik-saptarshi/opencode-rountable-review | MIT | B | |
+| rust-pre-pr-gate | Authored locally | MIT | B | Standing pre-PR gate for Rust repos: fmt, clippy, deny, audit, Windows-target check |
+| scrubbing-public-tree | Authored locally | MIT | B | Pre-publish hygiene for agent-built trees: relocate process docs, scrub machine paths and identities |
+| self_test_gym | pratik-saptarshi/NeuroPlasticity | — | C | Native binary not built (needs cargo + Podman) |
+| shape_assumption_audit | Not recorded | Not recorded | R | |
+| shower | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| sip | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| skill_ingestion_gate | Not recorded | Not recorded | C | |
+| ssotize | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
+| stacked-pr-restack | Authored locally | MIT | B | Rebuild a reviewed PR branch onto a moved base with a byte-identical residual and a head tripwire |
+| stalled-lane-resume | Not recorded | Not recorded | B | |
+| ste80-humanizer | Dodaios/ste80-humanizer | MIT | R | |
+| stored-manifest-refresh | Authored locally | MIT | C | Refresh a stored integrity manifest only by its documented procedure, prove exactly the expected entries moved, verify both integrity legs locally |
+| subagent-driven-development | pratik-saptarshi/superpowers | MIT | B | |
+| superseded-pr-closure | Authored locally | MIT | B | Close a superseded PR with its verification record preserved and the branch decision stated |
+| systematic-debugging | pratik-saptarshi/superpowers | MIT | A | Extended locally: inscribes root causes to NeuroStrata; dependency-bisect section and SkillSpector-gate remediation (2026-11) |
+| teach | pratik-saptarshi/skills | MIT | R | |
+| test-driven-development | pratik-saptarshi/superpowers | MIT | B | |
+| three-way-reconciliation | Authored locally | MIT | R | Reconcile genuine two-sided divergence between a live tree and its canonical repo per file, with a published loss ledger |
+| to-questionnaire | pratik-saptarshi/skills | MIT | R | |
+| untangle-codebase | caldoai/skills | MIT | C | |
+| upstream-issue-filing | Authored locally | MIT | B | File a defect upstream only after reproduction with controls, correct target repo, and duplicate checks |
+| using-git-worktrees | Not recorded | Not recorded | B | |
+| vendored-codeql-disposition | Authored locally | MIT | B | Disposition CodeQL alerts originating in vendored snapshots: verify at the origin, file or refute there, dismiss at the vendor repo |
+| verification-before-completion | pratik-saptarshi/superpowers | MIT | A | |
+| watch-loop-template | Authored locally | MIT | R | Template for periodic check-only watch loops: watermark state, change-only paging, report-only scope |
+| wizard | Not recorded | Not recorded | A | |
+| writing-articles | pratik-saptarshi/skills | MIT | R | |
+| writing-for-agents | pratik-saptarshi/skills | MIT | A | |
+| writing-plans | pratik-saptarshi/superpowers | MIT | B | |
+| writing-skills | pratik-saptarshi/superpowers | MIT | A | |
+
+Every skill carries a tier. **A (core)** is installed in every agent: the reviewed list the
+installer ships by default. **R, B and C** are available on request only — R is portable and
+consistent with the host playbook, B conflicts with it (fan-out, pushes and merges, filing to
+external services, tooling installs, host changes) and needs the user's explicit approval first,
+C is host- or repo-dependent and works only where its repo files, service, binary or workspace
+layout exist. The machine-readable registry is `scripts/aep-skills-tiers.json`; the `aep-catalog`
+skill lists every on-request skill with the reason it is on request.
 
 "—" means no upstream license file was found at install time; treat as all-rights-reserved upstream until verified.
