@@ -1419,8 +1419,8 @@ def evaluate_g2(
           verdict is valid with the stored pin tuple, a seat, an explicit findings
           array (empty only with a recorded no-findings decision) and a passing
           oracle where consequential.
-        * Unresolved observations carry into every later week, once per week,
-          deduped by ``(repo, pr, head_sha)``. Superseded observations are reported
+        * An observation still unresolved when a later week begins, and unjudged or
+          judged over the threshold, carries into it, once per week, deduped by ``(repo, pr, head_sha)``. Superseded observations are reported
           separately and are misses only if unjudged; they never carry.
         * A week is evaluated only after every observation in it is 24h old;
           unfinished at evaluation is infinite latency.
@@ -1540,7 +1540,14 @@ def evaluate_g2(
                 carried = False
             elif (
                 start_week < week
-                and info["judged_at"] is None
+                # Open when this week began: a late verdict must not erase it.
+                and (
+                    info["judged_at"] is None
+                    or (
+                        info["judged_at"] >= week
+                        and (info["judged_at"] - start).total_seconds() > threshold_seconds
+                    )
+                )
                 and not info["superseded"]
             ):
                 carried = True

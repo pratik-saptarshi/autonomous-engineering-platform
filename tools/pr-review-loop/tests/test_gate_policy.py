@@ -1535,6 +1535,40 @@ class G2RankTests(unittest.TestCase):
 class G2CarryoverTests(unittest.TestCase):
     """D-04: carryover deduped by (repo, pr, head_sha), once per week."""
 
+    def test_late_verdict_still_carries_into_the_week_it_was_open_in(self) -> None:
+        # Sunday 17:00 Chicago arrival, judged 49h later on Tuesday of the next week.
+        arrived = "2026-11-29T23:00:00Z"
+        head = _head(801)
+        observation = _g2_obs(
+            head,
+            pr=801,
+            census=arrived,
+            committer=arrived,
+            verdicts=[_g2_verdict(head, _shift(arrived, 49))],
+        )
+        result = evaluate_g2([observation], "2026-12-15T12:00:00Z")
+        key = f"org/repo#801@{head}"
+        weeks = result["weeks"]
+        self.assertEqual(weeks[0]["carryovers"], ())
+        self.assertEqual(weeks[1]["carryovers"], (key,))
+        # Judged in week 1, so it goes no further.
+        self.assertEqual(weeks[2]["carryovers"], ())
+
+    def test_on_time_verdict_across_the_week_boundary_does_not_carry(self) -> None:
+        # Sunday 17:00 Chicago arrival, judged 20h later on Monday: resolved in time,
+        # so it must not pad the next week's cohort.
+        arrived = "2026-11-29T23:00:00Z"
+        head = _head(802)
+        observation = _g2_obs(
+            head,
+            pr=802,
+            census=arrived,
+            committer=arrived,
+            verdicts=[_g2_verdict(head, _shift(arrived, 20))],
+        )
+        result = evaluate_g2([observation], "2026-12-15T12:00:00Z")
+        self.assertTrue(all(week["carryovers"] == () for week in result["weeks"]))
+
     def test_overdue_carryover_deduped_once_per_week(self) -> None:
         stuck = [
             _g2_obs(HEAD_A, pr=1, verdicts=[]) for _ in range(3)  # the same pin, replayed
@@ -1693,8 +1727,12 @@ class G2ParkedTests(unittest.TestCase):
         self.assertTrue(week["p95_infinite"])
         self.assertEqual(week["status"], "FAIL")
         week1 = _g2_week(result, WEEK_0)
-        self.assertEqual(week1["carryovers"], (f"org/repo#706@{_head(706)}",))
-        self.assertEqual(week1["n"], 1)
+        # 707 was judged late, after this week began, so it carries too.
+        self.assertEqual(
+            week1["carryovers"],
+            (f"org/repo#706@{_head(706)}", f"org/repo#707@{judged_head}"),
+        )
+        self.assertEqual(week1["n"], 2)
 
     def test_head_committed_after_recorded_exit_keeps_the_earlier_start(self) -> None:
         # M23: a head committed AFTER the recorded parked exit must not be
