@@ -20,7 +20,7 @@ Apply it in a NeuroStrata checkout with `git am` or `git apply`.
 
 If the build tool already sets `RUSTC_WRAPPER` to an empty string, that overrides `build.rustc-wrapper` from `.cargo/config.toml` (measured with a throwaway crate: the wrapper ran 4 times with the variable unset and 0 times with it empty). In that case the guard script is not invoked at all.
 
-# Supervisor config approvals (reference)
+## Supervisor config approvals (reference)
 
 Reference material for a local cargo supervisor that gates `.cargo/config.toml` files. Everything under `supervisor-scoped-approval/` is sanitized: host paths, workspace names and the fingerprints of the local toolchain are `{{TOKENS}}`. Nothing there is runnable until rendered for a host.
 
@@ -31,7 +31,7 @@ A supervisor that rejects any config containing `rustc-wrapper` unless that exac
 ## Contents
 
 | Path | What it is |
-|---|---|
+| --- | --- |
 | `supervisor-scoped-approval/step1-guard-semantics/` | Per-entry `semantics` (`lld` default, new `guard`), type-strict comparison, first `guard` approval. 32 regression cases, written first. |
 | `supervisor-scoped-approval/step2-pr899-entry/` | One more `guard` entry for a second workspace with the same config bytes. 35 cases; the new-approval cases failed on the old file first. |
 | `render.py`, `host.example.json` | Fill the tokens from your own host file to regenerate the working files. |
@@ -40,7 +40,7 @@ Each step has `supervisor.diff`, `test_scoped_config.py <supervisor-file>`, `bas
 
 ## Rendering
 
-```
+```sh
 cp host.example.json my-host.json     # fill in every value
 python3 render.py my-host.json /tmp/rendered
 ```
