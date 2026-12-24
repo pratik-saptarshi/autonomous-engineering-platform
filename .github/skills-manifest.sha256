@@ -2,7 +2,7 @@ d2d9148f21f0b53b939218e16a6cd440da1d5239234c2d3bcfd77f33ade47172  ./adopting-ext
 58eb6586f3d41c730f217b48462c95c8246e595279ccbf25ab41e90d5e49ff53  ./adoption-evaluation/SKILL.md
 53c8ad8f9eced57454f028f9a1339e0e4e8b44491c2c6c6fd213e0cf76e08e8b  ./agent_operations/SKILL.md
 093fc6a2ca87cef0344728c55b06a5759a65eb560a244b68cf09ca9702f54e00  ./aim/SKILL.md
-f79b8dd4c4ff1dc59f0ce9034059707931afee13eeb2c4b8b496030b849e82fd  ./api-only-flag-fallback-route/SKILL.md
+6d328397b34fa0a1c5334a31425b260937d3f496b6421c4d0aed633d418b1afe  ./api-only-flag-fallback-route/SKILL.md
 b799ab081703e7821ae5096d2c1abdf14bbdc75e8ea1c4045998c36ed6db9706  ./archify/LICENSE
 a7149332ca459481143a992bcd7e968fa9731f7d5221d2631fd74fa2b60f955c  ./archify/SKILL.md
 9e79324166fc7ef416be72aa5af69dc645d21c111f19e33992d543e358507813  ./archify/THIRD_PARTY_NOTICES.md
@@ -331,7 +331,7 @@ a789890e6629456a09de62c1227a68cc3a161ee5f9b3a94593e964eab66e892d  ./neurostrata_
 8cd850988a0fe88fabd2f6a22cf4ac1477b52c1d21162996117ca39172ef78eb  ./neurostrata_memory/SKILL.md
 52e060ece7dbc04d0bec7c6cff1e4c89d19618566663b04836796c96efe5f412  ./open-code-review-delegate/SKILL.md
 6d1020544b6d70467eeb128c0ee76b802d0509e0a690aad5f39306673bddd98f  ./opencode-bridge-routing/SKILL.md
-e2a1e8fd0f2a9fd3d76f1ce08954a191572de5e093da6930ca3e3060dc1cd155  ./opencode-runner/SKILL.md
+3d1a000072374fb4b97e7360b4c8756597eca45cd7597cd44ace48e78c9aa760  ./opencode-runner/SKILL.md
 089bc63f6b3e935de2b8fc16a529f8609178894cceaddafae467c1045ff8076c  ./opencode/SKILL.md
 7f9cd809b00c91d6eef4e8560fbb8eadd87baa7b9edf5319b5cc6ac4ae2e787e  ./outgoing-text-gate/SKILL.md
 6112e6e3fe4c6ea64ed9280ee89047ed7f62c080a840827fd61a24017545133a  ./overnight-parallel-lanes/FORK.md
@@ -379,7 +379,7 @@ ad031663c912f08c7ac90ea011a4bd208ab4940577751c8433e7f25538c3aa63  ./readchk/SKIL
 d293bac00742ac6e031f0f4bce1d64a88ebc53b960fd7765931c9766942bfc56  ./readme-forge/templates/README.template.md
 e279ed8cdbc9be8874d66158dab14089c48d62bf96881f5ffeb8f8e6ef5aed4a  ./receiving-code-review/SKILL.md
 d7745a4db3b1ea40715d02281dce6f47c3603f385da098da1d577187f1741c99  ./recurring-workflows/SKILL.md
-62e93448d24cc32b18784165f3a6a406d8f9340ae26b607460380989866e78b9  ./remediation-cycle/SKILL.md
+7cb6d3f67ef16e342b2059477cc3b75996e87eb11fa0204eea567249df8e4a3e  ./remediation-cycle/SKILL.md
 5cf49e3c87584e3fd2e8e33d05bd8ef2eb67e938fb06ce97e6770bab96d19810  ./reorder/SKILL.md
 4ed6dfa2cb436a0df8758758b6964f7ee03bc8fe2b5e3b53b451bf5b9263cdf3  ./requesting-code-review/SKILL.md
 cc88d8fe911d817fb128f128998e9e3bd5da5104b6de07885bbf73b780f740c6  ./requesting-code-review/code-reviewer.md
