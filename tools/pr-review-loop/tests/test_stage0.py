@@ -386,6 +386,31 @@ class WrapperAndOracleTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
+    def test_review_submissions_with_inline_comments_need_opt_in(self) -> None:
+        repo = "Cognilogical/NeuroStrata"
+        comment = {"path": "a.py", "line": 1, "body": "x"}
+        inline = (
+            {"endpoint": f"repos/{repo}/pulls/539/reviews",
+             "payload": {"event": "COMMENT", "comments": [comment]}},
+            {"graphql_query": "mutation { addPullRequestReviewComment(input: {}) { clientMutationId } }"},
+            {"graphql_query": "mutation { addPullRequestReview(input: {event: COMMENT, threads: []}) { clientMutationId } }"},
+            {"graphql_query": "mutation($i: AddPullRequestReviewInput!) { addPullRequestReview(input: $i) { clientMutationId } }",
+             "payload": {"variables": {"i": {"comments": [comment]}}}},
+        )
+        for call in inline:
+            with self.subTest(call=call):
+                with self.assertRaises(MergeGateViolationError):
+                    self.wrapper.validate_write(action="review", repo=repo, pr_number=539, **call)
+                self.wrapper.validate_write(
+                    action="review", repo=repo, pr_number=539, thread_opt_in=True, **call
+                )
+        # A review with a body only creates no thread.
+        self.wrapper.validate_write(
+            action="review", repo=repo, pr_number=539,
+            endpoint=f"repos/{repo}/pulls/539/reviews",
+            payload={"event": "COMMENT", "body": "x", "comments": []},
+        )
+
     def test_fail_closed_blocks_forbidden_actions_and_ungated_threads(self) -> None:
         repo = "Cognilogical/NeuroStrata"
         for action in ("approve", "request-changes", "merge", "close", "reopen", "auto-merge"):

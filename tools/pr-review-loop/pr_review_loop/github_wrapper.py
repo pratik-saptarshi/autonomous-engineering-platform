@@ -81,6 +81,29 @@ def enforce_external_oracle(
     return verdict, None
 
 
+def _review_carries_inline_comments(
+    endpoint: str, payload: dict[str, Any] | None, graphql_query: str
+) -> bool:
+    """A review submission with inline comments opens review threads."""
+    is_graphql_review = bool(re.search(r"\baddPullRequestReview\b", graphql_query))
+    if is_graphql_review and re.search(r"\b(comments|threads)\b", graphql_query):
+        return True
+    if not (is_graphql_review or re.search(r"/pulls/\d+/reviews$", endpoint)):
+        return False
+
+    def carries(value: Any) -> bool:
+        if isinstance(value, dict):
+            return any(
+                bool(item) if key in ("comments", "threads") else carries(item)
+                for key, item in value.items()
+            )
+        if isinstance(value, (list, tuple)):
+            return any(carries(item) for item in value)
+        return False
+
+    return carries(payload)
+
+
 class PublicationWrapper:
     """Fail-closed write gate placed in front of every GitHub publication API call."""
 
@@ -150,6 +173,8 @@ class PublicationWrapper:
             norm_action in ("inline_review_thread", "create_review_thread")
             or bool(re.search(r"/pulls/\d+/comments$", endpoint))
             or "addPullRequestReviewThread" in graphql_query
+            or "addPullRequestReviewComment" in graphql_query
+            or _review_carries_inline_comments(endpoint, payload, graphql_query)
         )
         if is_thread_create:
             if policy.get("inline_threads_are_merge_gates") and not thread_opt_in:
