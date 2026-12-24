@@ -49,6 +49,23 @@ GET  /api/session/<id>/message   (poll until the assistant message completes)
 
 Set the model at session creation. A `model` field in the prompt body is silently ignored and the session falls back to its default model. Assistant messages carry `"type": "assistant"` with a `content` array — match on that, not `"role"`. Report the finish reason and cost from the completed message as the activation evidence.
 
+## Unavailable-Model Diagnostic
+
+The user's rule (2026-12-20): models often appear unavailable because the harness is unhealthy — so unavailability signals trigger a harness diagnostic automatically, before any model verdict is recorded.
+
+**Triggers** (any one fires the diagnostic): a `provider.no-route` / "model unavailable" error; a prompt failure; a completion with no assistant text; repeated activation failures on one route; or several unrelated models failing in the same window (a cluster is a harness signature, not a provider coincidence).
+
+**Steps, in order:**
+
+1. Run the bridge kit's diagnostic: `python3 <bridge-kit>/harness_check.py --model <provider>/<model>` — read-only, probes the service over HTTP without waking it, checks the service pid's state, the live catalog, and OpenChamber `/health`. If the service is not answering, also run `~/workspace/repo-evals/openchamber-live/liveness.sh`.
+2. `harness_unhealthy` (service down, wedged in D state, or unresponsive): the failure is a **harness NO-SHOW**, not a model verdict. Work the Bring-Up Ladder; a wedged (D-state) process that the wake route cannot revive is killed and re-woken. Then re-run the one failed seat once on the healthy harness and record both attempts.
+3. `provider_side_likely` (service answering, model present in catalog) or `catalog_missing` (service answering, model absent after the cold-load wait): the harness is cleared — classify the failure provider-side (quota, no-route, churn) with the sampled session error as evidence.
+4. Report which layer failed. Never record a model as unavailable on evidence gathered while the harness was unhealthy.
+
+The script and the automatic trigger on prompt failures belong to an external bridge-kit version that provides `harness_check.py`; the repo copy in `tools/openchamber-bridge/` provides neither, so its dispatches run no harness diagnostic. Where the kit provides the script, a dispatch's verdict lands in the dispatch result and ledger as `harness_diagnostic`. Seat-style work through the typed client runs the check manually per this section.
+
+**Fallback when the script is absent:** check harness health manually before any model verdict — is the service answering (`opencode api GET /api/model`), is the model present in the live catalog, and does OpenChamber `GET /health` report `openCodeRunning` and `isOpenCodeReady`? Do not record a model as unavailable unless that check was done.
+
 ## Failure Honesty
 
 - A seat that fails to activate is a **NO-SHOW with its reason** (service down, empty catalog, quota, billing gate). Absence is never a pass, and a fallback activation is never relabelled as the route that failed.
@@ -56,16 +73,31 @@ Set the model at session creation. A `model` field in the prompt body is silentl
 
 ## Fail-Fast Route Abandonment
 
-- If the OpenCode service or the bridge route is down, or a seat route
-  repeatedly fails its gate (activation failures, quota blocks, silent
-  completions with no assistant text), abandon the route for this task:
-  the main agent does the work directly instead of waiting on the seat.
-- Do not poll a dead route, and do not schedule future re-checks or
-  retries to revive it. A failed seat is substituted locally — the main
-  agent fills the seat — and the substitution is recorded in the report
-  alongside the NO-SHOW reason.
-- Resuming the route requires a fresh explicit instruction naming it.
-  The route coming back on its own does not resume its use.
+The Unavailable-Model Diagnostic (2026-12-20) takes precedence here: a
+down service or route, or a silent or failed seat, gets the harness
+diagnostic FIRST, before any route is abandoned.
+
+- **harness_unhealthy:** repair the harness via the Bring-Up Ladder, then
+  re-run that one seat exactly once on the healthy harness. Record both
+  attempts (the failed one and the re-run) in the report.
+- **Abandon** when a seat route repeatedly fails its gate (activation
+  failures, silent completions with no assistant text) on a healthy
+  harness, or when the single re-run after a harness repair fails: the
+  main agent fills the seat and the substitution is recorded in the report
+  as a NO-SHOW.
+- **Ladder cannot restore the harness:** make no further attempts and do
+  not poll; fill the seat locally and record a harness NO-SHOW. Never
+  record a model verdict from a harness failure.
+- Unchanged: a quota or billing gate still abandons the route and is never
+  retried around. Do not poll a dead route and do not schedule future
+  re-checks or retries to revive it. Resuming an abandoned route requires
+  a fresh explicit instruction naming it; the route coming back on its own
+  does not resume its use.
+
+**Supersedes (2026-12-23):** for harness failures only, this supersedes
+the 2026-12-12 lane rule below ("stop using OpenCode when it is down, do
+not wait"). A healthy-harness failure, a quota or billing gate and polling
+still follow it: abandon, do not wait, do not schedule re-checks.
 
 Origin: HackerRank Orchestrate lane, 2026-12-12 — the owner superseded
 the lane rule: stop using OpenCode when it is down, do not wait, do not

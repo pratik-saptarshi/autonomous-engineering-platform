@@ -1,6 +1,6 @@
 ---
 name: api-only-flag-fallback-route
-version: 1.0.0
+version: 1.1.0
 author: Musebot-Astro
 description: >-
   Fallback route for a remediation cycle or gated execution whose local
@@ -141,6 +141,34 @@ runtime flag.
   condition "capture before any web-ui lockfile movement if a cleared
   route is supplied"; #154 recorded the local pre-PR gate as not-run
   on this route, never as passed.
+
+## Independent validation (owner-directed 2026-12-08)
+
+API-only construction has a higher defect and logical-gap rate than
+local work — the evidence ceiling is real, and past runs needed
+clause-by-clause corrections after the fact. So every execution on
+this route carries, **in addition to** the cycle's panel and supreme
+judge, two further fresh agents who took no part in the force, the
+panel, or the judge, empaneled after the judge's verdict and before
+any thread disposition or closure report:
+
+1. **Independent validator** — construction fidelity and record
+   honesty: blob-hash and tree identity against intent at every
+   constructed commit; RED/GREEN discharge claims checked against
+   the actual CI runs and their contexts (pull_request vs dispatch);
+   struck gates recorded as struck, never implied passes; the
+   Disclosure section's completeness against what the run actually
+   did.
+2. **Independent review agent** — logical-gap review of the change
+   itself, on the same API evidence: edge cases, error paths, and
+   callers of the changed surface that the panel's finding-scoped
+   review may not have swept; anything the constructed diff does
+   beyond the finding.
+
+Either agent's open finding blocks closure and sends the item back
+into the cycle for re-construction and re-judging of the affected
+part. Both reports are filed in the run record and named, separately
+from the panel and judge verdicts, in the deliverable.
 
 ## Disclosure
 
