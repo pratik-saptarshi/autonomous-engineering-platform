@@ -653,7 +653,8 @@ def evaluate_pilot_retractions(
 
     Every retraction event is returned with ``alert=True`` immediately, whatever
     the sample size. The disputed share is retracted findings among findings
-    posted in the trailing ``window_days``: once at least ``min_sample`` findings
+    posted in the trailing ``window_days``, each finding counted once however
+    many records name it: once at least ``min_sample`` findings
     were posted in the window, a share strictly above ``max_share`` decides
     ``PAUSE`` in the same call. Below the sample (or without retractions) the
     decision is alert-only or clear. Pure: the injected clock is the only "now".
@@ -703,7 +704,9 @@ def evaluate_pilot_retractions(
     )
     reasons: list[str] = []
     events: list[dict[str, Any]] = []
-    in_window: list[tuple[str, PostedFinding]] = []
+    # Counted per finding, not per record: repeats must not dilute the share.
+    in_window: set[str] = set()
+    retracted: set[str] = set()
     for position, row in enumerate(rows):
         finding = row.finding_id or f"anonymous-{position}"
         posted_in_window = (
@@ -720,6 +723,8 @@ def evaluate_pilot_retractions(
             )
             if row.retracted_at > now:
                 reasons.append(f"future_retraction:{finding}")
+            else:
+                retracted.add(finding)
         if row.posted_at is None:
             reasons.append(f"undated_posted:{finding}")
             continue
@@ -727,14 +732,10 @@ def evaluate_pilot_retractions(
             reasons.append(f"future_posted:{finding}")
             continue
         if posted_in_window:
-            in_window.append((finding, row))
+            in_window.add(finding)
 
     posted_count = len(in_window)
-    retracted_count = sum(
-        1
-        for _, row in in_window
-        if row.retracted_at is not None and row.retracted_at <= now
-    )
+    retracted_count = len(in_window & retracted)
     share = retracted_count / posted_count if posted_count else None
     breach = (
         posted_count >= min_sample

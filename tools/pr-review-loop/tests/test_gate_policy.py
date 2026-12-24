@@ -1869,6 +1869,16 @@ class G2VerdictValidityTests(unittest.TestCase):
         self.assertEqual(valid_consequential["invalid_verdicts"], 0)
         self.assertEqual(valid_consequential["status"], "QUALIFYING")
 
+    def test_blank_pin_fields_are_not_a_valid_pin(self) -> None:
+        head = _head(800)
+        for label, over in (("patch_id", {"patch": "   "}), ("base_tree_sha", {"base": "\t"})):
+            with self.subTest(case=label):
+                week = self._week_with_verdict(
+                    _g2_verdict(head, "2026-11-24T13:00:00Z", **over)
+                )
+                self.assertEqual(week["invalid_verdicts"], 1)
+                self.assertEqual(week["status"], "FAIL")
+
     def test_non_empty_findings_are_a_valid_judgement(self) -> None:
         week = self._week_with_verdict(
             _g2_verdict(
@@ -2623,6 +2633,33 @@ class G4RetractionTests(unittest.TestCase):
         self.assertEqual(result["decision"], "ALERT_ONLY")
         self.assertEqual(result["disputed_share"], 0.1)
         self.assertTrue(result["alert"])
+
+    def test_repeated_records_do_not_dilute_the_disputed_share(self) -> None:
+        posted = [
+            _g4_posted(
+                f"F-1-aa-{index}",
+                posted="2026-12-01T00:00:00Z",
+                retracted="2026-12-10T00:00:00Z" if index < 2 else None,
+            )
+            for index in range(10)
+        ]
+        copies = [_g4_posted("F-1-aa-9", posted="2026-12-01T00:00:00Z")] * 10
+        result = evaluate_pilot_retractions([*posted, *copies], G4_NOW)
+        self.assertEqual(result["posted_in_window"], 10)
+        self.assertEqual(result["retracted_in_window"], 2)
+        self.assertEqual(result["decision"], "PAUSE")
+
+    def test_retraction_on_any_record_of_a_finding_counts_once(self) -> None:
+        posted = [
+            _g4_posted("F-1-aa-0", posted="2026-12-01T00:00:00Z"),
+            _g4_posted("F-1-aa-0", posted="2026-12-01T00:00:00Z",
+                       retracted="2026-12-10T00:00:00Z"),
+            _g4_posted("F-1-aa-0", posted="2026-12-01T00:00:00Z",
+                       retracted="2026-12-11T00:00:00Z"),
+        ]
+        result = evaluate_pilot_retractions(posted, G4_NOW)
+        self.assertEqual(result["posted_in_window"], 1)
+        self.assertEqual(result["retracted_in_window"], 1)
 
     def test_no_retractions_is_clear(self) -> None:
         result = evaluate_pilot_retractions(

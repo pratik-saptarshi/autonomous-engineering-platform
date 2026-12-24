@@ -1203,9 +1203,7 @@ class G2Verdict:
     def valid_on(self, head_sha: str) -> bool:
         """A valid verdict: stored pin tuple, seat, findings decision, oracle."""
         review = self.review
-        if not review.head_sha or review.head_sha != head_sha:
-            return False
-        if not review.patch_id or not review.base_tree_sha:
+        if review.head_sha != head_sha or not review.pin_complete():
             return False
         if not review.seat.strip():
             return False
