@@ -1,0 +1,69 @@
+--- supervisor-live-copy.py	2026-12-22 00:57:32
++++ supervisor-candidate.py	2026-12-22 01:03:58
+@@ -700,9 +700,47 @@
+ 
+ 
+ 
+-SCOPED_CONFIG_APPROVALS = {'{{BASELINE_WS_01}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_01}}']}, '{{BASELINE_WS_05}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_05}}']}, '{{BASELINE_WS_04}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_04}}']}, '{{BASELINE_WS_03}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_03}}', '{{BASELINE_WS_03}}/src-tauri']}, '{{BASELINE_WS_02}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_02}}']}, '{{BASELINE_WS_06}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_06}}']}, '{{BASELINE_WS_07}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_07}}']}, '{{BASELINE_WS_08}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_08}}']}, '{{BASELINE_WS_09}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_09}}']}, '{{BASELINE_WS_10}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_10}}']}, '{{BASELINE_WS_11}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_11}}']}}
++SCOPED_CONFIG_APPROVALS = {'{{BASELINE_WS_01}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_01}}']}, '{{BASELINE_WS_05}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_05}}']}, '{{BASELINE_WS_04}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_04}}']}, '{{BASELINE_WS_03}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_03}}', '{{BASELINE_WS_03}}/src-tauri']}, '{{BASELINE_WS_02}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_02}}']}, '{{BASELINE_WS_06}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_06}}']}, '{{BASELINE_WS_07}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_07}}']}, '{{BASELINE_WS_08}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_08}}']}, '{{BASELINE_WS_09}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_09}}']}, '{{BASELINE_WS_10}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_10}}']}, '{{BASELINE_WS_11}}/.cargo/config.toml': {'sha256': 'c0038ec4d97210fa347d0d07e19fa0759d615b0536cb605d56f36ec17cb4864a', 'workspaces': ['{{BASELINE_WS_11}}']}, '{{WT_FIX}}/.cargo/config.toml': {'sha256': 'ce035d0ff9fe337338877f7e38ca116549e7d77215d8aa22bc85d36279581e3e', 'workspaces': ['{{WT_FIX}}'], 'semantics': 'guard'}}
+ 
+ APPROVED_LLD_SEMANTICS = {'target': {'x86_64-unknown-linux-gnu': {'rustflags': ['-C', 'link-arg=-fuse-ld=lld']}}}
++
++# The repository's own Cargo config: bounded jobs plus the memory-guard wrapper.
++# The wrapper key is only ever tolerated here. environment() forces
++# RUSTC_WRAPPER='' for the supervised cargo, which overrides the config wrapper
++# as long as the router keeps passing the empty value on; the router only
++# exports RUSTC_WRAPPER itself in cache mode. A nested cargo started by a build
++# script is not covered by that override. Approvals default to lld-only.
++APPROVED_GUARD_SEMANTICS = {
++    'build': {'jobs': 2, 'rustc-wrapper': 'scripts/rustc-memory-guard.sh'},
++    'target': {'x86_64-unknown-linux-gnu': {'rustflags': ['-C', 'link-arg=-fuse-ld=lld']}},
++}
++
++APPROVED_SEMANTICS = {
++    'lld': APPROVED_LLD_SEMANTICS,
++    'guard': APPROVED_GUARD_SEMANTICS,
++}
++
++
++def strict_equal(a, b):
++
++    # Type-strict structural comparison: 2 != 2.0, and a bool is never an int.
++
++    if type(a) is not type(b):
++        return False
++
++    if isinstance(a, dict):
++        return (
++            a.keys() == b.keys()
++            and all(strict_equal(a[k], b[k]) for k in a)
++        )
++
++    if isinstance(a, list):
++        return (
++            len(a) == len(b)
++            and all(strict_equal(x, y) for x, y in zip(a, b))
++        )
++
++    return a == b
+ 
+ 
+ def scoped_config_allowed(data, path, sha256, cwd):
+@@ -723,8 +761,16 @@
+         "Configuration approval outside workspace scope"
+     )
+ 
++    name = approval.get("semantics", "lld")
++
+     require(
+-        data == APPROVED_LLD_SEMANTICS,
++        isinstance(name, str)
++        and name in APPROVED_SEMANTICS,
++        "Unknown approved configuration semantics"
++    )
++
++    require(
++        strict_equal(data, APPROVED_SEMANTICS[name]),
+         "Approved configuration semantics changed"
+     )
+ 
