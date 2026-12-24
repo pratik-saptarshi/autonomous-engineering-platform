@@ -125,19 +125,51 @@ Deterministic, with no network or model call.
 
 ## 7. MCP server
 
+The reference is the MCP Skills extension,
+[`modelcontextprotocol/ext-skills`](https://github.com/modelcontextprotocol/ext-skills),
+read at commit `1556add` (`specification/beta/skills.mdx`, base protocol
+`2026-07-28`, stage Beta; SEP-2640 is Final). The vendored schema in
+`schema/beta/schema.json` is pinned by that commit.
+
 - Declares `capabilities.extensions["io.modelcontextprotocol/skills"]` and
-  `resources`.
-- Implements `skills/list` and `skills/get` as in SEP-2640, plus
-  `resources/read` for every listed file.
-- Serves `skill://index.json` as a compatibility view, following
-  `hemanth/skills-over-mcp`.
-- Lists only `installed` skills and `skillindex` by default, to keep client
-  context small. Others are reached through a `recommend` tool and `skills/get`.
+  `resources`. `directoryRead` stays false in the first version.
+- Implements `skills/list`, `skills/get` and `resources/read`.
+- Each entry has `uri`, the frontmatter verbatim, and `resources`: every file
+  with `uri`, `digest` and `size`. Results carry `resultType: "complete"`,
+  `ttlMs` and `cacheScope`.
+- `skills/list` returns only `installed` skills and `skillindex`, to keep client
+  context small. The specification allows a partial listing and requires
+  `skills/get` to answer for every served skill, listed or not.
+- `recommend` is also a tool, and server `instructions` point to it.
+- Classification data goes in entry `_meta` under
+  `io.github.pratik-saptarshi.skillindex/`, never in the frontmatter or the
+  reserved `io.modelcontextprotocol.skills/` prefix.
+- Unknown URIs return `-32602`. A skill file added or changed means a new digest.
 - HTTP binds `127.0.0.1`, checks `Origin` and sends no wildcard CORS header.
 
+There is no `skill://index.json` view. The extension does not define one, and
+`hemanth/skills-over-mcp`, which does, is no longer the reference.
+
 Trust: skill text is untrusted instruction text. Consumers pin a commit and
-digest. Loading a skill grants no permission, and repository and host rules
-override it.
+digest; a digest match is consistency, not proof of trust. Loading a skill
+grants no permission, and repository and host rules override it.
+
+### Conformance blockers in the library
+
+Found in the `develop` tree at `16e8120`; all must be fixed in M1.
+
+- 15 skills have underscores in `name`, which Agent Skills naming rules do not
+  allow: `agent_operations`, `ci_gate_polling`, `code_explorer`,
+  `delegate_code_review`, `direct_drive_execution`,
+  `merge_integration_verification`, `neurogenesis_teams`, `neurostrata_memory`,
+  `plan_review_integrator`, `ralph_loop`, `reverse_engineering`,
+  `roundtable_review`, `self_test_gym`, `shape_assumption_audit`,
+  `skill_ingestion_gate`. The URI must end in the frontmatter `name`, so an
+  alias is not enough; they need renaming. Renaming `plan_review_integrator`
+  collides with the existing `plan-review-integrator`.
+- `archify` is 17,768,436 bytes in 208 files. The limit per skill is 16 MiB.
+
+Renames change skill ids, so the registry and the eval cases change with them.
 
 ## 8. Acceptance evals
 
@@ -167,15 +199,40 @@ The set has 62 cases, 33 held out. Limits:
 The eval harness has unit tests in CI. Scoring is not in CI until `recommend`
 exists.
 
-## 9. Still open in M0
+## 9. Implementation support
 
-- Spike: can the Go MCP SDK serve `skills/list` and `skills/get`, and may a
-  client `get` a skill that was not listed?
-- Client check: what Claude Code, Codex, OpenCode, Gemini CLI, T3 Code and
-  VS Code each load (skill folders, MCP config, skills extension).
+From the extension's implementations list, which is self-reported, and the
+versions installed on the development host on 2026-12-24.
+
+| Client | Listed support | Installed |
+| --- | --- | --- |
+| Claude Code | Beta since 2.1.331 | 2.1.358 |
+| OpenCode | Since 2.4.2 behind `mcp_skills`; on by default from 2.6.0 | 2.5.1, needs the flag |
+| VS Code | Beta, on by default from 1.147 | not checked |
+| Codex | Planned | 0.180.0, use the CLI |
+| Antigravity | Requested; local folders only | not checked |
+| Gemini CLI, T3 Code | Not listed | not checked |
+
+So the CLI and the skill folder remain the path for part of the fleet.
+
+The official Go SDK has the extension merged but unreleased
+([go-sdk#1238](https://github.com/modelcontextprotocol/go-sdk/pull/1238)).
+Until a release, register the two methods as custom handlers. `mcpkit` and
+`mcpskills` are Go examples.
+
+Still open in M0:
+
+- Spike: a custom-handler server on the released Go SDK, loaded by Claude Code.
+- Run the server scenarios of
+  [`modelcontextprotocol/conformance`](https://github.com/modelcontextprotocol/conformance)
+  against that spike. Passing them is an M3 exit condition.
+- Confirm which skill folders and MCP config files each client reads.
 
 ## 10. Questions for the owner
 
+- Rename the 15 underscore skills, and merge or re-title
+  `plan_review_integrator`? Assumed: yes, in M1. Trim `archify` below 16 MiB
+  rather than exclude it.
 - Keep `aep-catalog` until `skillindex` ships, or remove it in M1? Assumed:
   keep it until M4.
 - Are ASP's priorities right for every consumer? Assumed: yes as a starting
