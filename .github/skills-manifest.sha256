@@ -320,7 +320,7 @@ c989a1f11d96b22bc83323b2a4353fe73ac00193cef8849abad7f804b09e67db  ./humanizer/FO
 2cffb3a6e4b856305136516b4677c656f61af329db891420a8244bd35e5b6d0b  ./mandela/SKILL.md
 1f47d28de9face7f4b95aaccf9c9956bbe6de17e172ee681689b5f7e074028c6  ./measure-first/SKILL.md
 4b3436a1cccefc1c226c78cfdd8e62a73e088404dda95a7e722778bf4d21198f  ./merge_integration_verification/SKILL.md
-35941e09102120f3dc47faa1a1bbfd735a99424a7d06f5800b994243f404e9ed  ./merging-gated-prs/SKILL.md
+2483063fc71cc4241d74f8a91b0ddd654ca4f726fe96d215a8a3bb5323319727  ./merging-gated-prs/SKILL.md
 e8c04bfd320361a039a65bed21d098df6122b68ae83006b4dff53a6b014a7769  ./modelchk/SKILL.md
 ca95493abdbcd3c21b50692392f1d731591b72e87f98cf6a710d6b6c4103ba15  ./nba/SKILL.md
 34d7f510292da33029974c8e5b9e83a02c8b3399c42f6039775b12d963415d69  ./neurogenesis/LICENSE
@@ -349,13 +349,13 @@ a3f8d514b2bdd3e16ed555c53add0b3381d3890fe2af312859c0b043867c1fb3  ./paperthin-at
 1555b6200f2431e417a2a0e45fae287ed58f8a4a32d6075971df311cde78dda2  ./plan-review-integrator/SKILL.md
 e985aba83f47eaa1f63b141a2f934555757184838152b61278546d4d52cb63bf  ./planning-wringer/SKILL.md
 be95cf1d9bb804610364e5736e811e8b52acf53df26a77be5c6dc45add06e499  ./post-merge-judgement-backlog-triage/SKILL.md
-e1c089e0160bdb62cc477c7f50b424000d14e7c31a8743f36b5d1e6c8961943d  ./post-merge-spot-check/SKILL.md
+788976f326b536ca344dd6f696e09683895c7762b141cad0bfb11724a7143697  ./post-merge-spot-check/SKILL.md
 9d53d2609943569bb106fa3bf3105dae463e3fc76630999ac25d9b955486ac2d  ./post-merge-verification/SKILL.md
-5fcbab1bd2a61af31cad7db2e451ff40a6d1b026eb9567d28508d18dee525fda  ./pr-fleet-review/SKILL.md
+2d0452af1f41cb0960471ef8ff176e64f9038c5a122b58a58624521e75b6a419  ./pr-fleet-review/SKILL.md
 6c874c3aef0df302adce80bb2b2a2db1a4a7bfdca908077bbe1a126c6d15aafa  ./prepare-to-checkpoint/SKILL.md
 ccb5ecfaef6623e5c14dc3b114caa37011e2cc89e46d9189cbb3664854a18290  ./preregistered-pilot/SKILL.md
 c7ed6a24e508c8fd3e04c1c4dc45fc92af03aac230502d8df7ada5cc3533ae97  ./prism/SKILL.md
-f1972322554b677378be266eb32d6c73bd4c7cc533c7c579fc22bf46bfa23423  ./product-pr-workflow/SKILL.md
+d7fdbe66819e72fa9dd63bcaa140388575deeb0281a0d25a2e26afddc8a017d7  ./product-pr-workflow/SKILL.md
 a789890e6629456a09de62c1227a68cc3a161ee5f9b3a94593e964eab66e892d  ./product-refinement-loop/LICENSE
 d083f14d463999582c56ac9aa011ec542edfd354d1e03b4181da042187afd783  ./product-refinement-loop/SKILL.md
 e986d889061416924ab5595cd8a9b7e9de1385d267bbd24a6f49690e1934ce69  ./product-roadmapping/SKILL.md
@@ -441,7 +441,7 @@ cbe11503c54a6eeecf65772e66fbbca7a37750bff9812c742b11dca47ceb539c  ./untangle-cod
 21bc277608340250f1047b8694c3754ecd5722871d446675063f95b92cc9699b  ./upstream-issue-filing/SKILL.md
 1310faf946eec24cf1140574d8a7d42e6473383a9d1e8aab455771f4c671dc80  ./using-git-worktrees/SKILL.md
 0fd08a88810cb7daec721610a16d9c90cfed91b40754965b617a4cbc6b0145a3  ./verification-before-completion/SKILL.md
-317664b45d7f7a72f7f252d10c611b2532c6f4162c3164d068eb3ff146124ee1  ./watch-loop-template/SKILL.md
+05dd4ec837c41ac33eb83efb0ffea416ab455e13b1b23f105d20abd9dda81bd3  ./watch-loop-template/SKILL.md
 bdf31d48211ea559878f95a4f344aeabf8d85897488ba564382bab0b000daac1  ./wizard/SKILL.md
 98f44d682d58e262f160dc59a8befc365e0aa65820dd0261864af26aa8e59d83  ./wizard/agents/openai.yaml
 c924b491c9c53672dc326c3076c8af1687ac77362a0da4e911584357fe6c803c  ./wizard/template.sh

@@ -1,5 +1,6 @@
 ---
 name: merging-gated-prs
+version: 1.0.1
 description: Use when the owner gives a conditional merge instruction for a pull request — "merge if clean and green", "merge when checks pass and nothing is outstanding" — or when a standing conditional covers a named class of PRs and a merge decision falls due under it
 ---
 
@@ -32,15 +33,26 @@ the PR's current head:
    (`api repos/<owner>/<repo>/git/ref/heads/<branch>`) — the PR field can
    lag a fresh push by minutes. If they differ, the census is on the wrong
    tree: wait, re-fetch, restart the census.
-2. **Checks:** conclusions for the latest run of every check on that exact
-   SHA (`api repos/<owner>/<repo>/commits/<sha>/check-runs`).
+2. **Checks:** conclusions and completion timestamps for the latest run of
+   every check on that exact SHA (`api repos/<owner>/<repo>/commits/<sha>/check-runs`).
+   A check counts as green only when it is `completed`/`success` with
+   `completed_at` before the merge instant; a check that is in-progress,
+   queued, pending, failed, skipped, or completes after the merge is not
+   green.
 3. **Threads:** the FULL review-thread list (GraphQL `reviewThreads`,
    paged until `totalCount` is exhausted). A truncated listing is not a
    census — a tail-cut view has hidden a blocking thread in this fleet.
-4. **Reviews and comments:** every review with its `commit` SHA, and the
-   issue comments. Codex on this fleet posts its verdict as an issue
-   comment carrying a `codex-review-state` receipt. Parse the receipt:
-   its `commit_sha` and `has_any_findings`.
+4. **Reviews and comments:** every review with its `commit` SHA, state,
+   and `submitted_at`, and the issue comments. Formal review state is
+   read from formal reviews only: a formal approval on the exact head
+   requires state `APPROVED`, `commit_id` equal to the head, and
+   `submitted_at` not after the merge instant. A comment-level approval
+   (issue comment or review comment saying APPROVE/LGTM) does not count
+   as formal approval unless the owner's instruction explicitly covers
+   it; first reduce the review history to each reviewer's effective state at the decision instant: a later `APPROVED` or `DISMISSED` by the same reviewer clears their earlier `CHANGES_REQUESTED`, a `COMMENTED` review changes nothing, and another reviewer's outstanding request still blocks; a formal `CHANGES_REQUESTED` at the head that survives that reduction blocks. Codex on this
+   fleet posts its verdict as an issue comment carrying a
+   `codex-review-state` receipt. Parse the receipt: its `commit_sha` and
+   `has_any_findings`.
 5. **Codex state** — classify exactly one:
    - `CLEAN-ON-HEAD`: receipt `commit_sha` equals the head and
      `has_any_findings` is false.
@@ -66,13 +78,17 @@ Owner shorthand maps to census predicates:
 | Term | Predicate on the exact head |
 | --- | --- |
 | clean | state OPEN, mergeable MERGEABLE, mergeStateStatus CLEAN |
-| green | every required check concluded success on the head SHA |
+| green | every required check completed success on the head SHA before the merge instant (no in-progress, queued, pending, failed, or skipped required check; none finishing after merge) |
+| formal approval | a formal APPROVED review on the exact head, submitted not after the merge instant; comment-level approval does not count |
 | no review comments | zero unresolved threads AND zero outstanding findings (including findings whose "fix" failed step 6) |
 
-Two gates are **unconditional** — they hold under every instruction,
-whatever shorthand the owner used: zero unresolved threads, and zero
-outstanding findings, on the exact head. An instruction that names
-only some terms ("merge if green") does not waive them, and a clean
+Three gates are **unconditional** — they hold under every instruction,
+whatever shorthand the owner used: zero unresolved threads, zero
+outstanding findings, and formal approval on the exact head. Formal approval is a prerequisite, not a shorthand predicate: a conditional such
+as "merge if green" does not waive the approval prerequisite, and a clean
+current-head Codex receipt does not substitute for it. When formal approval at the head is missing, report the census and do not merge.
+An instruction that names
+only some terms ("merge if green") does not waive any of them, and a clean
 current-head Codex receipt does not establish that conversations from
 an earlier review are resolved. The repository's own rule requires
 conversation resolution before merge; certify it in the census rather
@@ -108,7 +124,21 @@ from Codex is recorded as pending, never as earned.
 3. Verify from the API, not the command output: `pr view` shows
    state MERGED, the merge commit SHA, and a `headRefOid` still equal
    to the censused SHA.
-4. Never bypass branch protection. A merge instruction never implies
+4. **Merge-instant audit (also after an already-landed merge):** compare
+   `merged_at` with each required check's `completed_at` and each formal
+   review's `submitted_at`. Judge each required check as it stood at `merged_at`: use the latest run that had completed at or before the merge instant, or a recorded merge-time receipt.
+   A rerun started after the merge neither overturns an honoured merge nor rescues one whose check had failed or was unfinished at the merge instant; a run started but not completed by then still counts as pending.
+   The pre-merge census keeps using the latest run. Report HONORED only when the merged head
+   equals the pinned head, formal approval exists on the merged head, and
+   every required check completed success before the merge instant.
+   Otherwise report NOT HONORED naming the breaches: head mismatch,
+   missing formal approval at head, outstanding formal changes requested
+   at head after reducing each reviewer to their effective state at the
+   merge instant (a later approval or dismissal clears an earlier request,
+   a comment changes nothing, another reviewer's request still counts),
+   required check failed before merge, or required check pending at merge.
+   An audit is report-only; it never authorizes reverting the merge.
+5. Never bypass branch protection. A merge instruction never implies
    branch deletion; `--delete-branch` needs its own authorization.
 
 ## If Not Merging
