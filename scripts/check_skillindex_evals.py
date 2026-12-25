@@ -77,7 +77,8 @@ def _ratio(values):
 def score(doc, recommend, split):
     never = set(doc["policy"]["never_recommend"])
     ask = set(doc["policy"]["ask_owner"])
-    failures, recall, precision, no_match = [], [], [], []
+    failures, recall, no_match = [], [], []
+    matched = returned = 0
     cases = [c for c in doc["cases"] if split in ("all", c["split"])]
     for case in cases:
         cid = case["id"]
@@ -86,6 +87,13 @@ def score(doc, recommend, split):
             failures.append(f"{cid}: not deterministic")
         results = reply["results"]
         got = [r["id"] for r in results]
+        flag = reply.get("no_match")
+        if "no_match" not in reply:
+            failures.append(f"{cid}: no_match is missing")
+        elif not isinstance(flag, bool):
+            failures.append(f"{cid}: no_match must be a bool, got {flag!r}")
+        elif flag is not (not got):
+            failures.append(f"{cid}: no_match is {flag} with {len(got)} result(s)")
         for skill in sorted(set(got) & set(case.get("forbidden", []))):
             failures.append(f"{cid}: forbidden result {skill}")
         for skill in sorted(set(got) & never):
@@ -97,15 +105,16 @@ def score(doc, recommend, split):
         if len(results) > MAX_RESULTS or tokens > MAX_TOKENS:
             failures.append(f"{cid}: budget exceeded ({len(results)} results, {tokens} tokens)")
         expected = set(case["expected"])
+        wanted = expected | set(case.get("acceptable", []))
+        matched += sum(g in wanted for g in got)
+        returned += len(got)
         if not expected:
-            no_match.append(1 if not results else 0)
+            no_match.append(1 if not got and flag is True else 0)
             continue
         recall.append(len(expected & set(got)) / len(expected))
-        if got:
-            wanted = expected | set(case.get("acceptable", []))
-            precision.append(sum(g in wanted for g in got) / len(got))
     report = {"split": split, "cases": len(cases), "recall": _ratio(recall),
-              "precision": _ratio(precision), "no_match_accuracy": _ratio(no_match)}
+              "precision": round(matched / returned, 3) if returned else 1,
+              "no_match_accuracy": _ratio(no_match)}
     for name, key, floor in (("recall", "recall", MIN_RECALL),
                              ("precision", "precision", MIN_PRECISION),
                              ("no_match", "no_match_accuracy", MIN_NO_MATCH)):

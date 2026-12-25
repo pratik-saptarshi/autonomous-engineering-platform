@@ -43,6 +43,19 @@ def reply(*hits):
     return {"results": list(hits), "no_match": not hits}
 
 
+POOL_DOC = {
+    "schema": 1,
+    "policy": {"never_recommend": ["old"], "ask_owner": ["secret"]},
+    "cases": [
+        {"id": "a", "split": "heldout", "task": "first", "expected": ["alpha"]},
+        {"id": "b", "split": "heldout", "task": "second", "expected": ["beta"], "acceptable": ["gamma"]},
+        {"id": "n", "split": "heldout", "task": "third", "expected": []},
+    ],
+}
+
+FILLERS = ("archify", "detool", "readchk")
+
+
 class ValidateTests(unittest.TestCase):
     def problems(self, mutate):
         doc = copy.deepcopy(DOC)
@@ -115,6 +128,117 @@ class ScoreTests(unittest.TestCase):
             return {**out, "nonce": len(seen)}
 
         self.assertIn("deterministic", "\n".join(sie.score(DOC, flaky, split="heldout")["failures"]))
+
+
+class PooledPrecisionTests(unittest.TestCase):
+    """Precision pools over every result in the split, not over cases."""
+
+    def report(self, table):
+        def recommend(case):
+            return table[case["id"]]
+
+        return sie.score(POOL_DOC, recommend, split="heldout")
+
+    def test_pools_results_from_every_case(self):
+        report = self.report({"a": reply(hit("alpha")), "b": reply(hit("beta")),
+                              "n": reply(hit("gamma"))})
+        self.assertEqual(report["precision"], round(2 / 3, 3))
+
+    def test_padding_inside_one_case_is_not_hidden(self):
+        report = self.report({"a": reply(hit("alpha")),
+                              "b": reply(hit("beta"), hit("gamma"), hit("archify"), hit("detool")),
+                              "n": reply()})
+        self.assertEqual(report["precision"], 0.6)
+
+    def test_no_results_at_all_is_full_precision(self):
+        doc = {"schema": 1, "policy": {"never_recommend": [], "ask_owner": []},
+               "cases": [{"id": "n1", "split": "heldout", "task": "only", "expected": []}]}
+        report = sie.score(doc, lambda case: reply(), split="heldout")
+        self.assertEqual(report["precision"], 1)
+        self.assertEqual(report["no_match_accuracy"], 1)
+
+
+class NoMatchFlagTests(unittest.TestCase):
+    def report(self, case_reply, doc=None):
+        doc = doc or {"schema": 1, "policy": {"never_recommend": [], "ask_owner": []},
+                      "cases": [{"id": "n1", "split": "heldout", "task": "only", "expected": []}]}
+        return sie.score(doc, lambda case: case_reply, split="heldout")
+
+    def assert_no_match_failure(self, report):
+        self.assertTrue([f for f in report["failures"]
+                         if f.startswith("n1") and "no_match" in f], report["failures"])
+
+    def test_missing_flag(self):
+        report = self.report({"results": []})
+        self.assert_no_match_failure(report)
+        self.assertEqual(report["no_match_accuracy"], 0)
+
+    def test_non_bool_flag(self):
+        for value in ("true", 1, None, []):
+            with self.subTest(value=value):
+                self.assert_no_match_failure(self.report({"results": [], "no_match": value}))
+
+    def test_true_with_results(self):
+        doc = {"schema": 1, "policy": {"never_recommend": [], "ask_owner": []},
+               "cases": [{"id": "n1", "split": "heldout", "task": "only", "expected": ["alpha"]}]}
+        report = self.report({"results": [hit("alpha")], "no_match": True}, doc)
+        self.assert_no_match_failure(report)
+
+    def test_false_with_empty_results(self):
+        self.assert_no_match_failure(self.report({"results": [], "no_match": False}))
+
+
+class AdversarialRecommendersTests(unittest.TestCase):
+    """Recommenders that game one aggregate gate, scored on the committed cases."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = sie.load_cases(ROOT / "tests" / "skillindex-evals" / "cases.json")
+        cls.ask_owner = set(cls.doc["policy"]["ask_owner"])
+        cls.positives = [c for c in cls.doc["cases"] if c["split"] == "heldout" and c["expected"]]
+
+    def hit(self, skill):
+        mode = "ask-owner" if skill in self.ask_owner else "load"
+        return {"id": skill, "load_mode": mode, "est_tokens": 1000}
+
+    def padding(self):
+        """Expected skills, topped up to the result budget on every other case.
+
+        Per-case precision stays high because the unpadded cases score 1.0;
+        pooled precision falls because half the answers are half filler.
+        """
+        order = {case["id"]: i for i, case in enumerate(self.positives)}
+
+        def recommend(case):
+            if not case["expected"]:
+                return {"results": [], "no_match": True}
+            results = [self.hit(skill) for skill in case["expected"]]
+            if order[case["id"]] % 2 == 0:
+                for skill in FILLERS[: sie.MAX_RESULTS - len(results)]:
+                    results.append(self.hit(skill))
+            return {"results": results, "no_match": False}
+
+        return recommend
+
+    def always_matching(self):
+        def recommend(case):
+            return {"results": [self.hit(s) for s in case["expected"]], "no_match": False}
+
+        return recommend
+
+    def test_padded_results_are_rejected_on_precision(self):
+        report = sie.score(self.doc, self.padding(), split="heldout")
+        self.assertEqual(report["recall"], 1)
+        self.assertLess(report["precision"], sie.MIN_PRECISION)
+        self.assertIn("precision", "\n".join(report["failures"]))
+
+    def test_no_match_always_false_is_rejected(self):
+        report = sie.score(self.doc, self.always_matching(), split="heldout")
+        self.assertLess(report["no_match_accuracy"], 1)
+        empty = next(c["id"] for c in self.doc["cases"]
+                     if c["split"] == "heldout" and not c["expected"])
+        self.assertTrue([f for f in report["failures"]
+                         if f.startswith(empty) and "no_match" in f], report["failures"])
 
 
 class CommittedCasesTests(unittest.TestCase):
