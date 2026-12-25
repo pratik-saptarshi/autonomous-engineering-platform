@@ -1,0 +1,569 @@
+{
+ "schema": 1,
+ "note": "Authoritative selection. A = core, installed in every agent (the fixed reviewed list of 48, including the generated aep-catalog). R = on request: portable and does not conflict with the host playbook. B = on request, conflicts with the playbook (spawns parallel agents/fan-out, pushes/merges/files to external services by design, installs tooling, or changes host state). C = on request, host- or repo-dependent (needs specific repo files such as scripts/ tools/ ops/, a specific service, binary or workspace layout such as ~/workspace). B outranks C outranks R. D (missing frontmatter) is empty: every skill with a SKILL.md now carries frontmatter. Every B/C/R entry carries a note with the concrete reason. Installer default: --tier A; `include: false` on any entry still holds that skill out of selection regardless of tier.",
+ "skills": {
+  "adopting-external-skills": {
+   "tier": "B",
+   "note": "Lands third-party skills through a merge-based governance flow (Phase 5) and amends the skill tree; outward-facing work needing explicit authorization."
+  },
+  "adoption-evaluation": {
+   "tier": "R",
+   "note": "Read-only inspection and re-measurement; it stops at the push line for the owner and installs nothing."
+  },
+  "aep-catalog": {
+   "tier": "A"
+  },
+  "agent_operations": {
+   "tier": "R",
+   "note": "In-session operating discipline for multi-step work; no dispatch, no outward write."
+  },
+  "aim": {
+   "tier": "A"
+  },
+  "api-only-flag-fallback-route": {
+   "tier": "B",
+   "note": "Rebuilds a stopped cycle through the provider API: ref updates, thread replies and resolutions, so it pushes and posts by design."
+  },
+  "archify": {
+   "tier": "A"
+  },
+  "authorization-currency-check": {
+   "tier": "R",
+   "note": "Read-only live-state checks before acting on an authorization; it posts and pushes nothing."
+  },
+  "auto-merge-tripwire": {
+   "tier": "B",
+   "note": "Disarms auto-merge on a live pull request when the danger conjunction fires: an external state change by design."
+  },
+  "autobahn": {
+   "tier": "A",
+   "note": "RELEASED by user 2026-11-29 (was borderline: spawns a fresh subagent by design (playbook rule 4 no fan-out))"
+  },
+  "brainstorming": {
+   "tier": "A"
+  },
+  "catchup": {
+   "tier": "A"
+  },
+  "census-to-standing-check": {
+   "tier": "R",
+   "note": "Turns a defect class into a repo-local machine check; no host state, no external service."
+  },
+  "ci_gate_polling": {
+   "tier": "R",
+   "note": "Polls and classifies CI state for a pinned head; read-only apart from reporting."
+  },
+  "code_explorer": {
+   "tier": "B",
+   "note": "Delegates repository exploration to a spawned read-only subagent (subagent.spawn) by design."
+  },
+  "consecutive-clean-run-gate": {
+   "tier": "R",
+   "note": "A rule about when automation may be re-pointed; it performs no re-pointing itself."
+  },
+  "consumer-sweep-proof-boundary": {
+   "tier": "R",
+   "note": "Sweeps a tree for consumers before 'proven' is claimed; reads and runs local checks only."
+  },
+  "coverage-overlap-audit": {
+   "tier": "R",
+   "note": "Audits bundle and ownership overlap before a purchase; analysis only."
+  },
+  "craft-anything-protocol": {
+   "tier": "A"
+  },
+  "debloat": {
+   "tier": "A"
+  },
+  "dedash": {
+   "tier": "A"
+  },
+  "defect-class-census": {
+   "tier": "B",
+   "note": "Its Stage 3 files the confirmed defect set as issues, grouped by theme."
+  },
+  "delegate_code_review": {
+   "tier": "C",
+   "note": "Requires the local ~/workspace/bin/ocr CLI for file selection and rule resolution."
+  },
+  "dependabot-batch-freeze-and-shadow-coordination": {
+   "tier": "B",
+   "note": "Coordinates named batches that land Dependabot PRs (merges) and freezes fleet PR state for the window."
+  },
+  "dependency-triage-by-source": {
+   "tier": "C",
+   "note": "Crosses Dependabot PRs and alerts with cargo audit on a Rust repo that has a lockfile."
+  },
+  "detool": {
+   "tier": "A"
+  },
+  "diagnosing-superpowers": {
+   "tier": "A",
+   "note": "RELEASED by user 2026-11-29 (was borderline: dispatches parallel analyst subagents (rule 4))"
+  },
+  "different-family-reviewer": {
+   "tier": "R",
+   "note": "States the independence rule and the allowlist invariant; enforcement lives in the host dispatcher."
+  },
+  "direct_drive_execution": {
+   "tier": "B",
+   "note": "Dispatches bounded implementer and reviewer subagents from the driving session by design."
+  },
+  "disk-triage": {
+   "tier": "B",
+   "note": "Deletes disk paths after an owner ruling: destructive host-state change."
+  },
+  "dispatching-parallel-agents": {
+   "tier": "B",
+   "note": "Dispatches two or more subagents concurrently: playbook rule 4 fan-out."
+  },
+  "disposition-in-place": {
+   "tier": "R",
+   "note": "Tracker hygiene: flip status in place, append history; no external calls."
+  },
+  "domain-modeling": {
+   "tier": "A"
+  },
+  "dual-verification": {
+   "tier": "R",
+   "note": "Re-verifies a delegated verdict first-hand before publication; the checks are read-only."
+  },
+  "egm-bootstrap": {
+   "tier": "C",
+   "note": "Reads the vendored reference/elephant-goldfish-model bundle and its Muse harness docs."
+  },
+  "egm-brainstorm": {
+   "tier": "C",
+   "note": "Reads the vendored reference/elephant-goldfish-model bundle and its Muse harness docs."
+  },
+  "egm-draft": {
+   "tier": "C",
+   "note": "Reads the vendored reference/elephant-goldfish-model bundle and its Muse harness docs."
+  },
+  "egm-drift-report": {
+   "tier": "C",
+   "note": "Reads the vendored reference/elephant-goldfish-model bundle and its Muse harness docs."
+  },
+  "egm-lite": {
+   "tier": "C",
+   "note": "Reads the vendored reference/elephant-goldfish-model bundle and its Muse harness docs."
+  },
+  "egm-resolve": {
+   "tier": "C",
+   "note": "Reads the vendored reference/elephant-goldfish-model bundle and its Muse harness docs."
+  },
+  "egm-review": {
+   "tier": "C",
+   "note": "Reads the vendored reference/elephant-goldfish-model bundle and its Muse harness docs."
+  },
+  "egm-review-loop": {
+   "tier": "C",
+   "note": "Reads the vendored reference/elephant-goldfish-model bundle and its Muse harness docs; its table is checked by scripts/check_egm_drift.py."
+  },
+  "excalibur-quest": {
+   "tier": "A"
+  },
+  "exclusion-ledger-first-sweep": {
+   "tier": "R",
+   "note": "Ledger discipline for recurring sweeps; a local file, no service or state change."
+  },
+  "executing-plans": {
+   "tier": "B",
+   "note": "Runs the plan loop inline but ends with a fresh-reviewer dispatch and the merge/push finish decision."
+  },
+  "factchk": {
+   "tier": "A"
+  },
+  "feature-pr-pipeline": {
+   "tier": "B",
+   "note": "Stage 5 pushes and opens the PR and Stage 7 arms auto-merge or merges; outward integration by design."
+  },
+  "feynman": {
+   "tier": "A"
+  },
+  "filing-upstream-prs": {
+   "tier": "A",
+   "note": "RELEASED by user 2026-11-29 (was borderline: pushes and opens upstream PRs; outward-facing)"
+  },
+  "filing-validated-issues": {
+   "tier": "A",
+   "note": "RELEASED by user 2026-11-29 (was borderline: files GitHub issues and spawns a reviewer subagent; outward-facing)"
+  },
+  "finishing-a-development-branch": {
+   "tier": "B",
+   "note": "Its options are merge locally, push a branch and open a PR: outward integration by design."
+  },
+  "fix-validation-protocol": {
+   "tier": "R",
+   "note": "Validates a landed fix by mapping findings to hunks and mutation-proving tests; read-only on the PR."
+  },
+  "fork-fleet-maintenance": {
+   "tier": "B",
+   "note": "Pushes mirror syncs to the fork and merges upstream into integration branches by design."
+  },
+  "fork-sync-tree-delta": {
+   "tier": "R",
+   "note": "Verifies a fork sync by exact tree delta; verification only, no sync is performed."
+  },
+  "governance-rule-census": {
+   "tier": "R",
+   "note": "Censuses standing rules into an index and store; local documents only."
+  },
+  "governed-exception": {
+   "tier": "R",
+   "note": "Governs an ignore/deferral with review dates and exit conditions; it writes no external record itself."
+  },
+  "grill-me": {
+   "tier": "A"
+  },
+  "grill-with-docs": {
+   "tier": "A"
+  },
+  "grilling": {
+   "tier": "A"
+  },
+  "handoff": {
+   "tier": "A"
+  },
+  "hate": {
+   "tier": "A"
+  },
+  "humanizer": {
+   "tier": "A"
+  },
+  "live-canonical-drift-census": {
+   "tier": "R",
+   "note": "Censuses drift between a live copy and its canonical repo before any copy; classification first."
+  },
+  "live-store-capture": {
+   "tier": "C",
+   "note": "Needs a live store backend with export/clear commands and a scratch HOME holding the backup copy."
+  },
+  "lockfile-repair-by-regeneration": {
+   "tier": "C",
+   "note": "Needs a Cargo workspace, its registry and the main-branch lockfile to regenerate against."
+  },
+  "macrothink": {
+   "tier": "A",
+   "note": "RELEASED by user 2026-11-29 (was borderline: fans out 2-5 fresh reads; user-invoked only (disable-model-invocation) but still rule 4)"
+  },
+  "mandela": {
+   "tier": "A"
+  },
+  "measure-first": {
+   "tier": "R",
+   "note": "Runs a pre-registered measurement as the only phase; measurement, not change."
+  },
+  "merge_integration_verification": {
+   "tier": "R",
+   "note": "Verifies a merge tree-wide against both parents; local builds and reads."
+  },
+  "merging-gated-prs": {
+   "tier": "A",
+   "note": "RELEASED by user 2026-11-29 (was borderline: merges PRs and spawns an analyst agent; outward-facing)"
+  },
+  "modelchk": {
+   "tier": "A"
+  },
+  "nba": {
+   "tier": "A"
+  },
+  "neurogenesis": {
+   "tier": "C",
+   "note": "Bootstraps agents under .agents/ against the NeuroStrata store and the host's model registry."
+  },
+  "neurogenesis_teams": {
+   "tier": "B",
+   "note": "Assembles subagent teams and adversarial panels: playbook rule 4 fan-out."
+  },
+  "neurostrata_memory": {
+   "tier": "C",
+   "note": "Writes and retrieves through the live NeuroStrata backend and its MCP surface."
+  },
+  "open-code-review-delegate": {
+   "tier": "B",
+   "note": "Drives the open-code-review CLI, which its own reference installs with npm install -g."
+  },
+  "opencode": {
+   "tier": "C",
+   "note": "Operates the local OpenCode service and its ~/.config/opencode configuration."
+  },
+  "opencode-bridge-routing": {
+   "tier": "C",
+   "note": "Needs the local OpenCode service plus the OpenChamber bridge."
+  },
+  "opencode-runner": {
+   "tier": "C",
+   "note": "Drives the local OpenCode server HTTP API under a hard model policy."
+  },
+  "outgoing-text-gate": {
+   "tier": "B",
+   "note": "Posts the approved text to GitHub and byte-verifies the live copy by design."
+  },
+  "overnight-parallel-lanes": {
+   "tier": "B",
+   "note": "Sets up unattended parallel workstreams with a reviewer per lane: fan-out and host state."
+  },
+  "overseer": {
+   "tier": "B",
+   "note": "Launches distinct reviewer persona subagents in parallel: playbook rule 4 fan-out."
+  },
+  "plan-review-integrator": {
+   "tier": "B",
+   "note": "Spawns specialist agent batches under its Parallel Specialist Orchestration Contract."
+  },
+  "plan_review_integrator": {
+   "tier": "R",
+   "note": "Folds review findings into a plan document with traceability; no agent dispatch in this variant."
+  },
+  "planning-wringer": {
+   "tier": "B",
+   "note": "Runs an adversarial plan panel with survivor disposition, fanning out to fresh readers."
+  },
+  "plannotator-gate": {
+   "tier": "C",
+   "note": "Routes approvals through the locally pinned, hardened Plannotator launcher."
+  },
+  "plannotator-inbox": {
+   "tier": "C",
+   "note": "Batches decisions through the locally pinned, hardened Plannotator Inbox."
+  },
+  "post-merge-judgement-backlog-triage": {
+   "tier": "B",
+   "note": "Converts surviving findings into follow-up issues through the outgoing-text gate."
+  },
+  "post-merge-spot-check": {
+   "tier": "R",
+   "note": "Runs a behavioural battery on a merged tree at a pinned head; local tests only."
+  },
+  "post-merge-verification": {
+   "tier": "B",
+   "note": "Files the surviving findings as issues: that filing is its stated output."
+  },
+  "pr-fleet-review": {
+   "tier": "B",
+   "note": "One reviewer per PR plus a panel and judge per PR, then gated publication of the verdicts."
+  },
+  "prepare-to-checkpoint": {
+   "tier": "R",
+   "note": "Prepares to the irreversible step and leaves execution to the owner."
+  },
+  "preregistered-pilot": {
+   "tier": "R",
+   "note": "Freezes criteria before a pilot and judges against them; owner-gated stages, no fan-out."
+  },
+  "prism": {
+   "tier": "A"
+  },
+  "product-pr-workflow": {
+   "tier": "B",
+   "note": "Umbrella whose stages include merge gating, landing and superseded closure on live PRs."
+  },
+  "product-refinement-loop": {
+   "tier": "B",
+   "note": "Runs an optional overseer panel (fan-out) and writes the approved items into the tracker."
+  },
+  "product-roadmapping": {
+   "tier": "R",
+   "note": "Turns a feature list into a staged roadmap with gates; document work."
+  },
+  "prototype": {
+   "tier": "A"
+  },
+  "ralph_loop": {
+   "tier": "B",
+   "note": "Autonomous backlog loop that spawns a worker subagent per iteration and writes to the live NeuroStrata store; it also needs ~/workspace/ralph."
+  },
+  "re0": {
+   "tier": "A"
+  },
+  "re0-git": {
+   "tier": "B",
+   "note": "Rewrites a finished commit's message in the local history."
+  },
+  "re0-loop": {
+   "tier": "A"
+  },
+  "re0-memo": {
+   "tier": "A"
+  },
+  "re0-merge": {
+   "tier": "B",
+   "note": "Reviews and lands an external contribution: approves, credits and closes it."
+  },
+  "re0-plan": {
+   "tier": "A"
+  },
+  "re0-release": {
+   "tier": "B",
+   "note": "Tags and publishes a release, and needs the paperthin repo surfaces (plugin.json, scripts/catalog.cjs)."
+  },
+  "re0-work": {
+   "tier": "A"
+  },
+  "readchk": {
+   "tier": "A"
+  },
+  "readme-forge": {
+   "tier": "R",
+   "note": "Writes and audits READMEs; no external service or host change."
+  },
+  "receiving-code-review": {
+   "tier": "A"
+  },
+  "receiving-review": {
+   "tier": "R",
+   "note": "Tells the agent how to evaluate incoming review comments before implementing them."
+  },
+  "recurring-workflows": {
+   "tier": "R",
+   "note": "Specifies a recurring loop as a workflow; the owner automates it, the skill only specifies."
+  },
+  "remediation-cycle": {
+   "tier": "B",
+   "note": "Runs an independent three-role panel plus a supreme judge, then a gated push by design."
+  },
+  "reorder": {
+   "tier": "A"
+  },
+  "requesting-code-review": {
+   "tier": "B",
+   "note": "Dispatches a general-purpose code-reviewer subagent with a crafted brief."
+  },
+  "requesting-review": {
+   "tier": "B",
+   "note": "Dispatches a reviewer subagent to review the deliverable."
+  },
+  "research": {
+   "tier": "A"
+  },
+  "retro": {
+   "tier": "A"
+  },
+  "reverse_engineering": {
+   "tier": "C",
+   "note": "Routes targets to Ghidra when needed; the routing table is shared with craft-anything-protocol."
+  },
+  "review-comment-validation": {
+   "tier": "R",
+   "note": "Validates automated review comments red-first before patching; read-only verification."
+  },
+  "roundtable_review": {
+   "tier": "B",
+   "note": "Runs a multi-agent adversarial review panel with debate and a judge: playbook rule 4 fan-out."
+  },
+  "rust-pre-pr-gate": {
+   "tier": "B",
+   "note": "Installs a pre-push hook symlink in every Rust clone and runs ~/workspace/bin/rust-pre-pr-gate.sh."
+  },
+  "scrubbing-public-tree": {
+   "tier": "B",
+   "note": "Prepares a tree for public publication, and its history-rewrite variant rewrites published history."
+  },
+  "self_test_gym": {
+   "tier": "C",
+   "note": "Needs the NeuroPlasticity native binary, which is not built here (needs cargo plus Podman)."
+  },
+  "shape_assumption_audit": {
+   "tier": "R",
+   "note": "Audits implicit shape assumptions with one breaking fixture each; local tests only."
+  },
+  "shower": {
+   "tier": "A",
+   "note": "RELEASED by user 2026-11-29 (was borderline: launches a fresh sub-session; ambient fan-out risk (rule 4))"
+  },
+  "sip": {
+   "tier": "A"
+  },
+  "skill_ingestion_gate": {
+   "tier": "C",
+   "note": "Runs the local SkillSpector scanner from ~/workspace/skillspector/venv."
+  },
+  "ssotize": {
+   "tier": "A"
+  },
+  "stacked-pr-restack": {
+   "tier": "B",
+   "note": "Force-pushes with lease behind a head tripwire and discloses the restack on the PR."
+  },
+  "stalled-lane-resume": {
+   "tier": "B",
+   "note": "Dispatches a fresh coordinator subagent carrying a resume packet."
+  },
+  "ste80-humanizer": {
+   "tier": "R",
+   "note": "Rewrites prose into Simplified Technical English; text work, no outward action."
+  },
+  "stored-manifest-refresh": {
+   "tier": "C",
+   "note": "Covers this repo's scripts/check_skills_manifest.py and its vendor-integrity manifests."
+  },
+  "subagent-driven-development": {
+   "tier": "B",
+   "note": "Fresh implementer subagent plus reviewer subagent per task: playbook rule 4 fan-out."
+  },
+  "superseded-pr-closure": {
+   "tier": "B",
+   "note": "Posts a record comment, closes the PR unmerged and verifies mergedAt through the API."
+  },
+  "systematic-debugging": {
+   "tier": "A"
+  },
+  "teach": {
+   "tier": "R",
+   "note": "Runs a stateful tutoring workspace in files; nothing outward facing."
+  },
+  "test-driven-development": {
+   "tier": "B",
+   "note": "Held at B by the reviewed registry; its own text carries no playbook conflict, so it is the weakest B and a candidate for R at the next review."
+  },
+  "three-way-reconciliation": {
+   "tier": "R",
+   "note": "Reconciles two-sided divergence per file with a published loss ledger; no push."
+  },
+  "to-questionnaire": {
+   "tier": "R",
+   "note": "Drafts a written questionnaire to extract knowledge from a person; document work."
+  },
+  "untangle-codebase": {
+   "tier": "C",
+   "note": "Writes a decision log for the feature-PR pipeline and expects that repo's layout."
+  },
+  "upstream-issue-filing": {
+   "tier": "B",
+   "note": "Files issues in upstream and fork repositories, with byte verification of the live text."
+  },
+  "using-git-worktrees": {
+   "tier": "B",
+   "note": "Creates worktrees and its project setup runs bare cargo and npm/pip/poetry installs."
+  },
+  "vendored-codeql-disposition": {
+   "tier": "B",
+   "note": "Files defects at the origin repo and dismisses the alerts at the vendor repo."
+  },
+  "verification-before-completion": {
+   "tier": "A"
+  },
+  "watch-loop-template": {
+   "tier": "R",
+   "note": "Template for report-only watch loops; authority stops at the report."
+  },
+  "wizard": {
+   "tier": "A"
+  },
+  "writing-articles": {
+   "tier": "R",
+   "note": "Mines fragments and assembles an article; text work only."
+  },
+  "writing-for-agents": {
+   "tier": "A"
+  },
+  "writing-plans": {
+   "tier": "B",
+   "note": "Hands execution to subagent-driven-development or executing-plans, i.e. per-task subagent fan-out."
+  },
+  "writing-skills": {
+   "tier": "A"
+  }
+ }
+}
