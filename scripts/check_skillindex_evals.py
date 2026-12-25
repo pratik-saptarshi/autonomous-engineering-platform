@@ -27,6 +27,7 @@ MIN_PRECISION = 0.5
 MIN_NO_MATCH = 0.8
 SPLITS = ("dev", "heldout")
 IN_CONTEXT = ("load", "partial")
+LOAD_MODES = ("load", "partial", "delegate", "ask-owner")
 
 
 def load_cases(path):
@@ -99,9 +100,11 @@ def score(doc, recommend, split):
         for skill in sorted(set(got) & never):
             failures.append(f"{cid}: never_recommend result {skill}")
         for r in results:
-            if r["id"] in ask and r["load_mode"] != "ask-owner":
-                failures.append(f"{cid}: {r['id']} must be ask-owner, got {r['load_mode']}")
-        tokens = sum(r["est_tokens"] for r in results if r["load_mode"] in IN_CONTEXT)
+            if r.get("load_mode") not in LOAD_MODES:
+                failures.append(f"{cid}: {r['id']} has unknown load_mode {r.get('load_mode')!r}")
+            if r["id"] in ask and r.get("load_mode") != "ask-owner":
+                failures.append(f"{cid}: {r['id']} must be ask-owner, got {r.get('load_mode')}")
+        tokens = sum(r["est_tokens"] for r in results if r.get("load_mode") in IN_CONTEXT)
         if len(results) > MAX_RESULTS or tokens > MAX_TOKENS:
             failures.append(f"{cid}: budget exceeded ({len(results)} results, {tokens} tokens)")
         expected = set(case["expected"])

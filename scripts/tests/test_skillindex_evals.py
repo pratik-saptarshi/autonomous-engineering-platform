@@ -130,6 +130,24 @@ class ScoreTests(unittest.TestCase):
         self.assertIn("deterministic", "\n".join(sie.score(DOC, flaky, split="heldout")["failures"]))
 
 
+class LoadModeValidationTests(unittest.TestCase):
+    """Only the four spec modes may appear; anything else is a failure."""
+
+    def assert_load_mode_failure(self, overrides):
+        failures = run(overrides)["failures"]
+        self.assertTrue([f for f in failures if "load_mode" in f], failures)
+
+    def test_unknown_load_mode_is_rejected(self):
+        self.assert_load_mode_failure({"p1": reply(hit("alpha", "LOAD"))})
+
+    def test_missing_load_mode_is_rejected(self):
+        bare = {"id": "alpha", "est_tokens": 1000}
+        self.assert_load_mode_failure({"p1": reply(bare)})
+
+    def test_oversized_unknown_mode_cannot_dodge_the_budget(self):
+        self.assert_load_mode_failure({"p1": reply(hit("alpha", "LOAD", 12001))})
+
+
 class PooledPrecisionTests(unittest.TestCase):
     """Precision pools over every result in the split, not over cases."""
 
