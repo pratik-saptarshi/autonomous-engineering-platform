@@ -15,6 +15,13 @@ model-based ranking, and installing skills into forks.
 It replaces the `aep-catalog` skill. It reuses the build and verify code now in
 `autonomous-security-platform` (ASP), which later consumes it from here.
 
+References:
+
+- [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills):
+  the reference for serving skills over MCP (section 7).
+- [Agent Skills specification](https://agentskills.io/specification): the skill
+  folder and frontmatter format.
+
 ## 2. Layout
 
 | Path | Content |
@@ -26,6 +33,27 @@ It replaces the `aep-catalog` skill. It reuses the build and verify code now in
 | `tests/skillindex-evals/cases.json` | Recommendation evals |
 
 Targets: darwin, linux and windows on amd64 and arm64.
+
+### Skill frontmatter
+
+`skills/skillindex/SKILL.md` (written in M4) starts with:
+
+```yaml
+---
+name: skillindex
+description: "Use when no installed skill clearly fits the task, or before briefing a subagent: find, compare and load AEP skills with tier and context-cost advice."
+license: MIT
+compatibility: "Uses the skillindex binary when present; otherwise reads the published catalog by URL, which needs network access."
+metadata:
+  mcp-skills-extension: "https://github.com/modelcontextprotocol/ext-skills"
+---
+```
+
+The reference sits under `metadata` because the Agent Skills specification
+provides it for extra string properties and defines no reference field. The key
+does not use the `io.modelcontextprotocol/` prefix, which the MCP extension
+reserves. The skill body repeats the link under a "References" heading, so an
+agent that reads only the body still finds it.
 
 ## 3. Registry
 
