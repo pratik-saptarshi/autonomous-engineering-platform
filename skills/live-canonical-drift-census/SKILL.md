@@ -18,6 +18,16 @@ Wherever a live working copy and a canonical repo copy of the same tree exist, d
 3. Direction is the owner's ruling when it is not mechanically obvious — present the classified census and take the ruling; do not infer it from which side you happen to be working on.
 4. Back up the losing side before any copy. Immediately before copying, re-verify the source tree against the census: if either tree changed since the census, stop and re-census — a copy made on a stale ruling overwrites newer edits. Then copy in the ruled direction only. A copy interrupted mid-way leaves the destination in a declared mixed state: it is not used or built on until a fresh census and the step-5 verification have run.
 5. Verify afterward: manifest/hash check passes and the two trees are identical in the copied scope — content, modes, and symlink targets. Report the verified counts, not "synced". Report the verified counts, not "synced".
+
+   A census that did not run is neither clean nor blocked. If the census
+   cannot execute — a gate fires, a source is missing, the run stops before
+   the census completes — the outcome is UNVERIFIED: report it as
+   unverified, name the steps that never ran, and carry the last verified
+   date forward as the freshness baseline, never today's date. An
+   unverified outcome is never summarised, aggregated, or indexed as clean
+   (the census found no drift) or as blocked (the census ran and copying
+   was withheld).
+
 6. A drift count moving against its recorded baseline is surfaced as an owner decision item — never silently re-baselined to make the count look clean.
 
 ## Boundary
