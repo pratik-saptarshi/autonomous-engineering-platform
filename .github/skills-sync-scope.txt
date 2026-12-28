@@ -86,6 +86,7 @@ lockfile-repair-by-regeneration
 macrothink
 mandela
 measure-first
+measure-then-tier
 merge_integration_verification
 merging-gated-prs
 modelchk

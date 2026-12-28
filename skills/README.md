@@ -84,6 +84,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | macrothink | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
 | mandela | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
 | measure-first | Authored locally | MIT | R | Pre-registered measurement as the sole surviving phase before any build justified by a magnitude claim |
+| measure-then-tier | Authored locally | MIT | R | Audit automation spend by consumer and tier each job pause / cadence-cut / keep for owner approval, applying exactly the approved tiers and attaching a dated revalidation to every pause |
 | merge_integration_verification | Authored locally | MIT | R | Verify a merge of diverged branches tree-wide by file type and by execution, catching splice damage outside the changed directories |
 | merging-gated-prs | Not recorded | Not recorded | A | |
 | modelchk | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
