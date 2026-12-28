@@ -159,6 +159,7 @@ untangle-codebase
 upstream-issue-filing
 using-git-worktrees
 verification-before-completion
+verify-the-post
 watch-loop-template
 wizard
 writing-articles

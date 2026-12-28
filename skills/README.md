@@ -165,6 +165,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | using-git-worktrees | Not recorded | Not recorded | B | |
 | vendored-codeql-disposition | Authored locally | MIT | B | Disposition CodeQL alerts originating in vendored snapshots: verify at the origin, file or refute there, dismiss at the vendor repo |
 | verification-before-completion | pratik-saptarshi/superpowers | MIT | A | |
+| verify-the-post | Authored locally | MIT | R | Verify a social post or roundup claim-by-claim against primary sources, exclude red-flagged items outright, and draft a gated plan only from the survivors |
 | watch-loop-template | Authored locally | MIT | R | Template for periodic check-only watch loops: watermark state, change-only paging, report-only scope |
 | wizard | Not recorded | Not recorded | A | |
 | writing-articles | pratik-saptarshi/skills | MIT | R | |
