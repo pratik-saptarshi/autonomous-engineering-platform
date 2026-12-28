@@ -80,6 +80,7 @@ grilling
 handoff
 hate
 humanizer
+interrupted-sync-recovery
 live-canonical-drift-census
 live-store-capture
 lockfile-repair-by-regeneration

@@ -78,6 +78,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | handoff | mattpocock/skills | MIT | A | |
 | hate | pratik-saptarshi/paperthin | MIT | A | Vendored verbatim (7d5dc62) |
 | humanizer | blader/humanizer | MIT | A | |
+| interrupted-sync-recovery | Authored locally | MIT | R | Recover a sync that died partway after mutating its target: name the mid-sync state, complete it, and prove completion by exact-count reconciliation against the local source of truth |
 | live-canonical-drift-census | Authored locally | MIT | R | Census drift between a live working copy and its canonical repo copy; classify by direction before copying |
 | live-store-capture | Authored locally | MIT | C | Capture a live production store without mutating it: guard-hash before and after, work from a backup copy under a scratch HOME, reconcile to the expected count |
 | lockfile-repair-by-regeneration | Authored locally | MIT | C | Repair a diverged Cargo.lock by regeneration from main's lock plus targeted precise updates only, proven against a written allowlist |
