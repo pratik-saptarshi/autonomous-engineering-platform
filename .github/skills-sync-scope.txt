@@ -161,6 +161,7 @@ using-git-worktrees
 verification-before-completion
 verify-the-post
 watch-loop-template
+watch-mode-remediation-census
 wizard
 writing-articles
 writing-for-agents

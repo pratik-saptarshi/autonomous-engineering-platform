@@ -167,6 +167,7 @@ The Source column names pratik-saptarshi forks (default branch `develop`) wherev
 | verification-before-completion | pratik-saptarshi/superpowers | MIT | A | |
 | verify-the-post | Authored locally | MIT | R | Verify a social post or roundup claim-by-claim against primary sources, exclude red-flagged items outright, and draft a gated plan only from the survivors |
 | watch-loop-template | Authored locally | MIT | R | Template for periodic check-only watch loops: watermark state, change-only paging, report-only scope |
+| watch-mode-remediation-census | Authored locally | MIT | R | Run watch-mode census waves over open PRs nobody is driving: judge each on its exact current head, record findings unresolved, and make no fixes until the owner assigns fix mode for a named PR |
 | wizard | Not recorded | Not recorded | A | |
 | writing-articles | pratik-saptarshi/skills | MIT | R | |
 | writing-for-agents | pratik-saptarshi/skills | MIT | A | |
