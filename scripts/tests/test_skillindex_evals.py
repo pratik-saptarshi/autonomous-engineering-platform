@@ -148,6 +148,98 @@ class LoadModeValidationTests(unittest.TestCase):
         self.assert_load_mode_failure({"p1": reply(hit("alpha", "LOAD", 12001))})
 
 
+class EstTokensValidationTests(unittest.TestCase):
+    """est_tokens must be a non-negative integer; bool is not an integer here."""
+
+    def assert_est_tokens_failure(self, overrides):
+        failures = run(overrides)["failures"]
+        self.assertTrue([f for f in failures if f.startswith("p1") and "est_tokens" in f], failures)
+
+    def test_negative_est_tokens_is_rejected(self):
+        self.assert_est_tokens_failure({"p1": reply(hit("alpha", tokens=-1))})
+
+    def test_negative_est_tokens_cannot_cancel_the_budget(self):
+        failures = run({"p1": reply(hit("alpha", tokens=12001), hit("gamma", tokens=-26000))})["failures"]
+        self.assertTrue([f for f in failures if "est_tokens" in f], failures)
+        self.assertTrue([f for f in failures if "budget" in f], failures)
+
+    def test_zero_est_tokens_is_valid(self):
+        self.assertEqual(run({"p1": reply(hit("alpha", tokens=0))})["failures"], [])
+
+    def test_missing_est_tokens_is_rejected(self):
+        self.assert_est_tokens_failure({"p1": reply({"id": "alpha", "load_mode": "load"})})
+
+    def test_missing_est_tokens_on_delegate_is_rejected(self):
+        self.assert_est_tokens_failure({"p1": reply({"id": "alpha", "load_mode": "delegate"})})
+
+    def test_string_est_tokens_is_rejected(self):
+        self.assert_est_tokens_failure({"p1": reply(hit("alpha", tokens="1000"))})
+
+    def test_float_est_tokens_is_rejected(self):
+        self.assert_est_tokens_failure({"p1": reply(hit("alpha", tokens=1000.0))})
+
+    def test_nan_est_tokens_is_rejected(self):
+        self.assert_est_tokens_failure({"p1": reply(hit("alpha", tokens=float("nan")))})
+
+    def test_null_est_tokens_is_rejected(self):
+        self.assert_est_tokens_failure({"p1": reply(hit("alpha", tokens=None))})
+
+    def test_bool_est_tokens_is_rejected(self):
+        for value in (True, False):
+            with self.subTest(value=value):
+                self.assert_est_tokens_failure({"p1": reply(hit("alpha", tokens=value))})
+
+    def test_invalid_est_tokens_never_crash_the_budget_sum(self):
+        for value in ("abc", None, 1000.0, float("nan")):
+            with self.subTest(value=value):
+                report = run({"p1": reply(hit("alpha", tokens=12001), hit("gamma", tokens=value))})
+                self.assertTrue([f for f in report["failures"] if "est_tokens" in f], report["failures"])
+                self.assertTrue([f for f in report["failures"] if "budget" in f], report["failures"])
+
+
+class MalformedReplyTests(unittest.TestCase):
+    """A malformed reply is a per-case failure, never a traceback."""
+
+    def assert_case_failure(self, overrides, word, cid="p1"):
+        failures = run(overrides)["failures"]
+        self.assertTrue([f for f in failures if f.startswith(cid) and word in f], failures)
+
+    def test_reply_not_an_object(self):
+        for value in ([hit("alpha")], "nope", None, 42):
+            with self.subTest(value=value):
+                self.assert_case_failure({"p1": value}, "reply")
+
+    def test_results_missing(self):
+        self.assert_case_failure({"p1": {"no_match": True}}, "results")
+
+    def test_results_not_a_list(self):
+        for value in ({"id": "alpha"}, None, "alpha", 42):
+            with self.subTest(value=value):
+                self.assert_case_failure({"p1": {"results": value, "no_match": False}}, "results")
+
+    def test_result_not_an_object(self):
+        for value in ("alpha", 42, ["alpha"], None):
+            with self.subTest(value=value):
+                self.assert_case_failure({"p1": reply(value)}, "result")
+
+    def test_result_missing_id(self):
+        self.assert_case_failure({"p1": reply({"load_mode": "load", "est_tokens": 100})}, "id")
+
+    def test_result_non_string_id(self):
+        for value in (123, None, True, ["alpha"]):
+            with self.subTest(value=value):
+                self.assert_case_failure(
+                    {"p1": reply({"id": value, "load_mode": "load", "est_tokens": 100})}, "id")
+
+    def test_duplicate_result_id(self):
+        self.assert_case_failure({"p1": reply(hit("alpha"), hit("alpha"))}, "duplicate")
+
+    def test_malformed_reply_does_not_stop_the_other_cases(self):
+        report = run({"p1": None})
+        self.assertEqual(report["cases"], 3)
+        self.assertTrue([f for f in report["failures"] if f.startswith("p1")], report["failures"])
+
+
 class PooledPrecisionTests(unittest.TestCase):
     """Precision pools over every result in the split, not over cases."""
 
@@ -215,9 +307,9 @@ class AdversarialRecommendersTests(unittest.TestCase):
         cls.ask_owner = set(cls.doc["policy"]["ask_owner"])
         cls.positives = [c for c in cls.doc["cases"] if c["split"] == "heldout" and c["expected"]]
 
-    def hit(self, skill):
+    def hit(self, skill, tokens=1000):
         mode = "ask-owner" if skill in self.ask_owner else "load"
-        return {"id": skill, "load_mode": mode, "est_tokens": 1000}
+        return {"id": skill, "load_mode": mode, "est_tokens": tokens}
 
     def padding(self):
         """Expected skills, topped up to the result budget on every other case.
@@ -244,6 +336,46 @@ class AdversarialRecommendersTests(unittest.TestCase):
 
         return recommend
 
+    def negative_tokens(self):
+        """P2 reproduction: expected skills at 13000 tokens each (ask-owner
+        kept for owner-gated skills) plus one 'load' result for detool at
+        -26000. On the unfixed harness this scores recall 1.0, precision
+        about 0.5, no_match 1.0 and no failures: the negative est_tokens
+        cancels the 12000-token budget."""
+        def recommend(case):
+            if not case["expected"]:
+                return {"results": [], "no_match": True}
+            results = [self.hit(skill, 13000) for skill in case["expected"]]
+            results.append({"id": "detool", "load_mode": "load", "est_tokens": -26000})
+            return {"results": results, "no_match": False}
+
+        return recommend
+
+    def duplicate_padding(self):
+        """Expected skills plus a duplicate of the first, topped up with safe
+        fillers. Duplicates double-count in matched, inflating pooled
+        precision across the floor (0.51 here vs 0.26 without the duplicate;
+        distinct results would score 0.35)."""
+        registry = sie.registry_ids(ROOT)
+        never = set(self.doc["policy"]["never_recommend"])
+
+        def recommend(case):
+            if not case["expected"]:
+                return {"results": [], "no_match": True}
+            wanted = set(case["expected"]) | set(case.get("acceptable", []))
+            banned = wanted | set(case.get("forbidden", [])) | never | self.ask_owner
+            pool = sorted(registry - banned)
+            results = [self.hit(skill) for skill in case["expected"]]
+            if len(results) < sie.MAX_RESULTS:
+                results.append(self.hit(case["expected"][0]))
+            for skill in pool:
+                if len(results) >= sie.MAX_RESULTS:
+                    break
+                results.append(self.hit(skill))
+            return {"results": results, "no_match": False}
+
+        return recommend
+
     def test_padded_results_are_rejected_on_precision(self):
         report = sie.score(self.doc, self.padding(), split="heldout")
         self.assertEqual(report["recall"], 1)
@@ -257,6 +389,15 @@ class AdversarialRecommendersTests(unittest.TestCase):
                      if c["split"] == "heldout" and not c["expected"])
         self.assertTrue([f for f in report["failures"]
                          if f.startswith(empty) and "no_match" in f], report["failures"])
+
+    def test_negative_est_tokens_cannot_cancel_the_budget_on_committed_cases(self):
+        report = sie.score(self.doc, self.negative_tokens(), split="heldout")
+        self.assertTrue([f for f in report["failures"] if "est_tokens" in f], report["failures"])
+
+    def test_duplicate_ids_inflate_precision_and_are_rejected(self):
+        report = sie.score(self.doc, self.duplicate_padding(), split="heldout")
+        self.assertGreaterEqual(report["precision"], sie.MIN_PRECISION)
+        self.assertTrue([f for f in report["failures"] if "duplicate" in f], report["failures"])
 
 
 class CommittedCasesTests(unittest.TestCase):

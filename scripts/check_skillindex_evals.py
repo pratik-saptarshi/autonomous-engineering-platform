@@ -86,8 +86,33 @@ def score(doc, recommend, split):
         reply = recommend(case)
         if json.dumps(reply, sort_keys=True) != json.dumps(recommend(case), sort_keys=True):
             failures.append(f"{cid}: not deterministic")
-        results = reply["results"]
-        got = [r["id"] for r in results]
+        if not isinstance(reply, dict):
+            failures.append(f"{cid}: reply is not an object")
+            continue
+        results = reply.get("results")
+        if not isinstance(results, list):
+            failures.append(f"{cid}: results is missing or not a list")
+            continue
+        got, tokens, seen, modes = [], 0, set(), []
+        for r in results:
+            if not isinstance(r, dict):
+                failures.append(f"{cid}: result is not an object: {r!r}")
+                continue
+            rid = r.get("id")
+            if not isinstance(rid, str):
+                failures.append(f"{cid}: result id must be a string, got {rid!r}")
+                continue
+            if rid in seen:
+                failures.append(f"{cid}: duplicate result id {rid}")
+            seen.add(rid)
+            got.append(rid)
+            mode = r.get("load_mode")
+            modes.append((rid, mode))
+            est = r.get("est_tokens")
+            if isinstance(est, bool) or not isinstance(est, int) or est < 0:
+                failures.append(f"{cid}: {rid} has invalid est_tokens {est!r}")
+            elif mode in IN_CONTEXT:
+                tokens += est
         flag = reply.get("no_match")
         if "no_match" not in reply:
             failures.append(f"{cid}: no_match is missing")
@@ -99,12 +124,11 @@ def score(doc, recommend, split):
             failures.append(f"{cid}: forbidden result {skill}")
         for skill in sorted(set(got) & never):
             failures.append(f"{cid}: never_recommend result {skill}")
-        for r in results:
-            if r.get("load_mode") not in LOAD_MODES:
-                failures.append(f"{cid}: {r['id']} has unknown load_mode {r.get('load_mode')!r}")
-            if r["id"] in ask and r.get("load_mode") != "ask-owner":
-                failures.append(f"{cid}: {r['id']} must be ask-owner, got {r.get('load_mode')}")
-        tokens = sum(r["est_tokens"] for r in results if r.get("load_mode") in IN_CONTEXT)
+        for rid, mode in modes:
+            if mode not in LOAD_MODES:
+                failures.append(f"{cid}: {rid} has unknown load_mode {mode!r}")
+            if rid in ask and mode != "ask-owner":
+                failures.append(f"{cid}: {rid} must be ask-owner, got {mode}")
         if len(results) > MAX_RESULTS or tokens > MAX_TOKENS:
             failures.append(f"{cid}: budget exceeded ({len(results)} results, {tokens} tokens)")
         expected = set(case["expected"])
