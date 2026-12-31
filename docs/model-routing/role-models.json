@@ -1,0 +1,43 @@
+{
+  "version": 3,
+  "comment": "Agent-convention routing policy. Nothing inside T3 Code reads this file; the orchestrating agent consults it before each delegate_task and passes the bound provider+model as target. Values are owner-decided (2026-12-31) and verified against a live orchestrator_capabilities snapshot. v3 (2026-12-31): research and design moved off orchestration seats to the execution pool (playbook 7.1 reserves those seats for orchestration/planning/review/adjudication/delegation only); default moved off mistral-large-4-0 so an unroled delegation never spends an orchestration seat; opencode-go/hy4-flash moved out of the free pool because the registry does not mark it free and it may consume OpenCode Go quota. No secrets here.",
+  "meta_policy": {
+    "source": "owner instruction, 2026-12-31",
+    "orchestration_planning_independent_reviews_delegations_use_only": [
+      "acpRegistry_mistal_vibe/mistral-large-4-0",
+      "claudeAgent/claude-sonnet-5-6",
+      "antigravity/gemini-pro-orchestrator-neon",
+      "antigravity/gemini-helium"
+    ],
+    "execution_work_delegate_in_this_order": [
+      "acpRegistry_mistal_vibe/mistral-5-0-flash",
+      "acpRegistry_mistal_vibe/deepseek-v4-1-flash-1017",
+      "opencode/opendesign/deepseek-v4.1-flash-eco-1214",
+      "opencode/opendesign/deepseek-v4.1-flash-1214",
+      "opencode/vercel/deepseek/deepseek-v4.1-flash-1214"
+    ],
+    "rare_free_pool": [
+      "opencode/opencode-go/iceman-contributor-free"
+    ],
+    "rare_quota_unverified": {
+      "note": "Registry does not mark these free; they may consume OpenCode Go quota. Try only by hand after the verified-free pool fails; never in the automatic retry order.",
+      "models": ["opencode/opencode-go/hy4-flash"]
+    },
+    "investigate_pending": [
+      "provider subQ 'savant' model",
+      "provider Nvidia models",
+      "console Nvidia provider models"
+    ],
+    "on_model_failure": "retry with another model from the free/cheap pool",
+    "process": "always prefer sub-agents with adequate context and background, a clear objective, and acceptance criteria; all work TDD, eval-first, spec-first"
+  },
+  "roles": {
+    "design":         { "providerInstanceId": "acpRegistry_mistal_vibe", "model": "mistral-5-0-flash",             "pool": "execution",     "options": {} },
+    "review":         { "providerInstanceId": "claudeAgent",               "model": "claude-sonnet-5-6",             "pool": "orchestration", "options": {} },
+    "research":       { "providerInstanceId": "acpRegistry_mistal_vibe", "model": "deepseek-v4-1-flash-1017",      "pool": "execution",     "options": {} },
+    "implementation": { "providerInstanceId": "acpRegistry_mistal_vibe",    "model": "mistral-5-0-flash",             "pool": "execution",     "options": {} },
+    "test":           { "providerInstanceId": "opencode",                  "model": "opendesign/deepseek-v4.1-flash-eco-1214", "pool": "execution", "options": {} },
+    "general":        { "providerInstanceId": "opencode",                  "model": "vercel/deepseek/deepseek-v4.1-flash-1214", "pool": "execution", "options": {} }
+  },
+  "default": { "providerInstanceId": "acpRegistry_mistal_vibe", "model": "mistral-5-0-flash", "options": {} }
+}
