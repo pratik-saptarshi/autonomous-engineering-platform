@@ -88,6 +88,7 @@ mandela
 measure-first
 merge_integration_verification
 merging-gated-prs
+model-router-index
 modelchk
 nba
 neurogenesis
