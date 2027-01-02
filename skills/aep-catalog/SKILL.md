@@ -69,7 +69,9 @@ Portable and consistent with the host playbook. Load one directly when it fits.
 | teach | R | Use when the user wants to learn a topic over multiple sessions: run a stateful tutoring workspace… |
 | three-way-reconciliation | R | Use when a sync between a live tree and its canonical repo finds genuine two-sided divergence — bot… |
 | to-questionnaire | R | Use when the user faces a decision they cannot resolve alone and needs to pull knowledge out of som… |
+| verify-the-post | R | Use when the input is a social post, screenshot, or roundup naming projects or tools and a build or… |
 | watch-loop-template | R | Template for periodic watch loops that monitor an external surface (open PRs, fork divergence, live… |
+| watch-mode-remediation-census | R | Use when a portfolio of open PRs nobody is actively driving needs recurring oversight — to run cens… |
 | writing-articles | R | Use when the user wants to write an article: mine raw fragments first with no structure, then assem… |
 
 ## B — on request, conflicts with the host playbook
@@ -91,6 +93,8 @@ These conflict with the host playbook: they spawn parallel agents, push or merge
 | feature-pr-pipeline | B | Standardized feature-to-PR workflow — plan, implement with subagent-driven TDD, independent whole-b… |
 | finishing-a-development-branch | B | Use when implementation is complete, all tests pass, and you need to decide how to integrate the wo… |
 | fork-fleet-maintenance | B | Adjudicate the fork fleet under the fork model: license gate before any upstream sync, same-name mi… |
+| interrupted-sync-recovery | B | Use when a sync dies partway after already mutating its target — a sheet left mid-sync, a store hal… |
+| measure-then-tier | B | Use when background automation's cost is suspected or a fleet of scheduled jobs needs tiering — to… |
 | neurogenesis_teams | B | Assemble small subagent teams with maker-checker verification, adversarial review panels, and stric… |
 | open-code-review-delegate | B | Delegation mode for open-code-review (OCR). |
 | outgoing-text-gate | B | Composite publication gate for every text destined to be published — issue and PR descriptions, PR… |
@@ -154,4 +158,4 @@ These need particular repo files, a service, a binary or a workspace layout. Loa
 | stored-manifest-refresh | C | Refresh a stored integrity manifest only by that system's documented procedure, prove the regenerat… |
 | untangle-codebase | C | Census a codebase for coupling problems — hidden links, needless links, surplus, special cases — an… |
 
-103 skills are on request; ask the user before relying on one.
+107 skills are on request; ask the user before relying on one.
