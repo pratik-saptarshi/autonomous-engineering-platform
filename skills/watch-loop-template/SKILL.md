@@ -1,6 +1,6 @@
 ---
 name: watch-loop-template
-version: 1.1.0
+version: 1.1.1
 author: pratik-saptarshi
 description: >-
   Template for periodic watch loops that monitor an external surface (open
@@ -45,6 +45,8 @@ A watch loop polls a surface on a cadence and speaks only when something changed
 - An item already delivered is not re-reported unless its state materially changed. A repeat with no material change is noise, however important the item still is.
 - Unchanged flags persist silently in the watermark and run log; they stay tracked without being re-delivered.
 - Silent runs still update the watermark and the run log, so the record shows the watch ran and held the item, not that it missed it.
+- Wall-clock cadence is not a change: a timer firing on an unchanged item never re-reviews, re-delivers, or re-reports it. A due clock never advances a marker; only an observed material change does. The one exception is an explicit request: when the owner or the author explicitly asks for re-review, the item is due and that repeat is not suppressed by the same-head marker; a timer or cross-lane repeat without such a request stays silent.
+- Review loops key their marker on the item's head SHA (and content/check hashes), so "five hours since the last review" on the same head SHA stays silent instead of producing a repeat review. A request-driven re-review does not advance the marker by itself and grants no authority the loop lacks: delivery stays inside the loop's grant (report-only unless the owner granted more).
 
 ## Named mode: head-age gating
 

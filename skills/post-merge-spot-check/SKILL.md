@@ -1,6 +1,6 @@
 ---
 name: post-merge-spot-check
-version: 1.0.2
+version: 1.0.3
 author: pratik-saptarshi
 description: >-
   Run a gate battery against a merged PR's base at its pinned head:
@@ -24,7 +24,7 @@ The battery's defining feature is attribution: it is designed so that when it su
 
 ## The Battery
 
-Pin the post-merge base head SHA first; every result names it. Run all five legs; a leg that cannot run is reported as NOT RUN with the reason, never silently skipped. When the merge was a squash merge, run the tree-fidelity step below first and report its result before any behavioural leg.
+Pin the post-merge base head SHA first; every result names it. Run all six legs; a leg that cannot run is reported as NOT RUN with the reason, never silently skipped. When the merge was a squash merge, run the tree-fidelity step below first and report its result before any behavioural leg.
 
 ### Tree-fidelity step — Squash merges (runs before Leg 1)
 
@@ -52,6 +52,16 @@ If the project persists state (databases, snapshot files, caches with a format),
 
 Build the same battery (Legs 1–4, as applicable) against the base head *before* the merge — the parent commit — in a separate checkout. Any defect that reproduces identically on the pre-change build is **pre-existing**; any defect present only on the merged tree is **introduced**. This leg runs even when Legs 1–4 are green-so-far, because its value is realized the moment anything else fails.
 
+### Leg 6 — Post-merge main CI follow-up and attribution
+
+Fetch the base-branch CI runs (main CI) at the merge commit and the next run after it. Attribute each red test first-hand, never by assumption:
+
+- **introduced_by_pr** — the PR's change caused the failing shape, whether or not the failing test file itself changed: the PR's source change breaks an untouched test and Leg 5 reproduces the failure on the merged tree but not on the pre-merge base; or the PR diff touched the failing file/test, the PR patch introduced the failing shape, and the base lacks it. Attribute to the causing change, not to the failing test file having changed and not to the failing file's latest-commit identity. A modified test introduced by the merged PR that turns red on main later is an introduced follow-up finding, even when the merge-time CI snapshot looked green (for example a rewritten latency-budget test that adds a cold path and exceeds its strict budget on main).
+- **inherited / pre-existing** — base already carried the failing shape (for example a base-branch merge brought in a workflow the test reads); attribute it to the origin commit on base, not to this PR.
+- **unknown** — neither shape is proven. Report unknown with the missing evidence; never call it a flake.
+
+Run Leg 6 even when the merge-time checks were green: the merged tree's future CI is part of the post-merge record.
+
 ### Residual re-probing — Parked residuals from the pre-merge record
 
 The pre-merge record (panel, judge, or remediation-cycle record) may park residuals — known defects or capped behaviours deliberately left open at merge time. Legs 1–5 classify defects the battery itself surfaces; they do not settle those parked items. Re-probe every parked residual at the merged tree: re-run its recorded reproduction against a clean checkout of the pinned post-merge head, and land each residual in exactly one of:
@@ -75,6 +85,8 @@ Report per leg: PASS / FAIL / NOT RUN (reason). For a squash merge, report the t
 A second battery, distinct from the tree gate battery above. That battery asks whether the merged tree is sound; this one asks whether the merge honoured its conditions. After a batch of merges, audit each merged PR against its **recorded panel/judge merge conditions at the merge instant**:
 
 - the exact head merged vs the judged pin;
+- formal approval at the exact merged head, reduced to each reviewer's effective state at the merge instant: a later APPROVED or DISMISSED by the same reviewer clears their earlier CHANGES_REQUESTED, a COMMENTED review changes nothing, and another reviewer's outstanding request still blocks (comment-level approval is not formal approval; a missing formal APPROVED review or an outstanding formal CHANGES_REQUESTED at head after that reduction is a breach);
+- required checks completed success before the merge timestamp (record `completed_at` vs `merged_at`; a required check failed, pending, in-progress, queued, skipped, or finishing after the merge instant is a breach). Judge each required check as it stood at `merged_at`: use the latest run that had completed at or before the merge instant, or a recorded merge-time receipt. A rerun started after the merge neither overturns an honoured merge nor rescues one whose check had failed or was unfinished at the merge instant; a run started but not completed by then still counts as pending;
 - gate receipts present;
 - review threads resolved;
 - PR-body corrections applied;
