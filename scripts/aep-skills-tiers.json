@@ -232,8 +232,8 @@
    "tier": "A"
   },
   "interrupted-sync-recovery": {
-   "tier": "R",
-   "note": "Completes an interrupted sync against its own target and proves completion by counts; acts only when invoked on a named sync."
+   "tier": "B",
+   "note": "Re-runs the sync pipeline against its target, writing records to it; a state-changing recovery, run only on a named interrupted sync."
   },
   "live-canonical-drift-census": {
    "tier": "R",
@@ -259,8 +259,8 @@
    "note": "Runs a pre-registered measurement as the only phase; measurement, not change."
   },
   "measure-then-tier": {
-   "tier": "R",
-   "note": "Audits automation spend and applies only the tiers the owner approved; every pause carries a dated revalidation."
+   "tier": "B",
+   "note": "Applies approved tiers by disabling jobs and changing schedules — it changes host state by design, even though every change is owner-approved first."
   },
   "merge_integration_verification": {
    "tier": "R",
