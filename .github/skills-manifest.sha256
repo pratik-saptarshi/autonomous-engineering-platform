@@ -313,7 +313,7 @@ c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b  ./grill-me/age
 c989a1f11d96b22bc83323b2a4353fe73ac00193cef8849abad7f804b09e67db  ./humanizer/FORK.md
 4ac4810254ab36d45419141aeb8e69bf50652cfafe5b2dab947d06d44e5cbf96  ./humanizer/LICENSE
 017f8165e69aa5bfec94d81293c0321dc6b5ae14e33b5bcc199df5c704d1a94c  ./humanizer/SKILL.md
-058422f5c94df86aac7248f0da420ffe442a2ea87cf1bd01453c4ad9fe3c2f6e  ./live-canonical-drift-census/SKILL.md
+f47726b1473f99719daea958237b608f60b417e421026835a84e3195523a3d91  ./live-canonical-drift-census/SKILL.md
 236da2d85d4db44da53c23570f8c057892447cd5108eb6dbbc78c03f38ed805e  ./live-store-capture/SKILL.md
 0f23126b603dab77b78d06ee2098fd890d4cfddc8cb7f39c9cfa8d3c0b333513  ./lockfile-repair-by-regeneration/SKILL.md
 4f7808b62054416ad983043c4cd5dc107ece312a07a872c3b64e4113a20c80d2  ./macrothink/SKILL.md
@@ -378,7 +378,7 @@ ad031663c912f08c7ac90ea011a4bd208ab4940577751c8433e7f25538c3aa63  ./readchk/SKIL
 47c4970a7f70f275f8eb4b1ca598b07f19e89f1da23b5c054591f1d0a0d00c33  ./readme-forge/SKILL.md
 d293bac00742ac6e031f0f4bce1d64a88ebc53b960fd7765931c9766942bfc56  ./readme-forge/templates/README.template.md
 e279ed8cdbc9be8874d66158dab14089c48d62bf96881f5ffeb8f8e6ef5aed4a  ./receiving-code-review/SKILL.md
-d7745a4db3b1ea40715d02281dce6f47c3603f385da098da1d577187f1741c99  ./recurring-workflows/SKILL.md
+8e737e5e59e15e6e01970cfd20a79d3aaf84c4011f3f8c2c26bd7aa366871e15  ./recurring-workflows/SKILL.md
 7cb6d3f67ef16e342b2059477cc3b75996e87eb11fa0204eea567249df8e4a3e  ./remediation-cycle/SKILL.md
 5cf49e3c87584e3fd2e8e33d05bd8ef2eb67e938fb06ce97e6770bab96d19810  ./reorder/SKILL.md
 4ed6dfa2cb436a0df8758758b6964f7ee03bc8fe2b5e3b53b451bf5b9263cdf3  ./requesting-code-review/SKILL.md
