@@ -141,6 +141,7 @@ These need particular repo files, a service, a binary or a workspace layout. Loa
 | egm-review-loop | C | Executes the Antagonistic-Review process from the Elephant-Goldfish Model (EGM) via an automated mu… |
 | live-store-capture | C | Capture or inventory a live production store without mutating it: guard-hash the store's config bef… |
 | lockfile-repair-by-regeneration | C | Repair a diverged Cargo.lock by discarding the branch lock, taking main's lock wholesale as the bas… |
+| model-router-index | C | Use when deciding which provider and model should run a task, whether to delegate it or do it local… |
 | neurogenesis | C | Use when bootstrapping a project's true architecture, risks, and constraints through an evidence-ba… |
 | neurostrata_memory | C | Decide what is worth remembering from the work you do and record it in the right place, so future s… |
 | opencode | C | Use whenever a task involves OpenCode in this environment — running a model seat or second opinion… |
@@ -154,4 +155,4 @@ These need particular repo files, a service, a binary or a workspace layout. Loa
 | stored-manifest-refresh | C | Refresh a stored integrity manifest only by that system's documented procedure, prove the regenerat… |
 | untangle-codebase | C | Census a codebase for coupling problems — hidden links, needless links, surplus, special cases — an… |
 
-103 skills are on request; ask the user before relying on one.
+104 skills are on request; ask the user before relying on one.

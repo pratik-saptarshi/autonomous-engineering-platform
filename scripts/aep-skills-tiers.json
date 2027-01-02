@@ -262,6 +262,10 @@
    "tier": "A",
    "note": "RELEASED by user 2026-11-29 (was borderline: merges PRs and spawns an analyst agent; outward-facing)"
   },
+  "model-router-index": {
+   "tier": "C",
+   "note": "Indexes a local model-routing policy: needs the role-models.json file and seat catalog of this host."
+  },
   "modelchk": {
    "tier": "A"
   },
