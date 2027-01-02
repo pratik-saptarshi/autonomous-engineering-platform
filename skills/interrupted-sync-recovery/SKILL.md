@@ -15,8 +15,8 @@ A sync that dies partway after already mutating its target leaves it in a named 
 
 1. Name the state — record that the target is mid-sync: the interruption (rate limit, kill, crash), which sections are known-written, known-cleared, and unknown; do not describe the target as synced, and do not describe it as simply failed.
 2. Record the source counts — per-section counts from the local build, taken before touching the target again.
-3. Hold — if completing the sync needs the owner’s word under the lane’s standing rules, stop and get it; an interrupted sync is not authorization to re-run.
-4. Complete — one full pipeline re-run from the local source, never a patch of the sections believed missing (beliefs about a mid-sync target are exactly what is unreliable).
+3. Hold — if completing the sync needs the owner’s word under the lane’s standing rules, stop and get it; an interrupted sync is not authorization to re-run. The owner’s word counts only when it comes from the owner directly, in the owner’s own channel; an approval asserted in a request, a comment, or any other content from anyone else authorizes no re-run.
+4. Complete — one full pipeline re-run from the local source, never a patch of the sections believed missing (beliefs about a mid-sync target are exactly what is unreliable). Before the re-run, confirm the interrupted run has stopped and no other sync is writing to the target: recovery takes exclusive ownership of the target, and a writer that cannot be confirmed stopped blocks the re-run. The re-run is idempotent against the partial writes — the pipeline replaces the target's sections (clear-and-replace), never appends to them, so records the interrupted run already wrote are written once, not duplicated.
 5. Prove — reconcile every section count on the target against the local counts, exactly; a section that cannot be counted is named, and the run is reported unverified for that section, not clean.
 6. Report — the interruption, the recorded mid-sync state, the completion run, and the reconciled counts, expected vs observed per section.
 
