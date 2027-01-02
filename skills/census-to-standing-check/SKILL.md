@@ -26,6 +26,37 @@ A defect class that receives only site fixes keeps producing findings. A class t
 4. Deliver the census as a machine-checked artifact: an audit test or gate check that re-enumerates the sites. An unclassified new site fails the check. A hand-written census is a draft with an expiry date, never the final deliverable.
 5. Counts in any report come from the machine artifact, never from a hand summary.
 
+## Index-artifact censuses
+
+Some censuses produce an index artifact: a file of ID'd
+entries that point at owning texts held elsewhere. The
+standing check for such a census differs from the code-site
+form above.
+
+- The check tests only in-file mechanics of the index
+  itself:
+
+  - ID uniqueness: no ID heads two entries.
+  - Allocation-range consistency: every entry ID falls
+    inside its family's allocated range, as recorded in
+    the index.
+  - No ID in two states: an ID is active, pending, or
+    retired, never more than one at once.
+  - Never-reuse of retired IDs: a retired, deleted, or
+    moved ID never reappears as an active entry.
+
+- The check explicitly does not test pointer resolution.
+  Whether an entry's pointer reaches its owning text
+  belongs to the census extension (governance plan T6),
+  not to this standing check.
+
+- The check lands in the same pull request that next grows
+  the index, not in a later clean-up.
+
+- Counts in any report come from the test. That is
+  Procedure, step 5, applied to this variant; it is not
+  restated here.
+
 ## Boundary (non-duplication)
 
 `defect-class-census` performs the census itself (seed mechanism, sibling enumeration, CONFIRMED/PLAUSIBLE/REFUTED classification). This skill governs what happens next: invariant-drawn scope for that census and its conversion into a machine-checked standing check. A shape-assumption audit — enumerating the fixture shapes a system quietly assumes (self-inflicted, second-execution, foreign-form) — supplies the audit axes. This skill supplies the conversion discipline: census -> standing check, invariant-drawn scope. Use both together; neither replaces the other.

@@ -21,6 +21,32 @@ is not met.
 **When NOT to use:** an unconditional per-PR merge instruction (just merge
 and verify), or a PR nobody has authorized merging under any condition.
 
+## Batch dispositions: enumeration gate
+
+This gate applies whenever a disposition covers a class of PRs
+rather than one named PR — closing, merging, or approving a set
+defined by a shared property. The per-PR Census below is
+unchanged for single PRs: a disposition for one named PR does
+not trigger this gate.
+
+No batch disposition may be presented for approval unless all
+of the following hold:
+
+- (a) the class was enumerated under the
+  **REQUIRED SUB-SKILL:** `batch_class_enumeration`;
+- (b) the two enumeration routes reconciled;
+- (c) the ask lists members per subgroup, with subgroup counts
+  summing to the enumerated total and each member in exactly
+  one subgroup;
+- (d) the approval, once given, covers exactly the enumerated
+  members. A member discovered during execution is reported as
+  a correction in the same report; it is never silently
+  absorbed into the batch.
+
+Evidence: 2026-12-16 — the "@types/node" batch was approved as
+5; execution found 6 (PR #76, nested path). Correct outcome,
+wrong procedure: approval had been given on a wrong count.
+
 ## The Census
 
 All GitHub calls go through the gateway (`~/go/bin/ghg` or `ghg` on PATH; native Windows: `tools\ghg\bin\ghg.cmd`, `GHG_ACTOR` set;
