@@ -16,14 +16,15 @@ export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return "0 B";
   }
-  if (bytes < 1024) {
+  if (Math.round(bytes) < 1024) {
     return `${Math.round(bytes)} B`;
   }
 
   const units = ["KB", "MB", "GB", "TB"] as const;
   let value = bytes / 1024;
   let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
+  // Compare the value as it will print, so one that rounds up to 1024.0 moves to the next unit.
+  while (Number(value.toFixed(1)) >= 1024 && unitIndex < units.length - 1) {
     value /= 1024;
     unitIndex++;
   }
@@ -42,4 +43,18 @@ export function escapeHtml(value: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+/**
+ * Escapes text for use as the link text of a Markdown link (`[text](url)`).
+ *
+ * The backslash is escaped first: escaping only the brackets leaves a title
+ * containing `\[` as an attacker-controlled escape that still closes the
+ * link-text span, which is the incomplete-sanitization failure this prevents.
+ *
+ * @param value Text to escape, typically a scraped page title or link label
+ * @returns The text with `\`, `[` and `]` backslash-escaped
+ */
+export function escapeMarkdownLinkText(value: string): string {
+  return value.replaceAll("\\", "\\\\").replaceAll("[", "\\[").replaceAll("]", "\\]");
 }
