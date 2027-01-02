@@ -27,8 +27,22 @@ Wherever a live working copy and a canonical repo copy of the same tree exist, d
    unverified outcome is never summarised, aggregated, or indexed as clean
    (the census found no drift) or as blocked (the census ran and copying
    was withheld).
+   The same outcome applies after the census completes: if the run stops
+   during copying or before step 5's verification completes, the outcome is
+   UNVERIFIED (partial copy / verification incomplete). The destination stays
+   in step 4's mixed state — not used, built on, summarised, aggregated, or
+   indexed — until a fresh census and a completed verification succeed.
+   Baseline updates are monotonic: an unverified report carries forward the
+   latest verified date known at write time, not the date current when its
+   run started, and never replaces a newer run's recorded state. If no census
+   has ever verified, report the freshness baseline as none — no verified
+   date yet — never today's date or the interrupted run's date.
 
 6. A drift count moving against its recorded baseline is surfaced as an owner decision item — never silently re-baselined to make the count look clean.
+
+   A partial count from an UNVERIFIED run is not a drift count for this step:
+   it is not compared against the baseline and is not surfaced as an owner
+   decision item until a complete census verifies it.
 
 ## Boundary
 
