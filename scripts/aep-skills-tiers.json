@@ -231,6 +231,10 @@
   "humanizer": {
    "tier": "A"
   },
+  "interrupted-sync-recovery": {
+   "tier": "B",
+   "note": "Re-runs the sync pipeline against its target, writing records to it; a state-changing recovery, run only on a named interrupted sync."
+  },
   "live-canonical-drift-census": {
    "tier": "R",
    "note": "Censuses drift between a live copy and its canonical repo before any copy; classification first."
@@ -253,6 +257,10 @@
   "measure-first": {
    "tier": "R",
    "note": "Runs a pre-registered measurement as the only phase; measurement, not change."
+  },
+  "measure-then-tier": {
+   "tier": "B",
+   "note": "Applies approved tiers by disabling jobs and changing schedules — it changes host state by design, even though every change is owner-approved first."
   },
   "merge_integration_verification": {
    "tier": "R",
@@ -544,9 +552,17 @@
   "verification-before-completion": {
    "tier": "A"
   },
+  "verify-the-post": {
+   "tier": "R",
+   "note": "Verifies external claims against primary sources and drafts gated plans from survivors; builds nothing itself."
+  },
   "watch-loop-template": {
    "tier": "R",
    "note": "Template for report-only watch loops; authority stops at the report."
+  },
+  "watch-mode-remediation-census": {
+   "tier": "R",
+   "note": "Judges open PRs in watch mode and records findings unresolved; makes no fixes until the owner assigns fix mode."
   },
   "wizard": {
    "tier": "A"

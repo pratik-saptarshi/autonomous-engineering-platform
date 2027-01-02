@@ -80,12 +80,14 @@ grilling
 handoff
 hate
 humanizer
+interrupted-sync-recovery
 live-canonical-drift-census
 live-store-capture
 lockfile-repair-by-regeneration
 macrothink
 mandela
 measure-first
+measure-then-tier
 merge_integration_verification
 merging-gated-prs
 modelchk
@@ -157,7 +159,9 @@ untangle-codebase
 upstream-issue-filing
 using-git-worktrees
 verification-before-completion
+verify-the-post
 watch-loop-template
+watch-mode-remediation-census
 wizard
 writing-articles
 writing-for-agents
